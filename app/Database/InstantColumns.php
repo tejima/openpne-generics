@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Database;
 
 use App\Casts\CivilDate;
+use App\Site\Apps;
 
 /**
  * Every column that says when something happens, which the database holds in UTC (docs/internals/runtime.md,
@@ -21,6 +22,8 @@ final class InstantColumns
     public const TABLES = [
         // priv8: 足した機能の表
         ...Priv8InstantColumns::TABLES,
+        // このサイトだけのアプリの表
+        ...Apps::INSTANT_COLUMNS,
         'admin_operations' => ['created_at'],
         'admin_role_invites' => ['created_at'],
         'ai_call_deliveries' => ['delivered_at', 'given_up_at'],

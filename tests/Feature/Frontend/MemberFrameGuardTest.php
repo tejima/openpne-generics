@@ -30,6 +30,8 @@ class MemberFrameGuardTest extends TestCase
         'components/priv8-stock-shell.tsx',
         // priv8: チケット（/tickets）も専用の画面
         'components/priv8-tickets-shell.tsx',
+        // priv8: このサイトだけのアプリ（pages/site/）の専用の画面
+        'components/priv8-app-shell.tsx',
     ];
 
     /** The only non-auth files that may use FlashMessage (auth pages render their own inside AuthLayout). */

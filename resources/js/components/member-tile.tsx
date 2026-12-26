@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { AiChip } from '@/components/ai-chip';
+import { NameSigns } from '@/components/name-signs';
 import { Avatar } from '@/components/avatar';
 
 /** What a roster tile needs of a member; every roster row type structurally satisfies it. */
@@ -19,7 +20,10 @@ export function MemberTile({ member, nameSize = 'xs' }: { member: MemberTileMemb
     return (
         <Link href={`/member/${member.id}`} className="flex flex-col items-center gap-1">
             <Avatar id={member.id} name={member.name} src={member.imageUrl} color={member.avatarColor} isAi={member.isAi} size="lg" decorative />
-            <span className={`w-full truncate text-center ${nameSize === 'sm' ? 'text-sm' : 'text-xs'}`}>{member.name}</span>
+            <span className={`flex w-full items-center justify-center gap-1.5 text-center ${nameSize === 'sm' ? 'text-sm' : 'text-xs'}`}>
+                <span className="truncate">{member.name}</span>
+                <NameSigns id={member.id} />
+            </span>
             <AiChip isAi={member.isAi} />
         </Link>
     );

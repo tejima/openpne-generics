@@ -28,6 +28,8 @@
         "resources/js/**/*.d.ts",
         "vite.config.ts",
         "tests/js/vitest.config.ts",
-        "tests/e2e/**/*.ts"
+        "tests/e2e/**/*.ts",
+        ".agents/skills/openpne-app/example/**/*.ts",
+        ".agents/skills/openpne-app/example/**/*.tsx"
     ]
 }

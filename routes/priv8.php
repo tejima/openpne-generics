@@ -322,3 +322,6 @@ Route::withoutMiddleware('web')->middleware(['throttle:240,1', RefuseLongMcpBody
     // ChatGPT など、自分のアプリから入る AI の入口
     Route::middleware(HouseKey::class.':guest')->group(fn () => Mcp::web('/house/door/{secret}', HouseServer::class)->name('priv8.house.door'));
 });
+
+// このサイトだけのアプリ（運営者が足したもの、App\Site\Apps）
+require __DIR__.'/site.php';

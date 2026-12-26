@@ -13,6 +13,7 @@ use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Models\TimelinePost;
+use App\Site\Apps;
 use App\Support\BodyFormat;
 use App\Support\BodyRenderer;
 use Illuminate\Database\Eloquent\Collection;
@@ -164,7 +165,8 @@ final class KitRefs
     private static function targetsIn(Model $record): array
     {
         $body = (string) $record->getAttribute('body');
-        if (preg_match('~/(?:forms|map|stock|wiki|tickets)/~', $body) !== 1
+        // このサイトだけのアプリがあれば、その道はここでは分からないので、リンクのある本文をみな見る
+        if (preg_match(Apps::KIT_SOURCES === [] ? '~/(?:forms|map|stock|wiki|tickets)/~' : '~https?://~i', $body) !== 1
             || ($record instanceof GroupMessage && PrivateChannels::isPrivate((int) $record->group_id))) {
             return [];
         }

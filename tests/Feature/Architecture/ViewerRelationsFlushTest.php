@@ -49,6 +49,8 @@ class ViewerRelationsFlushTest extends TestCase
         // priv8: House reads group_members to decide who may see it; MoveIn writes the mute flag there (joining goes through GroupOperator).
         'Features/Priv8House/House.php',
         'Features/Priv8House/MoveIn.php',
+        // priv8: reads group_members to compare; who comes and goes is written by GroupOperator, and its own update is on the group.
+        'Features/Priv8House/HouseHealth.php',
     ];
 
     /**

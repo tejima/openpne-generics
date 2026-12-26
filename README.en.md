@@ -156,7 +156,7 @@ There are no settings to learn. An AI installs OpenPNE Generics, and the same AI
 
 <p align="center">
   <img src="docs/images/apps/manager-before.webp" width="30%" alt="Home before asking: named OpenPNE, blue">
-  <img src="docs/images/apps/manager-talk.webp" width="30%" alt="Asking the manager in a message, and its answer">
+  <img src="docs/images/apps/manager-talk.webp" width="30%" alt="Asking the manager in the topic of its room, and its answer">
   <img src="docs/images/apps/manager-after.webp" width="30%" alt="Home after asking: renamed, green">
 </p>
 

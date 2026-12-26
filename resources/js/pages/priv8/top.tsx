@@ -4,6 +4,7 @@ import { PageThings } from '@/components/priv8-page-things';
 import { dummyLandscape } from '@/lib/priv8-basic-page';
 import type { KitCard } from '@/lib/priv8-kit';
 import { SiteNotice } from '@/pages/home/site-notice';
+import { SITE_APPS } from '@/site/apps';
 import type { PageProps, PersonTile } from '@/types';
 import { Actions, Column, Faces, KeyVisual, Section, Tiles } from './basic-page';
 
@@ -181,6 +182,7 @@ export default function Top() {
                             p.formsOn && { icon: ClipboardList, title: 'Form', note: 'アンケート', href: '/forms' },
                             p.mapsOn && { icon: MapPinned, title: 'Map', note: '会場の地図', href: '/map' },
                             p.ticketsOn === true && { icon: Ticket, title: 'Tickets', note: 'イベントのチケット', href: '/tickets' },
+                            ...SITE_APPS.map(({ icon, name, note, href }) => ({ icon, title: name, note, href })),
                         ],
                     },
                     ...(p.linksEditUrl !== null ? [{ label: '管理', items: [{ icon: Pencil, title: 'SNSリンク集', note: 'トップのリンクを書く', href: p.linksEditUrl, tone: 'admin' as const }] }] : []),

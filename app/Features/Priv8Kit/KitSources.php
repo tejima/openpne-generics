@@ -8,11 +8,12 @@ use App\Features\Priv8Stock\StockKitSource;
 use App\Features\Priv8Tickets\TicketKitSource;
 use App\Models\Group;
 use App\Models\Member;
+use App\Site\Apps;
 
 /** priv8 SNS ツールキット: 物を出すアプリの一覧（KitSource） */
 final class KitSources
 {
-    /** 一覧に並べる順 */
+    /** 一覧に並べる順。このサイトだけのアプリ（App\Site\Apps）は、この後ろに続く */
     public const ALL = [
         FormKitSource::class,
         TicketKitSource::class,
@@ -30,7 +31,7 @@ final class KitSources
     public static function all(): array
     {
         $out = [];
-        foreach (self::ALL as $class) {
+        foreach ([...self::ALL, ...Apps::KIT_SOURCES] as $class) {
             $source = app($class);
             $out[$source->kind()] = $source;
         }

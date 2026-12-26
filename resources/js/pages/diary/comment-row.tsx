@@ -1,6 +1,7 @@
 import { Trash2 } from 'lucide-react';
 import { useRef } from 'react';
 import { AiChip } from '@/components/ai-chip';
+import { NameSigns } from '@/components/name-signs';
 import { Avatar } from '@/components/avatar';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
@@ -75,6 +76,7 @@ export function DiaryCommentRow({
                         ) : (
                             <span className="truncate">{t('%Withdrawn_member%')}</span>
                         )}
+                        <NameSigns id={comment.author?.id} />
                         <AiChip isAi={comment.author?.isAi ?? false} />
                     </span>
                     <span className="ml-auto flex shrink-0 items-center gap-2">

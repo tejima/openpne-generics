@@ -1,5 +1,5 @@
 import { Plus, X } from 'lucide-react';
-import { KIT_KINDS } from '@/components/priv8-kit-card';
+import { kitKind } from '@/components/priv8-kit-card';
 import { KitInsertButton, type KitInsertGroup } from '@/components/compose/priv8-kit-insert';
 import type { KitCard } from '@/lib/priv8-kit';
 import { eventHours, eventsAhead, type EventThing, type SlotOccurrence, type SlotState, untilLabel, writeUpDraft } from '@/lib/priv8-flow-slots';
@@ -18,7 +18,7 @@ export function EventThingRows({ things, onRemove }: { things: EventThing[]; onR
     return (
         <ul className="py-1" aria-label="このイベントのもの">
             {things.map(({ id, card, canRemove }) => {
-                const { icon: Icon, name } = KIT_KINDS[card.kind];
+                const { icon: Icon, name } = kitKind(card.kind);
                 return (
                     <li key={id} className="group/thing flex items-center hover:bg-dc-row">
                         <a href={card.href} className="flex min-h-11 min-w-0 flex-1 items-center gap-4 py-1 pl-4 text-sm">
@@ -135,7 +135,7 @@ export function EventEnding({
 }
 
 function EndingLink({ card }: { card: KitCard }) {
-    const Icon = KIT_KINDS[card.kind].icon;
+    const Icon = kitKind(card.kind).icon;
     return (
         <a href={card.href} className={LINK}>
             <Icon className="size-4 shrink-0" aria-hidden />

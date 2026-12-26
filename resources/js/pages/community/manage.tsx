@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import { AiChip } from '@/components/ai-chip';
+import { NameSigns } from '@/components/name-signs';
 import { Avatar } from '@/components/avatar';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Pagination } from '@/components/pagination';
@@ -95,6 +96,7 @@ export default function CommunityManage() {
                                     <Link href={`/member/${member.id}`} className="min-w-0 truncate text-link hover:underline">
                                         {member.name}
                                     </Link>
+                                    <NameSigns id={member.id} />
                                     <AiChip isAi={member.isAi} />
                                 </div>
                                 {/* The badge rides with the buttons so the identity box is name-only —

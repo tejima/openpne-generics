@@ -1,4 +1,5 @@
 import { AiChip } from '@/components/ai-chip';
+import { NameSigns } from '@/components/name-signs';
 import { Avatar } from '@/components/avatar';
 import { Timestamp } from '@/components/timestamp';
 import { useT } from '@/lib/i18n';
@@ -41,6 +42,7 @@ export function PostByline({ author, href, at, edited = false, menu }: Props) {
                     ) : (
                         <span>{t('%Withdrawn_member%')}</span>
                     )}
+                    <NameSigns id={author?.id} />
                     <AiChip isAi={author?.isAi ?? false} />
                 </div>
                 <div className="text-xs">

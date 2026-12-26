@@ -102,7 +102,7 @@ set_timezone() {
 enable_features() {
   [ -z "$(tail -c 1 .env)" ] || echo >> .env
   for key in PRIV8_FLOW_TIME_SLOTS PRIV8_FLOW_SLOT_SCROLL PRIV8_MANAGER_APPS PRIV8_MANAGER_ASK PRIV8_MANAGER_LOOK \
-    PRIV8_MANAGER_ROOM PRIV8_MANAGER_LOCAL PRIV8_KIT_MCP; do
+    PRIV8_MANAGER_ROOM PRIV8_MANAGER_LOCAL PRIV8_KIT_MCP PRIV8_KIT_FUSION; do
     grep -q "^$key=" .env || printf '%s=true\n' "$key" >> .env
   done
 }

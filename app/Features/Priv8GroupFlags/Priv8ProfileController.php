@@ -5,7 +5,7 @@ namespace App\Features\Priv8GroupFlags;
 use App\Features\Group\Queries\ListMemberGroups;
 use App\Features\Home\Serializers\PageSections;
 use App\Features\Notifications\ConsumeNotificationRows;
-use App\Features\Priv8GroupIcon\GroupIcon;
+use App\Features\Priv8MemberNames\MemberNames;
 use App\Features\Profile\ProfileController;
 use App\Features\Profile\Queries\ShowProfile;
 use App\Features\Profile\Queries\VisibleAge;
@@ -37,14 +37,10 @@ class Priv8ProfileController extends ProfileController
         $joined = (new ListMemberGroups)->all(Member::query()->findOrFail($member));
         $flags = GroupFlags::many($joined->modelKeys());
         $listed = $joined->filter(fn (Group $g) => $flags[(int) $g->id]['on_profile'])->take(self::GROUPS)->values();
-        $badgeGroups = $joined->filter(fn (Group $g) => $flags[(int) $g->id]['as_badge'])->values();
-        $emoji = GroupIcon::many($badgeGroups->modelKeys());
+        $badges = app(MemberNames::class)->all()[(int) $member] ?? [];
 
         return $response
             ->with('groups', PageSections::groups($listed))
-            ->with('priv8Badges', $badgeGroups
-                ->filter(fn (Group $g) => isset($emoji[(int) $g->id]))
-                ->map(fn (Group $g) => ['groupId' => (int) $g->id, 'name' => $g->name, 'emoji' => $emoji[(int) $g->id], 'href' => "/groups/{$g->id}"])
-                ->values()->all());
+            ->with('priv8Badges', array_map(fn (array $b): array => $b + ['href' => "/groups/{$b['groupId']}"], $badges));
     }
 }

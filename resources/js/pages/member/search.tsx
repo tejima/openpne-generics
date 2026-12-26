@@ -2,6 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ChevronRight } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { AiChip } from '@/components/ai-chip';
+import { NameSigns } from '@/components/name-signs';
 import { Avatar } from '@/components/avatar';
 import { Pagination, type PaginationMeta } from '@/components/pagination';
 import { SearchSubmitButton } from '@/components/search-submit-button';
@@ -163,6 +164,7 @@ export default function MemberSearch() {
                                                     {member.name}
                                                 </Link>
                                             </span>
+                                            <NameSigns id={member.id} />
                                             <AiChip isAi={member.isAi} />
                                         </div>
                                         {member.selfIntroduction && (

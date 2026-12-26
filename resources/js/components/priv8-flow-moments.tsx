@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { KIT_KINDS } from '@/components/priv8-kit-card';
+import { kitKind } from '@/components/priv8-kit-card';
 import { dayLabel, timeLabel } from '@/lib/priv8-flow';
 import { type KitMoment, SHOWN_MOMENTS } from '@/lib/priv8-flow-moments';
 
@@ -65,7 +65,7 @@ export function KitMomentLines({ moments }: { moments: KitMoment[] }) {
 
 /** 書き込みと同じ左右の位置に、控えめに出す（枠では囲まない） */
 function KitMomentLine({ moment }: { moment: KitMoment }) {
-    const Icon = KIT_KINDS[moment.kind].icon;
+    const Icon = kitKind(moment.kind).icon;
 
     return (
         <p className="flex gap-4 px-4 py-0.5 text-sm text-dc-muted">

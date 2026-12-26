@@ -14,6 +14,15 @@ OpenPNE is a community site built with Laravel. Members' pages come in two looks
 - **Opening such a site to the internet** (「公開して」「スマホで見たい」), through Cloudflare Tunnel: follow
   [.agents/skills/openpne-publish/SKILL.md](.agents/skills/openpne-publish/SKILL.md). Never do it before the
   owner has said yes to what its check found.
+- **Asked for something the site does not do yet** (「貸し借りできる場所がほしい」「当番表を作って」「〇〇みたいなアプリを
+  入れて」): follow [.agents/skills/openpne-app/SKILL.md](.agents/skills/openpne-app/SKILL.md) before designing or
+  writing anything. Three rules hold for every app added to this site:
+  1. **Its screens are its own.** Do not blend them into the social network. Model them on the service people already
+     use for that purpose; the only shared piece is the icon at the top left that leads back.
+  2. **People come from the social graph.** Names, photos, groups, friends and blocks are always read from the site,
+     never registered again inside the app.
+  3. **Links go both ways.** Every item has a URL that becomes a card in diaries and Flow, is listed on its owner's
+     profile and its group's page, and shows what was said about it.
 - **Updating a site to a newer release**: follow
   [.agents/skills/updating-openpne/SKILL.md](.agents/skills/updating-openpne/SKILL.md).
 - **Changing the source of a site**: read [docs/changing-the-source.md](docs/changing-the-source.md)

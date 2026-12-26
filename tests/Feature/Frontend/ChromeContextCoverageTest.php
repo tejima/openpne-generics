@@ -22,7 +22,8 @@ class ChromeContextCoverageTest extends TestCase
 
         $unclassified = [];
         foreach ($this->routedComponents() as $component) {
-            if (str_starts_with($component, 'auth/') || in_array($component, $noContext, true)) {
+            // priv8: このサイトだけのアプリ（pages/site/、AppShell）は、アプリの枠を使わず自分の上のバーで場所を示す
+            if (str_starts_with($component, 'auth/') || str_starts_with($component, 'site/') || in_array($component, $noContext, true)) {
                 continue;
             }
             if (! $this->hasContext($chrome, $component)) {

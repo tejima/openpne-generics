@@ -1,11 +1,12 @@
 import { usePage } from '@inertiajs/react';
-import { BookOpen, ClipboardList, Lock, type LucideIcon, MapPinned, Ticket } from 'lucide-react';
+import { BookOpen, ClipboardList, LayoutGrid, Lock, type LucideIcon, MapPinned, Ticket } from 'lucide-react';
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BodyLink } from '@/components/body-link';
 import type { KitCard, KitKind } from '@/lib/priv8-kit';
 import { cachedKitCard, type KitAnswer, type KitLink, kitLinkOf, loadKitCard, showsOwnUrl } from '@/lib/priv8-kit-links';
 import { cn } from '@/lib/utils';
+import { SITE_APPS } from '@/site/apps';
 import type { PageProps } from '@/types';
 
 /**
@@ -13,12 +14,18 @@ import type { PageProps } from '@/types';
  * そのカードに替える所（kit-fusion）。設定 PRIV8_KIT_FUSION がオフなら何もせず、今までのカードのまま。
  */
 
-export const KIT_KINDS: Record<KitKind, { name: string; icon: LucideIcon }> = {
+const KINDS: Partial<Record<KitKind, { name: string; icon: LucideIcon }>> = {
     form: { name: 'アンケート', icon: ClipboardList },
     map: { name: 'マップ', icon: MapPinned },
     stock: { name: 'Stock', icon: BookOpen },
     ticket: { name: 'チケット', icon: Ticket },
+    ...Object.fromEntries(SITE_APPS.map(({ kind, name, icon }) => [kind, { name, icon }])),
 };
+
+/** 種類の名前とアイコン。サイトのアプリの登録（resources/js/site/apps.ts）が抜けていても、画面は止めない */
+export function kitKind(kind: KitKind): { name: string; icon: LucideIcon } {
+    return KINDS[kind] ?? { name: 'アプリ', icon: LayoutGrid };
+}
 
 // `!` は、.rich-body a（本文のリンクの色と下線）より強くするため。inline-flex なのは、すぐ後ろの改行で空の行を作らないため
 const FRAME =
@@ -32,10 +39,10 @@ export function KitCardView({ card, href, className }: { card: KitCard; href?: s
             <KitTile kind={card.kind} imageUrl={card.imageUrl} />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="truncate text-sm">
-                    {card.line && <span className="sr-only">{KIT_KINDS[card.kind].name}: </span>}
+                    {card.line && <span className="sr-only">{kitKind(card.kind).name}: </span>}
                     {card.title}
                 </span>
-                <span className="truncate text-xs text-muted-foreground">{card.line ?? KIT_KINDS[card.kind].name}</span>
+                <span className="truncate text-xs text-muted-foreground">{card.line ?? kitKind(card.kind).name}</span>
             </span>
             {card.action && (
                 <span className={card.action.primary ? 'shrink-0 rounded-full bg-foreground px-3 py-1 text-xs text-card' : 'shrink-0 text-xs text-muted-foreground'}>
@@ -47,7 +54,7 @@ export function KitCardView({ card, href, className }: { card: KitCard; href?: s
 }
 
 export function KitTile({ kind, imageUrl }: { kind: KitKind; imageUrl?: string | null }) {
-    const Icon = KIT_KINDS[kind].icon;
+    const Icon = kitKind(kind).icon;
 
     return imageUrl ? (
         <img src={imageUrl} alt="" loading="lazy" className="size-9 shrink-0 rounded-lg bg-muted object-cover" />
@@ -97,7 +104,7 @@ export function KitLinkCard({ href, link, children }: { href: string; link: KitL
                 <KitTile kind={kind} />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="truncate text-sm text-muted-foreground">読み込み中…</span>
-                    <span className="truncate text-xs text-muted-foreground">{KIT_KINDS[kind].name}</span>
+                    <span className="truncate text-xs text-muted-foreground">{kitKind(kind).name}</span>
                 </span>
             </BodyLink>
         );
@@ -114,7 +121,7 @@ export function KitLinkCard({ href, link, children }: { href: string; link: KitL
     return (
         <span className="inline-flex items-center gap-1 text-muted-foreground">
             <Lock className="size-3.5" aria-hidden />
-            見られない{KIT_KINDS[kind].name}
+            見られない{kitKind(kind).name}
         </span>
     );
 }

@@ -127,6 +127,14 @@ class KitMomentsTest extends TestCase
         $this->assertSame(['「川」と「山」が同数（2件中 1票）', '回答 3件'], array_column($this->moments($this->taro, $this->camp), 'detail'));
     }
 
+    public function test_things_that_ended_together_keep_the_order_they_were_made_in(): void
+    {
+        $at = ['closes_at' => now()->subMinute()];
+        $ids = array_map(fn (): string => 'form-'.$this->form($at)->id, range(1, 11)); // 番号のけたが変わっても
+
+        $this->assertSame($ids, array_column($this->moments($this->taro, $this->camp), 'key'));
+    }
+
     public function test_things_for_everyone_flow_only_where_they_were_talked_about_before(): void
     {
         $form = $this->form(['scope' => Form::SCOPE_MEMBERS, 'group_id' => null, 'closes_at' => now()->addHour()]);

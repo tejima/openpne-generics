@@ -40,8 +40,20 @@ export async function searchKitTags(q: string, kinds: KitTagKind[] = ['group', '
     }
 }
 
+/** 人の参照（App\Features\Priv8MemberNames\MemberNames::ref）。名前には所属の絵文字が付いている */
+export interface KitMemberRef {
+    id: number;
+    name: string;
+    imageUrl: string | null;
+    avatarColor: string | null;
+    isAi: boolean;
+}
+
 /** ジェネリックアプリの物の種類（App\Features\Priv8Kit\KitSource） */
-export type KitKind = 'form' | 'map' | 'stock' | 'ticket';
+export type KitKind = 'form' | 'map' | 'stock' | 'ticket' | SiteAppKind;
+
+/** このサイトだけのアプリの種類（resources/js/site/apps.ts） */
+export type SiteAppKind = `site-${string}`;
 
 /** ジェネリックアプリの物のカード（App\Features\Priv8Kit\KitCard）。line と action は見る人によって違う */
 export interface KitCard {

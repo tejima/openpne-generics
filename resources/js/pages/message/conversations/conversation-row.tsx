@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { AiChip } from '@/components/ai-chip';
+import { NameSigns } from '@/components/name-signs';
 import { Avatar } from '@/components/avatar';
 import { CountPill } from '@/components/count-pill';
 import { Timestamp } from '@/components/timestamp';
@@ -33,6 +34,7 @@ export function ConversationRow({ conversation }: { conversation: ConversationRo
                                 {unread > 0 && <span className="sr-only"> {unreadMessagesPhrase(t, unread)}</span>}
                             </Link>
                         </p>
+                        <NameSigns id={counterpart?.id} />
                         <AiChip isAi={counterpart?.isAi ?? false} />
                     </div>
                     {/* No author prefix: the row's title already names the only other person here, so a

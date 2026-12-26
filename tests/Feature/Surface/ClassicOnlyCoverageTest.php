@@ -320,7 +320,7 @@ class ClassicOnlyCoverageTest extends TestCase
             if (! $memberGuarded) {
                 continue;
             }
-            if (str_starts_with($name, 'password.') || in_array($name, ['login', 'register', 'register.sent', 'register.form', 'logout', 'passport.authorizations.authorize'], true)) {
+            if (str_starts_with($name, 'password.') || str_starts_with($name, 'site.') || in_array($name, ['login', 'register', 'register.sent', 'register.form', 'logout', 'passport.authorizations.authorize'], true)) {
                 continue;
             }
             if ($route->getActionName() === 'Closure') {

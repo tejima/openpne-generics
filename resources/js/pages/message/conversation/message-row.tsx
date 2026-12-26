@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { AiChip } from '@/components/ai-chip';
+import { NameSigns } from '@/components/name-signs';
 import { Avatar } from '@/components/avatar';
 import { Timestamp } from '@/components/timestamp';
 import { FileChips } from '@/components/file-chip';
@@ -83,6 +84,7 @@ export function ConversationMessageRow({
                             ) : (
                                 <span className="truncate">{t('%Withdrawn_member%')}</span>
                             )}
+                            <NameSigns id={author?.id} />
                             <AiChip isAi={author?.isAi ?? false} />
                             <Timestamp at={message.createdAt} preset="clockTime" className="shrink-0" />
                         </div>

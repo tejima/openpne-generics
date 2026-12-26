@@ -49,7 +49,7 @@ class KitComposeController extends Controller
         $q = Str::trim((string) ($request->validate(['q' => ['required', 'string', 'max:100']])['q']));
 
         $things = [];
-        foreach (KitSources::enabled() as $kind => $source) {
+        foreach (array_intersect_key(KitSources::enabled(), self::MODELS) as $kind => $source) {
             $query = self::MODELS[$kind]::query()->orderByDesc('updated_at')->orderByDesc('id')->limit(self::SEARCH_POOL);
             $ids = SearchCollation::whereContains($query, 'title', $q)->pluck('id')->map(fn ($id) => (int) $id)->all();
             $cards = $ids === [] ? [] : $source->cards($viewer, $ids);

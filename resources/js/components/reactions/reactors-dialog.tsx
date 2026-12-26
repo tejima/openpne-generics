@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { ReactionFace } from '@/components/reactions/reaction-face';
 import { AiChip } from '@/components/ai-chip';
+import { NameSigns } from '@/components/name-signs';
 import { Avatar } from '@/components/avatar';
 import { Spinner } from '@/components/spinner';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -90,6 +91,7 @@ export function ReactorsDialog({
                                             <Link href={`/member/${member.id}`} className="truncate text-link hover:underline">
                                                 {member.name}
                                             </Link>
+                                            <NameSigns id={member.id} />
                                             <AiChip isAi={member.isAi} />
                                         </li>
                                     ))}

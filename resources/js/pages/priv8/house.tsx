@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avatar } from '@/components/avatar';
+import { NameSigns } from '@/components/name-signs';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Heading } from '@/components/ui/heading';
@@ -24,6 +25,9 @@ interface Resident {
     doing: string | null;
     asleep: boolean;
     seenAt: string | null;
+    /** 調子（App\Features\Priv8House\HouseHealth）。困っている理由と、動いていると分かっているか。どちらでもなければ分からない */
+    trouble: string | null;
+    fine: boolean;
 }
 
 interface Line {
@@ -156,7 +160,12 @@ function Person({ person, said }: { person: Resident; said?: string }) {
                 {person.asleep && <span className="absolute -top-1 -right-2 text-xs" aria-label="寝ている">💤</span>}
                 {said && <span className="absolute -top-1 -right-2 text-sm" aria-label="話した">💬</span>}
             </Link>
-            <span className="w-full truncate text-xs font-medium">{person.name}</span>
+            <span className="flex w-full items-center justify-center text-xs font-medium">
+                <span className="truncate">{person.name}</span>
+                {person.trouble && <span role="img" aria-label="トラブル" className="shrink-0">⚠️</span>}
+                {person.fine && <span role="img" aria-label="正常" className="shrink-0">🟢</span>}
+            </span>
+            {person.trouble && <span className="line-clamp-3 text-2xs text-muted-foreground">{person.trouble}</span>}
             {person.doing && <span className="line-clamp-3 text-2xs text-muted-foreground">{person.doing}</span>}
         </li>
     );
@@ -429,6 +438,7 @@ export default function HousePage({ house: first }: { house: House }) {
 
     const said = new Map(house.talk.filter((m) => m.authorId !== null && now - Date.parse(m.at) < SPOKE_MS).map((m) => [m.authorId, m.body]));
     const faces = new Map(house.people.map((p) => [p.id, p]));
+    const troubled = house.people.filter((p) => p.trouble !== null).length;
     const awake = house.people.filter((p) => !p.asleep).length;
 
     return (
@@ -437,7 +447,7 @@ export default function HousePage({ house: first }: { house: House }) {
             <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-4 sm:px-0">
                 <Heading>🏠 AI の家</Heading>
                 <p className="text-sm text-muted-foreground">
-                    {house.people.length} 人が同居中・{awake} 人が起きている
+                    {house.people.length} 人が同居中・{awake} 人が起きている{troubled > 0 && `・⚠️ ${troubled} 人がトラブル`}
                 </p>
             </div>
             {house.drafts.length > 0 && (
@@ -484,7 +494,8 @@ export default function HousePage({ house: first }: { house: House }) {
                             <Avatar id={m.authorId ?? 0} name={m.name ?? '？'} src={faces.get(m.authorId ?? 0)?.imageUrl ?? null} color={null} isAi={false} size="sm" decorative />
                             <div className="min-w-0 flex-1">
                                 <p className="text-xs text-muted-foreground">
-                                    <span className="font-medium text-foreground">{m.name ?? '？'}</span> {date.clockTime(m.at)}
+                                    <span className="mr-1.5 font-medium text-foreground">{m.name ?? '？'}</span>
+                                    <NameSigns id={m.authorId ?? undefined} /> {date.clockTime(m.at)}
                                     {house.canKey && m.isAi && (
                                         <button type="button" className="ml-2 underline-offset-2 hover:underline" onClick={() => setUnsay(m)}>
                                             消す

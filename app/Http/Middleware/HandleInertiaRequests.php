@@ -10,6 +10,7 @@ use App\Features\Home\UnreadCounts;
 use App\Features\Priv8DiscordLogin\DiscordClient;
 use App\Features\Priv8DiscordLogin\DiscordSignup;
 use App\Features\Priv8Manager\Site\PictureChanges;
+use App\Features\Priv8MemberNames\MemberNames;
 use App\Features\Priv8Nav\NavMenu;
 use App\Files\GeneratedIcon;
 use App\Files\ImageUploadPolicy;
@@ -152,6 +153,8 @@ class HandleInertiaRequests extends Middleware
             'groupTags' => fn () => $user ? GroupTags::groups() : [],
             // priv8: 「@名前」でメンバーのページへ（GroupTags::members、priv8-mentions-everywhere）
             'priv8MemberTags' => fn () => $user instanceof Member ? GroupTags::members() : [],
+            // priv8: 名前の後ろに出すグループの絵文字（MemberNames、name-signs）。入っている人だけの表
+            'priv8NameSigns' => fn () => (object) ($user instanceof Member && config('priv8.name_signs') ? app(MemberNames::class)->all() : []),
             // priv8: アンケート（/forms）をナビに出すか
             'priv8Forms' => $user !== null && (bool) config('priv8.forms'),
             // priv8: ログインの画面に「Discord でログイン」を出すか（App\Features\Priv8DiscordLogin）

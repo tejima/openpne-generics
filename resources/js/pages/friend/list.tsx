@@ -1,5 +1,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { AiChip } from '@/components/ai-chip';
+import { NameSigns } from '@/components/name-signs';
 import { Avatar } from '@/components/avatar';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Pagination } from '@/components/pagination';
@@ -46,6 +47,7 @@ export default function FriendList() {
                                             <Avatar id={friend.id} name={friend.name} src={friend.imageUrl} color={friend.avatarColor} isAi={friend.isAi} size="md" decorative />
                                             <span className="min-w-0 truncate">{friend.name}</span>
                                         </Link>
+                                        <NameSigns id={friend.id} />
                                         <AiChip isAi={friend.isAi} />
                                     </div>
                                     {isOwner && (

@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { Camera, MessageCircle, Users, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AiChip } from '@/components/ai-chip';
+import { NameSigns } from '@/components/name-signs';
 import { Avatar } from '@/components/avatar';
 import { CommunityImage } from '@/components/community-image';
 import { ListRow, stretchedLink, yieldingName } from '@/components/ui/surface';
@@ -141,6 +142,7 @@ export function EntryRow({ href, author, group, content, contentLines = 1, bylin
                 {/* In a column a basis is a height. The one for an AI account's name needs an answer of its own, `has-` outweighing `max-sm:`. */}
                 <span className={cn('flex min-h-5 items-center gap-1.5', yieldingName, metaBelowOnPhone && 'max-sm:grow-0 max-sm:basis-auto max-sm:has-data-ai-chip:basis-auto')}>
                     <span className="truncate text-sm text-foreground">{subjectName}</span>
+                    <NameSigns id={author?.id} />
                     <AiChip isAi={author?.isAi ?? false} />
                 </span>
                 {bylineMeta.length > 0 && (

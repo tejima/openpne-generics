@@ -3,6 +3,7 @@
  * 共通のカード（KitCard）の中身をまとめて取り寄せる（kit-fusion）。設定 PRIV8_KIT_FUSION がオンのときだけ使う。
  */
 
+import { SITE_APPS } from '../site/apps.ts';
 import type { KitCard, KitKind } from './priv8-kit.ts';
 
 export interface KitLink {
@@ -12,12 +13,8 @@ export interface KitLink {
 }
 
 const MAX_PATH = 2000;
-const BY_ID: [KitKind, RegExp][] = [
-    ['form', /^\/forms\/([1-9]\d*)\/?$/],
-    ['map', /^\/map\/([1-9]\d*)\/?$/],
-    ['ticket', /^\/tickets\/([1-9]\d*)\/?$/],
-];
-const ROOT: Record<Exclude<KitKind, 'stock'>, string> = { form: '/forms', map: '/map', ticket: '/tickets' };
+/** 番号で物を指すアプリと、その入口 */
+const BY_ID: [KitKind, string][] = [['form', '/forms'], ['map', '/map'], ['ticket', '/tickets'], ...SITE_APPS.map(({ kind, href }): [KitKind, string] => [kind, href])];
 
 /**
  * 自分のサイトのジェネリック機能の 1 つを指すリンクなら、その種類と道。編集・結果などの画面や、
@@ -41,10 +38,11 @@ export function kitLinkOf(href: string, origin: string): KitLink | null {
     if (url.hash !== '') {
         return null;
     }
-    for (const [kind, pattern] of BY_ID) {
-        const id = Number(pattern.exec(url.pathname)?.[1]);
+    for (const [kind, root] of BY_ID) {
+        const rest = url.pathname.startsWith(`${root}/`) ? url.pathname.slice(root.length) : '';
+        const id = Number(/^\/([1-9]\d*)\/?$/.exec(rest)?.[1]);
         if (Number.isSafeInteger(id)) {
-            return { kind, path: `${ROOT[kind as keyof typeof ROOT]}/${id}` };
+            return { kind, path: `${root}/${id}` };
         }
     }
 

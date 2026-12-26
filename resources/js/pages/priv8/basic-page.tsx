@@ -31,6 +31,7 @@ import { xsrfHeader } from '@/lib/csrf';
 import { useConfirm } from '@/components/confirm-dialog';
 import type { HomePhoto } from '@/components/sections/photo-grid';
 import { UserText } from '@/components/user-text';
+import { NameSigns } from '@/components/name-signs';
 import { badgeLabel, dummyAvatar, dummyLandscape, staggerRows, shortHref } from '@/lib/priv8-basic-page';
 import type { PageProps, PersonTile } from '@/types';
 import { FormCard } from '@/components/priv8-form-link-card';
@@ -194,7 +195,10 @@ export function Faces({ people, ringed, tags, legend }: { people: PersonTile[]; 
                                             <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded bg-foreground px-1 text-3xs whitespace-nowrap text-background">{tags[person.id]}</span>
                                         )}
                                     </span>
-                                    <span className="mt-1.5 block truncate text-2xs text-muted-foreground group-hover:text-foreground">{person.name}</span>
+                                    <span className="mt-1.5 flex justify-center gap-1.5 text-2xs text-muted-foreground group-hover:text-foreground">
+                                        <span className="truncate">{person.name}</span>
+                                        <NameSigns id={person.id} />
+                                    </span>
                                 </Link>
                             </li>
                         ))}

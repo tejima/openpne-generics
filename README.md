@@ -174,7 +174,7 @@ Claude Code や Codex のような、パソコンの中で作業できる AI に
 
 <p align="center">
   <img src="docs/images/apps/manager-before.webp" width="30%" alt="頼む前のホーム。名前は OpenPNE、色は青">
-  <img src="docs/images/apps/manager-talk.webp" width="30%" alt="管理人にメッセージで頼み、返事が来たところ">
+  <img src="docs/images/apps/manager-talk.webp" width="30%" alt="管理人室のトピックで頼み、返事が来たところ">
   <img src="docs/images/apps/manager-after.webp" width="30%" alt="頼んだあとのホーム。名前は週末キャンプ部、色は緑">
 </p>
 

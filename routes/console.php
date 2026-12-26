@@ -2,6 +2,7 @@
 
 use App\Console\ScheduleOffset;
 use App\Features\Home\Actions\PublishHomeIssue;
+use App\Features\Priv8House\HouseHealth;
 use App\Support\Housekeeping;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Support\Facades\Event;
@@ -48,6 +49,11 @@ if ($offset !== null) {
 
     // priv8: 決済待ちのまま残ったチケットの注文を片付け、押さえた在庫を戻す（Priv8TicketsReleaseStaleCommand）
     Schedule::command('priv8:tickets-release-stale')->everyFiveMinutes()->withoutOverlapping();
+
+    // priv8: 家の AI の調子を見て、「AI 正常」「AI トラブル」のグループに入れ替える（Priv8AiStatusCommand、name-signs）
+    if (HouseHealth::enabled()) {
+        Schedule::command('priv8:ai-status')->everyFiveMinutes()->withoutOverlapping(10);
+    }
 
     // priv8: 「AI の家」の無料の AI を起こす（Priv8HouseWakeCommand、ai-house）。数分かかることがあるので、裏で 1 つだけ走らせる
     if (config('priv8.house') && config('priv8.house_wake')) {

@@ -198,7 +198,7 @@ export default function CommunityEdit() {
                                 ['priv8_unlisted', 'SNS のグループの一覧（検索・トップ）に出さない'],
                                 ['priv8_on_top', 'SNS のトップに出す'],
                                 ['priv8_on_profile', 'メンバーのプロフィールのグループの一覧に出す'],
-                                ['priv8_as_badge', 'メンバーのプロフィールに、アイコンの絵文字をバッジとして出す'],
+                                ['priv8_as_badge', '入っている人の名前の後ろに、アイコンの絵文字を出す（役割や状態の印）'],
                             ] as const
                         ).map(([key, label]) => (
                             <label key={key} className="flex items-center gap-2">
@@ -206,6 +206,9 @@ export default function CommunityEdit() {
                                 {label}
                             </label>
                         ))}
+                        {form.data.priv8_as_badge && form.data.register_policy === 'open' && (
+                            <p className="rounded-lg bg-warning/20 p-2">いまは、だれでも自分で入って、この印を付けられます。運営メンバーのような役割の印にするなら、参加を承認制にしてください。</p>
+                        )}
                     </fieldset>
 
                     <Field label={t('Category')} htmlFor="group_category_id" error={form.errors.group_category_id}>

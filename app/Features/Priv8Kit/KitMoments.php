@@ -44,7 +44,8 @@ final class KitMoments
             ...(isset($sources['form']) ? self::forms($group, $viewer, $now, $sources['form']) : []),
             ...(isset($sources['ticket']) ? self::tickets($group, $viewer, $now, $sources['ticket']) : []),
         ];
-        usort($out, fn (array $a, array $b): int => [$a['at'], $a['key']] <=> [$b['at'], $b['key']]);
+        // 同じ時刻なら作った順（form-9 のあとに form-10）
+        usort($out, fn (array $a, array $b): int => ($a['at'] <=> $b['at']) ?: strnatcmp($a['key'], $b['key']));
 
         return $out;
     }

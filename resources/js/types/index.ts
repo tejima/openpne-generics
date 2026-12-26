@@ -107,6 +107,8 @@ export interface PageProps {
     groupTags?: GroupTagGroup[];
     /** priv8: members an `@name` links to (GroupTags::members) */
     priv8MemberTags?: GroupTagGroup[];
+    /** priv8: 名前の後ろに出すグループの絵文字。メンバーの id ごと（components/name-signs） */
+    priv8NameSigns?: Record<number, { groupId: number; name: string; emoji: string }[]>;
     priv8Forms?: boolean;
     priv8Maps?: boolean;
     /** priv8: ログインの画面に「Discord でログイン」を出すか（App\Features\Priv8DiscordLogin） */

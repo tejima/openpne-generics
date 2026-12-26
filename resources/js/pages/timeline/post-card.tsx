@@ -1,4 +1,5 @@
 import { AiChip } from '@/components/ai-chip';
+import { NameSigns } from '@/components/name-signs';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { Polls } from '@/components/polls/poll';
@@ -135,6 +136,7 @@ export function TimelinePostCard({ post, viewerId, reactions, onEdit, onOpenActi
                         <Avatar id={post.author.id} name={post.author.name} src={post.author.imageUrl} color={post.author.avatarColor} isAi={post.author.isAi} size="md" decorative />
                         <span className="truncate">{post.author.name}</span>
                     </Link>
+                    <NameSigns id={post.author.id} />
                     <AiChip isAi={post.author.isAi} />
                 </div>
                 <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-x-2 text-muted-foreground">

@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { AiChip } from '@/components/ai-chip';
+import { NameSigns } from '@/components/name-signs';
 import { CivilDate } from '@/components/timestamp';
 import { useT } from '@/lib/i18n';
 import type { GroupAbout as GroupAboutData, GroupStaffRef } from './types';
@@ -12,6 +13,7 @@ export function GroupAbout({ about }: { about: GroupAboutData }) {
             <Link href={`/member/${ref.id}`} className="text-link hover:underline">
                 {ref.name}
             </Link>
+            <NameSigns id={ref.id} />
             <AiChip isAi={ref.isAi} />
         </span>
     );

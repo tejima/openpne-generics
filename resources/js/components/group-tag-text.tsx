@@ -33,7 +33,7 @@ export function useGroupTagGroups(): GroupTagGroup[] {
     return props?.groupTags ?? [];
 }
 
-function usePageProps(): PageProps | null {
+export function usePageProps(): PageProps | null {
     try {
         return usePage<PageProps>().props;
     } catch {

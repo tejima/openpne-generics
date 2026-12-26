@@ -3,7 +3,7 @@ import type { Editor, JSONContent } from '@tiptap/core';
 import { ArrowLeft, Blocks, ExternalLink, Plus, X } from 'lucide-react';
 import { createContext, type FormEvent, type ReactNode, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BodyLink, OwnLinksOpen } from '@/components/body-link';
-import { KIT_KINDS, KitTile } from '@/components/priv8-kit-card';
+import { kitKind, KitTile } from '@/components/priv8-kit-card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -196,7 +196,7 @@ function Picker({ me, group, busy, setBusy, name, draft, onDone }: PickerBodyPro
                     {options.kinds.map((kind) => (
                         <Button key={kind} type="button" variant="outline" size="sm" onClick={() => setCreating(kind)}>
                             <Plus className="size-4" aria-hidden />
-                            {KIT_KINDS[kind].name}を作る
+                            {kitKind(kind).name}を作る
                         </Button>
                     ))}
                     {options.tickets && (
@@ -243,7 +243,7 @@ function Things({ title, things, empty, group, onPick }: { title?: string; thing
                             <KitTile kind={card.kind} imageUrl={card.imageUrl} />
                             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                                 <span className="truncate text-sm text-foreground">{card.title}</span>
-                                <span className="truncate text-xs text-muted-foreground">{[KIT_KINDS[card.kind].name, card.line].filter(Boolean).join(' ・ ')}</span>
+                                <span className="truncate text-xs text-muted-foreground">{[kitKind(card.kind).name, card.line].filter(Boolean).join(' ・ ')}</span>
                                 {/* 書き込む先とちがうグループの物は、読む人に見えないことがある */}
                                 {card.group !== null && card.group.id !== group?.id && <span className="truncate text-xs text-foreground">{card.group.name} のメンバーだけが見られます</span>}
                             </span>
@@ -316,7 +316,7 @@ function CreateForm({
                 </button>
                 <DialogTitle asChild>
                     <Heading as="h2" variant="section">
-                        {KIT_KINDS[kind].name}を作る
+                        {kitKind(kind).name}を作る
                     </Heading>
                 </DialogTitle>
             </div>

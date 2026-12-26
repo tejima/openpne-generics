@@ -15,7 +15,8 @@ class GroupIcon
     /** 絵文字1文字（国旗・肌の色・ZWJ でつないだものも1文字）かどうか */
     public static function valid(string $emoji): bool
     {
-        if (preg_match('/^\X$/u', $emoji) !== 1) {
+        // preg の \X は、古い PCRE では続いた絵文字をまとめて 1 文字に数える（上流の SearchExcerpt と同じ事情）
+        if (grapheme_strlen($emoji) !== 1) {
             return false;
         }
 
