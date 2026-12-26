@@ -41,6 +41,8 @@ class ClassicOnlyCoverageTest extends TestCase
         'priv8.ai-manager.log',
         // priv8: 無料の AI の家（Classic の画面はない）
         'priv8.house',
+        // priv8: what the manager's rounds found, for site administrators
+        'priv8.manager.rounds',
         // priv8: Flow のお知らせのメールの案内（Classic の画面はない）
         'priv8.flow.announcements.mail',
         'message.chat.index', 'message.chat.new', 'message.chat.withdrawn',
