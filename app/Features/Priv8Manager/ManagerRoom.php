@@ -98,7 +98,7 @@ final class ManagerRoom
             return $room;
         });
         if ($room !== null && ! WelcomeTour::fresh()) {
-            ($this->post)($manager, $room, ManagerDesk::ROOM_HELP);
+            ($this->post)($manager, $room, config('priv8.manager_power') ? ManagerDesk::ROOM_HELP : ManagerDesk::help());
         }
 
         return $room;

@@ -73,6 +73,12 @@ class ManagerDesk
         ."見た目・画像・アプリ・メンバーのことも頼めます。「何ができる？」と書くと、全部見せます。\n\n"
         .'変える前に必ず見せます。変えたあとも、元に戻せます。';
 
+    /** 何でもできる形を使わないサイトの管理人室 */
+    private const PLAIN_ROOM_HELP = "ここは、管理人への頼みごとの場所です。こんなふうに書いてください。\n\n"
+        ."・ごはんグループの名前を「夜ごはん」にして\n・ごはんグループのアイコンを🍜にして\n・ごはんグループの説明を「みんなの夕食の相談」にして\n"
+        ."・ごはんグループに、土曜の20時に飲み会を入れて\n・「写真部」というグループを作って\n\n"
+        .'変えられるのは、画面で自分でも変えられる人だけです。変える前に必ず見せます。変えたあとも、元に戻せます。';
+
     private const LOOK_HELP = "\n\n見た目も変えられます。まず、あなただけに見せます。\n\n・夜の酒場っぽくして\n・背景を青にして\n・もう少し暗くして\n・もとの見た目に戻して";
 
     private const PICTURE_HELP = "\n\n画像も変えられます。画像を貼って、いっしょに書いてください。\n\n・ごはんグループのアイコンをこの画像にして\n・ファビコンをこれにして\n・ログインページの画像をこれにして\n・〇〇さんの写真をこれにして\n・あなたの写真をこれにして";
@@ -103,7 +109,11 @@ class ManagerDesk
 
     public static function help(): string
     {
-        $help = ManagerRoom::enabled() ? self::ROOM_HELP : self::HELP;
+        $help = match (true) {
+            ! ManagerRoom::enabled() => self::HELP,
+            (bool) config('priv8.manager_power') => self::ROOM_HELP,
+            default => self::PLAIN_ROOM_HELP,
+        };
 
         return $help.(Look::enabled() ? self::LOOK_HELP : '').(PictureChanges::enabled() ? self::PICTURE_HELP.(ManagerReader::alive() ? self::DRAW_HELP : '') : '').(AppChanges::enabled() ? self::APP_HELP : '').(ManagerPower::on() ? self::POWER_HELP : '');
     }
@@ -204,12 +214,19 @@ class ManagerDesk
 
     /**
      * 管理人室で書かれたことは、決まった言い方では答えず、毎回 AI（サーバーの外の Claude）が読んで決める（2026-12-25）。
-     * AI が動いていなければ、そう言う。頼みは取っておき、動きだしたら読む
+     * AI が動いていなければ、そう言う。頼みは取っておき、動きだしたら読む。
+     * 何でもできる形がオフのサイトでは、AI に読ませない（読んだものを、頼んだ人の権限で確かめられないため）
      */
     private function think(Group $group, GroupMessage $message, Member $author): void
     {
         $manager = $this->manager();
         if ($manager === null) {
+            return;
+        }
+        if (! config('priv8.manager_power')) {
+            // 何でもできる形を使わないサイト: 決まった言い方の頼みだけを、画面と同じ権限で受ける
+            $this->asked($group, $message, $author, AskReader::calling((string) $message->body) ?? Str::trim((string) $message->body));
+
             return;
         }
         $this->enter($group, $manager, $author, $message);
@@ -310,7 +327,7 @@ class ManagerDesk
             return;
         }
         $changes = $powers === [] ? AskReader::read($text, CarbonImmutable::now()) : $powers;
-        $room = $powers === [] && ManagerPower::on() ? PowerReader::room($text) : null;
+        $room = $powers === [] && (ManagerPower::on() || ManagerRoom::is($group)) ? PowerReader::room($text) : null;
         if ($room !== null && ! $room->is($group)) {
             // 「写真グループの名前を…」のように、ほかのグループのこと
             $changes = array_map(fn (array $c): array => $c['kind'] === 'create' ? $c : $c + ['room' => (int) $room->getKey()], $changes);

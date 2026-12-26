@@ -149,8 +149,26 @@ class ManagerRoomTest extends TestCase
         $job = app(ManagerReader::class)->next();
         $this->assertSame('ごはんグループの名前を「夜ごはん」にして', $job['request']['body']);
 
-        config(['priv8.manager_power' => false]);
+        Member::factory()->create()->forceFill(['last_login_at' => now()])->save(); // 知らない人が来て、歯止めがかかった
         $this->assertStringContainsString('止めてあります', $this->say('背景を青にして')->body);
+    }
+
+    public function test_without_the_power_the_room_takes_plain_requests_under_the_usual_permissions(): void
+    {
+        config(['priv8.manager_power' => false]);
+        $proposal = $this->say('ごはんグループの名前を「夜ごはん」にして', by: $this->taro);
+        $this->actingAs($this->taro)->postJson("/flow/{$proposal->group_id}/choices/{$proposal->id}", ['index' => 0]);
+        $this->assertSame('ごはん', $this->gohan->refresh()->name); // 太郎は、このグループの管理者ではない
+
+        $this->press($this->say('ごはんグループの名前を「夜ごはん」にして'));
+        $this->assertSame('夜ごはん', $this->gohan->refresh()->name);
+        $this->press($this->say('背景を青にして'));
+        $this->assertDatabaseHas('priv8_manager_asks', ['requester_id' => $this->admin->id, 'group_id' => $this->room()->id]);
+
+        $this->assertStringContainsString(ManagerRoom::WHICH, $this->say('名前を「別の部屋」にして')->body);
+        $this->assertStringContainsString('元に戻せない', $this->say('佐藤 健太さんを退会させて', by: $this->taro)->body);
+        $this->assertStringContainsString('読み取れませんでした', $this->say('佐藤 健太さんの日記を見せて', by: $this->taro)->body);
+        $this->assertDatabaseCount('priv8_manager_reads', 0);
     }
 
     public function test_elsewhere_the_manager_changes_nothing_and_shows_the_way(): void
