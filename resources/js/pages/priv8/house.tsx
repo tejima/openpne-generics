@@ -60,6 +60,12 @@ interface Brain {
     note: string | null;
 }
 
+interface Bot {
+    id: number;
+    name: string;
+    jobs: { name: string; ok: boolean; at: string | null; note: string }[];
+}
+
 interface House {
     /** まだだれも入居していなければ null */
     groupId: number | null;
@@ -69,6 +75,8 @@ interface House {
     guests: { key: string; name: string; engine: string; byChat: boolean; open: boolean; dedicated: boolean; auto: boolean }[];
     /** このサーバーが起こす無料の AI。SNS の管理者にだけ渡る */
     brains: Brain[];
+    /** 定期実行を引き受けている bot（App\Features\Priv8House\BotHealth）。SNS の管理者にだけ渡る */
+    bots: Bot[];
     drafts: Draft[];
     rooms: { key: string; name: string; icon: string }[];
     people: Resident[];
@@ -477,6 +485,37 @@ export default function HousePage({ house: first }: { house: House }) {
                     );
                 })}
             </div>
+
+            {house.bots.length > 0 && (
+                <section className="mt-4 px-4 sm:px-0" aria-label="定期実行の bot">
+                    <Heading as="h2" variant="section">定期実行の bot</Heading>
+                    <ul className="mt-2 flex flex-col gap-2">
+                        {house.bots.map((bot) => {
+                            const bad = bot.jobs.filter((j) => !j.ok);
+                            return (
+                                <li key={bot.id} className="rounded-2xl border p-3 text-sm">
+                                    <details open={bad.length > 0}>
+                                        <summary className="cursor-pointer font-semibold">
+                                            {bot.name}
+                                            <span role="img" aria-label={bad.length > 0 ? 'トラブル' : '正常'}>{bad.length > 0 ? '⚠️' : '🟢'}</span>
+                                        </summary>
+                                        <ul className="mt-2 flex flex-col gap-2">
+                                            {/* 困っている仕事を先に */}
+                                            {[...bad, ...bot.jobs.filter((j) => j.ok)].map((j) => (
+                                                <li key={j.name}>
+                                                    <span role="img" aria-label={j.ok ? '正常' : 'トラブル'}>{j.ok ? '🟢' : '⚠️'}</span> <span className="font-medium">{j.name}</span>
+                                                    {j.at && <span className="ml-2 text-xs text-muted-foreground">{date.listStamp(j.at)}</span>}
+                                                    <span className="block text-xs break-words text-muted-foreground">{j.note}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </details>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </section>
+            )}
 
             <section className="mt-4 px-4 pb-6 sm:px-0" aria-label="居間の会話">
                 <div className="flex items-baseline justify-between">

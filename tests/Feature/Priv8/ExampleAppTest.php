@@ -24,7 +24,9 @@ use Tests\TestCase;
  */
 class ExampleAppTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase {
+        beginDatabaseTransaction as private beginRefreshed;
+    }
 
     private Member $owner;
 
@@ -36,6 +38,25 @@ class ExampleAppTest extends TestCase
 
     private Group $camp;
 
+    /**
+     * 見本の表を作る。MySQL と MariaDB は、表を作るとそこまでを確定させ、試験の巻き戻しが効かなくなる。
+     * そのため巻き戻しを始める前に作り、巻き戻したあとで消す。SQLite は、表ごと巻き戻る
+     */
+    public function beginDatabaseTransaction(): void
+    {
+        $tables = require base_path('.agents/skills/openpne-app/example/database/migrations/2027_01_01_000001_create_site_lend_tables.php');
+        if (DB::getDriverName() === 'sqlite') {
+            $this->beginRefreshed();
+            $tables->up();
+
+            return;
+        }
+        $tables->down();
+        $tables->up();
+        $this->beginRefreshed();
+        $this->beforeApplicationDestroyed(fn () => $tables->down());
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -46,7 +67,6 @@ class ExampleAppTest extends TestCase
                 require_once "{$example}/app/Site/Lend/{$class}.php";
             }
         }
-        (require "{$example}/database/migrations/2027_01_01_000001_create_site_lend_tables.php")->up();
         if (! Route::has('site.lend.index')) {
             Route::middleware('web')->group("{$example}/routes/site.php");
             Route::getRoutes()->refreshNameLookups();

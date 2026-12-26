@@ -55,8 +55,8 @@ class FontWeightGuardTest extends TestCase
         'pages/priv8/flow.tsx' => 14,
         // priv8: /flow のチャンネルを並べる画面。カテゴリー名・保存ボタンの太さも Discord の見た目
         'pages/priv8/flow-arrange.tsx' => 3,
-        // priv8: 無料の AI の家（/house）。部屋の名前、話した人の名前、管理者の欄の小見出しを、細かい字の中で見分ける
-        'pages/priv8/house.tsx' => 12,
+        // priv8: 無料の AI の家（/house）。部屋の名前、話した人の名前、定期実行の bot の名前、管理者の欄の小見出しを、細かい字の中で見分ける
+        'pages/priv8/house.tsx' => 14,
     ];
 
     /**

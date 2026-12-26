@@ -105,12 +105,13 @@ final class HouseHealth
         }
         $context = new OperationContext($owner, 'ai-house', 'health');
         $groups = $this->groups($context, $owner);
-        $health = self::all();
-        $residents = DB::table('priv8_house_members')->pluck('member_id')->map(fn ($id): int => (int) $id)->all();
+        // 家の AI と、定期実行を引き受けている bot（BotHealth）
+        $health = self::all() + BotHealth::signs();
+        $watched = [...DB::table('priv8_house_members')->pluck('member_id')->map(fn ($id): int => (int) $id)->all(), ...BotHealth::ids()];
         $moved = 0;
         foreach ($groups as $kind => $group) {
             $want = array_keys(array_filter($health, fn (array $h): bool => $h['ok'] === ($kind === 'ok')));
-            $have = DB::table('group_members')->where('group_id', $group->getKey())->whereIn('member_id', $residents)->pluck('member_id')->map(fn ($id): int => (int) $id)->all();
+            $have = DB::table('group_members')->where('group_id', $group->getKey())->whereIn('member_id', $watched)->pluck('member_id')->map(fn ($id): int => (int) $id)->all();
             foreach (Member::query()->whereKey(array_diff($have, $want))->get() as $member) {
                 $this->groups->remove($context, $group, $member);
                 $moved++;

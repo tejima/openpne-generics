@@ -82,7 +82,7 @@ class MemberNames
         } catch (QueryException) {
             return $this->signs;
         }
-        $status = HouseHealth::groupIds();
+        $status = $rows->isEmpty() ? [] : HouseHealth::groupIds(); // バッジが無ければ、調子のグループを読みに行かない
         foreach ($rows as $r) {
             if (in_array((int) $r->group_id, $status, true) && ($r->owner_member_id === null || ! HouseHealth::enabled())) {
                 continue;

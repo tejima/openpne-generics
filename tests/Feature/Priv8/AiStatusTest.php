@@ -12,6 +12,7 @@ use App\Features\Priv8House\HouseKey;
 use App\Features\Priv8House\MoveIn;
 use App\Features\Priv8MemberNames\MemberNames;
 use App\Models\Group;
+use App\Models\GroupMessage;
 use App\Models\Member;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -103,5 +104,43 @@ class AiStatusTest extends TestCase
         $this->actingAs($this->owner)->get('/house')->assertInertia(fn (AssertableInertia $p) => $p->where('priv8NameSigns', [])->where('house.people.0.trouble', null)->where('house.people.0.fine', false));
         $this->assertNotNull(House::group());
         $this->assertFalse(collect(app(Schedule::class)->events())->contains(fn ($e): bool => str_contains((string) $e->command, 'ai-status')));
+    }
+
+    public function test_a_bot_with_scheduled_jobs_is_judged_by_its_own_reports(): void
+    {
+        [$shop, $log, $quiet] = Member::factory()->count(3)->aiAccount($this->owner)->create()->all();
+        config(['app.url' => 'https://sns.test', 'priv8_bots' => ['sns.test' => [
+            $shop->id => ['jobs' => ['同期' => ['hours' => 9], '前日メール' => ['hours' => 27]]],
+            $log->id => ['jobs' => ['控え' => ['hours' => 27], '点検' => ['hours' => 27, 'asks' => true], 'デプロイ' => ['hours' => null]]],
+            $quiet->id => ['hours' => 27],
+            999999 => ['hours' => 27],
+        ]]]);
+        $say = fn (Member $m, string $body, int $hoursAgo) => GroupMessage::factory()->create(['group_id' => House::groupId(), 'member_id' => $m->id, 'body' => $body, 'created_at' => now()->subHours($hoursAgo)]);
+        $say($shop, '❌ 同期：failure', 10);
+        $say($shop, 'ℹ️ 同期: 成功（1分）', 2);
+        $say($shop, 'ℹ️ 前日メール: 成功', 20);
+        $say($log, 'ℹ️ 控え: 取りました', 30);
+        $say($log, '🔥 控え: 失敗しました', 6);
+        $say($log, '⚠️ 点検: 判断をお願いします', 5);
+        $say($log, 'ℹ️ デプロイ: 出した', 200);
+        $say($quiet, 'おはよう', 72);
+        app(HouseHealth::class)->sync();
+
+        $sign = function (Member $m): string {
+            $this->app->forgetScopedInstances();
+
+            return mb_substr((string) MemberNames::decorated($m), mb_strlen($m->name));
+        };
+        $this->assertSame(['🟢', '⚠️', '⚠️'], [$sign($shop), $sign($log), $sign($quiet)]);
+        $this->actingAs($this->owner)->getJson('/house/state')
+            ->assertJsonCount(3, 'bots')
+            ->assertJsonPath('bots.1.jobs.0', ['name' => '控え', 'ok' => false, 'at' => now()->subHours(6)->toIso8601String(), 'note' => '失敗しました'])
+            ->assertJsonPath('bots.1.jobs.1.ok', true)->assertJsonPath('bots.1.jobs.2.ok', true)
+            ->assertJsonPath('bots.2.jobs.0.note', '3 日、報告がありません');
+
+        // 報告が来なくなったら、成功で終わっていても ⚠️ に変わる
+        $this->travel(8)->hours();
+        app(HouseHealth::class)->sync();
+        $this->assertSame('⚠️', $sign($shop));
     }
 }

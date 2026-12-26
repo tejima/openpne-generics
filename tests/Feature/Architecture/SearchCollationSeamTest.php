@@ -19,6 +19,10 @@ class SearchCollationSeamTest extends TestCase
 {
     /** @var array<string, array<string, string>> file => a piece of the literal => why it may say "like" */
     private const ALLOWED = [
+        // priv8: 定期実行の bot の報告を、設定ファイルに書いた仕事の名前で探す
+        'app/Features/Priv8House/BotHealth.php' => [
+            "'like'" => 'a job name from config/priv8_bots.php, never member input',
+        ],
         // priv8: 日記の本文に貼られたマップの URL を拾い直す（決まった文字列）
         'app/Features/Priv8Maps/MapDiaryLinks.php' => [
             "'like'" => 'a constant URL path (/map/), never member input',

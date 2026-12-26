@@ -43,6 +43,7 @@ class HouseController extends Controller
                 'open' => isset($doors[$p['key']]), 'dedicated' => (bool) ($doors[$p['key']]->door_dedicated ?? false), 'auto' => (bool) ($doors[$p['key']]->door_auto ?? false),
             ], House::guests())) : [],
             'brains' => SiteAdmin::is($viewer) && config('priv8.house_wake') ? HouseBrains::seen() : [],
+            'bots' => SiteAdmin::is($viewer) && HouseHealth::enabled() ? BotHealth::seen() : [],
             'drafts' => HouseDrafts::for($viewer),
             'canKey' => SiteAdmin::is($viewer),
             'hasKey' => HouseKey::exists(),
