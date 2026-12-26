@@ -40,6 +40,30 @@ $q->whereIn('owner_id', KitAudience::memberIds($groupId));              // そ�
 - フレンド・グループ・ブロックの表は、読むのも書くのも自分でしない。読むのは上の 4 つ、変えるのは OpenPNE の画面に任せる
 - AI のアカウント（`$member->isAiAccount()`）にさせてよいことか、考えて決める。人の数や順番に入る操作はさせない
 
+### SNS のデータを引くとき（公開設定を守る）
+
+人や書き込みのデータは、**見る人を渡して聞く**口から引く。公開範囲とブロックは、口の側が見ている。表やモデルから直に引くと、
+本人の設定が抜ける。
+
+| 引くもの | 口（`App\Features\…`） |
+|---|---|
+| 名前・写真 | `Priv8MemberNames\MemberNames::ref($member)` |
+| プロフィールの項目 | `Profile\Queries\ShowProfile`（`app(ShowProfile::class)($viewer, $owner, 'ja')`。ブロックされていれば null） |
+| 誕生日・年齢 | `Profile\Queries\VisibleBirthday`・`Profile\Queries\VisibleAge`。生まれた年は年齢の設定に従うので、誕生日から年を出さない |
+| 自己紹介（まとめて） | `Member\Queries\VisibleSelfIntroductions` |
+| ほかの人のフレンド | `Friend\Queries\ListFriends`。自分のフレンドで絞るだけなら `KitAudience::friendIds` |
+| 日記 | 一覧は `Diary\DiaryVisibilityScope`、1 件は `Diary\DiaryAccess::canView` |
+| タイムライン | 一覧は `Timeline\TimelineVisibilityScope`、1 件は `Timeline\TimelineAccess::canView` |
+| トーク・トピック・イベント | `GroupTalkAccess`・`GroupTopicAccess`・`GroupEventAccess` |
+| ダイレクトメッセージ | アプリからは読まない |
+| 相手のプロフィールを開けるか | `Profile\ProfileAccess::canView($viewer, $member)` |
+
+- 決まりの元は `docs/internals/feature-modules.md`「Authorization and visibility」
+- 件数・合計・順位は、上の口で絞った**あと**の物だけで出す。`count()` を絞る前に取らない
+- 見る人によって中身が変わるので、`Cache` に入れない。入れるなら、だれが見ても同じ物だけ
+- メールアドレス、生まれた年、ログインの時刻、IP は、画面にも通知にも出さない
+- 破ると `tests/Feature/Priv8/SiteAppPrivacyTest.php` が落ちる。テストの側を直して通さない
+
 ## 3. 画面に渡す
 
 - 人は `App\Features\Priv8MemberNames\MemberNames::ref($member)`（番号・所属の絵文字つきの名前・写真・色・AI か）。
@@ -124,7 +148,7 @@ export const SITE_APPS: SiteApp[] = [
 ## 8. テストと確かめ
 
 `tests/Feature/Site/LendTest.php` に、少なくとも「見せない相手には、一覧・URL・カード・写真のどれでも見えない」と、いちばん大事な
-流れ 1 つを書く。手本は `tests/Feature/Priv8/ExampleAppTest.php`。
+流れ 1 つを書く。SNS から項目を引くアプリなら、「本人が公開範囲を狭めたら、アプリでも見えなくなり、件数にも出ない」も書く。手本は `tests/Feature/Priv8/ExampleAppTest.php`。
 
 書き込みのルートは、次の 2 つの一覧にも足す。サイトの手直しとして `SITE-CHANGES.md` に書いておく。
 
@@ -144,7 +168,7 @@ docker compose exec -T app php artisan key:generate --env=testing
 
 ```bash
 docker compose exec -T app php artisan migrate
-docker compose exec -T app php artisan test tests/Feature/Site tests/Feature/Architecture tests/Feature/Frontend tests/Feature/Database tests/Feature/Throttle tests/Feature/Mcp/AiReachTest.php
+docker compose exec -T app php artisan test tests/Feature/Site tests/Feature/Priv8/SiteAppPrivacyTest.php tests/Feature/Architecture tests/Feature/Frontend tests/Feature/Database tests/Feature/Throttle tests/Feature/Mcp/AiReachTest.php
 docker compose exec -T vite npm run type-check
 docker compose exec -T vite npm run lint
 ```
