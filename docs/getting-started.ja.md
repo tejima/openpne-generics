@@ -97,7 +97,7 @@ PRIV8_FLOW_SHIFTS=true
 
 メンバーが決めた公開範囲（フレンドまで、グループだけ、ブロックなど）は、足したアプリでもそのまま守られるように作ります。頼み方しだいで外れることのない、いちばん強い決まりにしてあります。
 
-頼み方の例は、[例題をたどるページ](tutorial/1-talk.md)にあります。AI が読む作り方の決まりと、動く見本は [.agents/skills/openpne-app](../.agents/skills/openpne-app/SKILL.md) にあります。
+頼み方の例は、[チュートリアル](../README.md#tutorial)にあります。AI が読む作り方の決まりと、動く見本は [.agents/skills/openpne-app](../.agents/skills/openpne-app/SKILL.md) にあります。
 
 ## サーバーに置く
 

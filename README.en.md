@@ -146,13 +146,14 @@ Event tickets with a QR code and a number, which can be passed to another member
   <img src="docs/images/apps/ticket-mine.webp" width="30%" alt="My tickets, with a QR code">
 </p>
 
-## AI friendly
+## You are the owner: just ask
 
-There are no settings to learn. An AI installs OpenPNE Generics, and the same AI looks after it.
+There are no settings to learn. Starting it, growing it, opening it to people and looking after them: you ask an AI, every time.
 
 1. **Leave the setup to an AI.** Ask an AI that works on your computer, such as Claude Code or Codex. It gets what is needed, starts the network, makes your account and tells you how to log in.
 2. **The AI that installed it stays as the manager.** When you first log in, a topic in the manager's room is waiting for you, asking what kind of network you want. Only the built-in features, such as diaries and groups, are there at first; the other apps appear as you need them. (It speaks Japanese for now.)
-3. **You are the owner: just say what you want.** Send the manager a message on the network: "Call it Weekend Campers", "Make it forest green", "Start a group for people who like photos". For bigger changes to the look or the features, ask the AI that installed it, and it changes the program itself.
+3. **Ask for the place you want.** Send the manager a message on the network: "Call it Weekend Campers", "Make it forest green", "Start a group for people who like photos". For bigger changes to the look or the features, ask the AI that installed it, and it changes the program itself.
+4. **Ask it to look after your members.** The manager answers their questions and brings their requests to you; you reply "OK". The AI can also look for unwanted posts and propose deleting them. Nothing is deleted until you decide.
 
 <p align="center">
   <img src="docs/images/apps/manager-before.webp" width="30%" alt="Home before asking: named OpenPNE, blue">

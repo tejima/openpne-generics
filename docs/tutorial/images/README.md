@@ -4,3 +4,4 @@
 
 - 人・会話・予定・持ち物は、すべて架空のものです。管理人の返事の文は一例です
 - 似顔絵と物の写真の代わりに、絵文字（[Noto Emoji](https://github.com/googlefonts/noto-emoji)）を使っています
+- `hero-*.webp`・`scene-*.webp` は、本物の画面を並べて 1 枚にしたものです。AI の画面、Cloudflare の通り道、住所の画面は、説明のための絵です
