@@ -55,7 +55,7 @@ export default function LendShow() {
             </Heading>
             {item.owner && (
                 <div className="mt-2">
-                    <Person member={item.owner} note={item.group ? `${item.group.name} のメンバーに見せています` : item.audience === 'friends' ? 'フレンドだけに見せています' : undefined} />
+                    <Person member={item.owner} note={item.group ? `${item.group.name} のメンバーに見せています` : item.audience === 'friends' ? 'フレンドだけに見せています' : item.audience === 'private' ? '自分だけに見えています' : undefined} />
                 </div>
             )}
             {item.description !== '' && (

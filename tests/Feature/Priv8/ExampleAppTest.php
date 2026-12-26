@@ -156,6 +156,16 @@ class ExampleAppTest extends TestCase
         $this->assertFalse($item->refresh()->isLent());
     }
 
+    public function test_who_can_no_longer_see_the_thing_no_longer_asks(): void
+    {
+        Notification::fake();
+        $item = $this->item();
+        $this->actingAs($this->other)->post("/lend/{$item->id}/ask");
+        $item->update(['audience' => KitAudience::FRIENDS]);
+        $this->actingAs($this->owner)->get("/lend/{$item->id}")->assertInertia(fn (AssertableInertia $page) => $page->where('requests', []));
+        $this->actingAs($this->owner)->post("/lend/{$item->id}/lend", ['member' => $this->other->id])->assertStatus(409);
+    }
+
     public function test_a_photo_opens_only_to_those_who_see_the_thing(): void
     {
         $this->actingAs($this->owner)->post('/lend', [

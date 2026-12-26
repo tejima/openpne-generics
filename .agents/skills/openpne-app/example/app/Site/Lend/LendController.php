@@ -66,7 +66,9 @@ class LendController extends Controller
     {
         $me = $this->reader($request, $item);
         $owner = LendAccess::isOwner($me, $item);
-        $requests = $item->requests()->with('member.avatar.file')->orderBy('id')->get();
+        // 見せる相手から外れた人（フレンドをやめた、など）の「借りたい」は、もう無いものとして扱う
+        $requests = $item->requests()->with('member.avatar.file')->orderBy('id')->get()
+            ->filter(fn (LendRequest $r): bool => $r->member !== null && LendAccess::canView($r->member, $item));
 
         return Inertia::render('site/lend/show', [
             'item' => [
@@ -130,7 +132,7 @@ class LendController extends Controller
         $borrower = DB::transaction(function () use ($request, $item): Member {
             $item = LendItem::query()->lockForUpdate()->findOrFail($item->id); // 2 つの画面で同時に押しても、貸すのは 1 人
             $ask = $item->requests()->where('member_id', $request->integer('member'))->first();
-            abort_if($ask === null || $item->isLent(), 409);
+            abort_if($ask?->member === null || $item->isLent() || ! LendAccess::canView($ask->member, $item), 409);
             $item->update(['borrower_id' => $ask->member_id, 'lent_at' => now()]);
             $ask->delete();
 
@@ -165,7 +167,7 @@ class LendController extends Controller
         $data = $request->validate([
             'title' => ['required', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:2000'],
-            'audience' => ['required', Rule::in([KitAudience::MEMBERS, KitAudience::FRIENDS, KitAudience::GROUP])],
+            'audience' => ['required', Rule::in(KitAudience::ALL)],
             'groupId' => ['nullable', 'required_if:audience,group', Rule::in(array_column(KitAudience::groupsOf($me), 'id'))],
             'photo' => PostImageRules::single(),
         ], [], ['title' => '名前', 'description' => '説明', 'groupId' => 'グループ', 'photo' => '写真']);

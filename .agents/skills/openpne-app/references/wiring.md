@@ -46,6 +46,9 @@ $q->whereIn('owner_id', KitAudience::memberIds($groupId));              // そ�
   先に `with('owner.avatar.file')` を付け、1 人ずつ問い合わせない。退会した人は null になる
 - モデルをそのまま渡さない。見せてよい項目だけを並べる。本人しか知らないことは、本人のときだけ入れる
 - 時刻は `->toIso8601String()` で渡し、画面では `<Timestamp at preset="relative" />`。「今日」はサイトの時刻で決める
+- 日時を入れてもらう欄は `<Input type="datetime-local">`。値はサイトの時刻として読まれ、`StoresTimesInUtc` のモデルにそのまま
+  渡せる。欄の説明に `useSiteZoneHint(値)`（`@/components/timestamp`）を付けると、サイトと違う時間帯にいる人にだけ注意が出る。
+  日付・曜日・時刻を別々に出すのは `useDateFormat`（`@/lib/use-date-format`）。`+09:00` を自分で書き足さない
 - 書き込みは POST。終わったら物の画面へ `redirect`。連打されて困るものには `throttle:posting` を付ける
 - 同時に押されて困るもの（1 人だけに貸す、残り 1 つ）は、`DB::transaction` の中で `lockForUpdate` して確かめ直す
 
@@ -70,6 +73,7 @@ LendIndex.layout = () => Layout; // Layout は AppShell で包む部品。これ
 - 色は `bg-background`・`bg-card`・`text-foreground`・`text-muted-foreground`・`border-border`・`bg-primary` などの名前で書く。
   `bg-white` や `#fff` を書くと、暗い画面とオーナーの選んだ色で壊れる
 - 太字と `lg:` は使わない（決まりのテストと lint がある）。見出しは `Heading`、広い画面の段は `sm:`・`md:` で
+- 入力のエラーは、直しても送り直すまで残る。欄を書き換えたら `form.clearErrors('title')` で消す（見本の `item-form.tsx`）
 - `<main>` を自分で書かない（`AppShell` が持っている）
 
 ## 5. 写真
@@ -122,9 +126,25 @@ export const SITE_APPS: SiteApp[] = [
 `tests/Feature/Site/LendTest.php` に、少なくとも「見せない相手には、一覧・URL・カード・写真のどれでも見えない」と、いちばん大事な
 流れ 1 つを書く。手本は `tests/Feature/Priv8/ExampleAppTest.php`。
 
+書き込みのルートは、次の 2 つの一覧にも足す。サイトの手直しとして `SITE-CHANGES.md` に書いておく。
+
+- `tests/Feature/Mcp/Support/AiReach.php`: AI のアカウントが MCP から使えない画面と操作の一覧。見る画面・出す・直すは
+  「まだ道具が無い」の並びに英語の短い説明つきで、参加する・消すのような本人が決めることは `LeftToThePerson` に
+- `tests/Feature/Throttle/WriteThrottleRoutesTest.php`: `throttle:posting` を付けたルート
+
+AI のアカウントで試すときは `Member::factory()->aiAccount($owner)->create()`。
+
+設置したサイトの `.env` は機能をいくつもオンにしているので、そのままテストを流すと、関係のないテストが落ちる。最初に 1 回、
+テスト用の設定を作る（git には入らない）。
+
+```bash
+cp .env.example .env.testing
+docker compose exec -T app php artisan key:generate --env=testing
+```
+
 ```bash
 docker compose exec -T app php artisan migrate
-docker compose exec -T app php artisan test tests/Feature/Site tests/Feature/Architecture tests/Feature/Frontend tests/Feature/Database
+docker compose exec -T app php artisan test tests/Feature/Site tests/Feature/Architecture tests/Feature/Frontend tests/Feature/Database tests/Feature/Throttle tests/Feature/Mcp/AiReachTest.php
 docker compose exec -T vite npm run type-check
 docker compose exec -T vite npm run lint
 ```

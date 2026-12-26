@@ -2,7 +2,6 @@
 
 namespace App\Features\Priv8House;
 
-use App\Features\Priv8Manager\Reader\ManagerReader;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use Carbon\CarbonImmutable;
@@ -18,7 +17,7 @@ final class BotHealth
 {
     private const BAD = ['⚠️', '🔥', '❌', '🚨'];
 
-    /** @return array<int, array{hours?: int, reader?: bool, jobs?: array<string, array{hours: int|null, asks?: bool}>}> */
+    /** @return array<int, array{hours?: int, jobs?: array<string, array{hours: int|null, asks?: bool}>}> */
     private static function watched(): array
     {
         return config('priv8_bots', [])[(string) parse_url((string) config('app.url'), PHP_URL_HOST)] ?? [];
@@ -54,10 +53,6 @@ final class BotHealth
                 $late = self::late($last, $bot['hours']);
                 $jobs[] = ['name' => '書き込み', 'ok' => $late === null, 'at' => self::at($last), 'note' => $late ?? '動いています'];
             }
-            if ($bot['reader'] ?? false) {
-                $alive = ManagerReader::alive();
-                $jobs[] = ['name' => '考える AI', 'ok' => $alive, 'at' => null, 'note' => $alive ? '動いています' : '動いていません'];
-            }
             $bots[] = ['id' => $id, 'name' => (string) $members[$id]->name, 'jobs' => $jobs];
         }
 
@@ -65,7 +60,7 @@ final class BotHealth
     }
 
     /**
-     * 調子のグループに入れるための形（HouseHealth::all と同じ）
+     * 調子のグループに入れるための形
      *
      * @return array<int, array{ok: bool, why: string|null}>
      */

@@ -198,8 +198,8 @@ return Priv8SiteSettings::apply([
     // 別の機械から起こすなら、二重に起こさないようにオフにする
     'house_wake' => (bool) env('PRIV8_HOUSE_WAKE', false),
 
-    // 家の AI の調子を、グループへの参加で表す（name-signs、App\Features\Priv8House\HouseHealth）。動いている AI は「AI 正常」🟢、
-    // 困っている AI は「AI トラブル」⚠️ に自動で入り、名前の後ろに出る。オフにするとどちらの絵文字も出ない（グループは残る）
+    // 定期実行の bot（config/priv8_bots.php）の調子を、グループへの参加で表す（name-signs、App\Features\Priv8House\HouseHealth）。動いている bot は「AI 正常」🟢、
+    // 困っている bot は「AI トラブル」⚠️ に自動で入り、名前の後ろに出る。オフにするとどちらの絵文字も出ない（グループは残る）
     'ai_status' => (bool) env('PRIV8_AI_STATUS', false),
 
     // バッジにするグループの絵文字を、日記・トピック・メッセージなど SNS の画面でも名前の後ろに出す（name-signs、App\Features\Priv8MemberNames）。

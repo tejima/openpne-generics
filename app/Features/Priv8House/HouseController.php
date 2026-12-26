@@ -49,7 +49,7 @@ class HouseController extends Controller
             'hasKey' => HouseKey::exists(),
             'groupId' => House::groupId(),
             'rooms' => array_map(fn (string $key, array $room): array => ['key' => $key, 'name' => $room[0], 'icon' => $room[1]], array_keys(House::ROOMS), House::ROOMS),
-            'people' => HouseHealth::mark(House::people()),
+            'people' => House::people(),
             'talk' => House::talk(30),
         ];
     }

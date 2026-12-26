@@ -9,7 +9,7 @@ import { RadioPill } from '@/components/ui/radio-pill';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 
-export type Audience = 'members' | 'friends' | 'group';
+export type Audience = 'members' | 'friends' | 'group' | 'private';
 
 interface Values {
     title: string;
@@ -26,6 +26,11 @@ export function ItemForm({ action, initial, photoUrl, groups, submit }: { action
     useEffect(() => () => (picked ? URL.revokeObjectURL(picked) : undefined), [picked]);
     const shown = picked ?? photoUrl;
 
+    // 直し始めた欄のエラーは、送り直すのを待たずに消す
+    const write = (field: 'title' | 'description', value: string) => {
+        form.setData(field, value);
+        form.clearErrors(field);
+    };
     const send = (event: FormEvent) => {
         event.preventDefault();
         form.post(action);
@@ -40,10 +45,10 @@ export function ItemForm({ action, initial, photoUrl, groups, submit }: { action
             </label>
             {(form.errors.photo ?? photo.note) && <p className="text-sm text-destructive">{form.errors.photo ?? photo.note}</p>}
             <Field label="何を貸せますか" error={form.errors.title} required>
-                <Input value={form.data.title} maxLength={100} placeholder="例: 4 人用のテント" onChange={(e) => form.setData('title', e.target.value)} />
+                <Input value={form.data.title} maxLength={100} placeholder="例: 4 人用のテント" onChange={(e) => write('title', e.target.value)} />
             </Field>
             <Field label="ひとこと" error={form.errors.description}>
-                <Textarea value={form.data.description} maxLength={2000} rows={3} placeholder="状態、受け渡しの場所、いつまでなど" onChange={(e) => form.setData('description', e.target.value)} />
+                <Textarea value={form.data.description} maxLength={2000} rows={3} placeholder="状態、受け渡しの場所、いつまでなど" onChange={(e) => write('description', e.target.value)} />
             </Field>
             <fieldset>
                 <legend className="mb-2 text-sm">だれに見せますか</legend>
@@ -53,10 +58,13 @@ export function ItemForm({ action, initial, photoUrl, groups, submit }: { action
                             ['members', 'メンバー全員'],
                             ['friends', 'フレンドだけ'],
                             ['group', 'グループだけ'],
+                            ['private', '自分だけ'],
                         ] as const
                     ).map(
                         ([value, label]) =>
-                            (value !== 'group' || groups.length > 0) && (
+                            (value !== 'group' || groups.length > 0) &&
+                            // 「自分だけ」は、オーナーに渡す見本に使う。ふだんは選ばせず、見本を直すときにだけ出す
+                            (value !== 'private' || initial.audience === 'private') && (
                                 <RadioPill key={value} name="audience" label={label} checked={form.data.audience === value} onChange={() => form.setData((d) => ({ ...d, audience: value, groupId: value === 'group' ? (d.groupId ?? groups[0]?.id ?? null) : null }))} />
                             ),
                     )}

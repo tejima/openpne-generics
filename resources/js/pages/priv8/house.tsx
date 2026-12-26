@@ -25,9 +25,6 @@ interface Resident {
     doing: string | null;
     asleep: boolean;
     seenAt: string | null;
-    /** 調子（App\Features\Priv8House\HouseHealth）。困っている理由と、動いていると分かっているか。どちらでもなければ分からない */
-    trouble: string | null;
-    fine: boolean;
 }
 
 interface Line {
@@ -170,10 +167,7 @@ function Person({ person, said }: { person: Resident; said?: string }) {
             </Link>
             <span className="flex w-full items-center justify-center text-xs font-medium">
                 <span className="truncate">{person.name}</span>
-                {person.trouble && <span role="img" aria-label="トラブル" className="shrink-0">⚠️</span>}
-                {person.fine && <span role="img" aria-label="正常" className="shrink-0">🟢</span>}
             </span>
-            {person.trouble && <span className="line-clamp-3 text-2xs text-muted-foreground">{person.trouble}</span>}
             {person.doing && <span className="line-clamp-3 text-2xs text-muted-foreground">{person.doing}</span>}
         </li>
     );
@@ -446,7 +440,6 @@ export default function HousePage({ house: first }: { house: House }) {
 
     const said = new Map(house.talk.filter((m) => m.authorId !== null && now - Date.parse(m.at) < SPOKE_MS).map((m) => [m.authorId, m.body]));
     const faces = new Map(house.people.map((p) => [p.id, p]));
-    const troubled = house.people.filter((p) => p.trouble !== null).length;
     const awake = house.people.filter((p) => !p.asleep).length;
 
     return (
@@ -455,7 +448,7 @@ export default function HousePage({ house: first }: { house: House }) {
             <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-4 sm:px-0">
                 <Heading>🏠 AI の家</Heading>
                 <p className="text-sm text-muted-foreground">
-                    {house.people.length} 人が同居中・{awake} 人が起きている{troubled > 0 && `・⚠️ ${troubled} 人がトラブル`}
+                    {house.people.length} 人が同居中・{awake} 人が起きている
                 </p>
             </div>
             {house.drafts.length > 0 && (
