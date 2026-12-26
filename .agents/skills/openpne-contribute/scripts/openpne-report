@@ -1,0 +1,120 @@
+#!/bin/sh
+# 使い方の実例と、不具合の知らせをまとめる道具。送らない（送るボタンはオーナーが押す）。openpne-local で入れたあとに使う。
+#
+#   openpne-report new <use|bug|install|security>
+#       下書きのフォルダを作り、環境とログ（名前や書き込みを除いたもの）を集める。report.md を書き足していく
+#   openpne-report search <言葉>
+#       同じ知らせがもう無いかを、公開元の Issue から探す
+#   openpne-report try [stop]
+#       同じプログラムで、作り物の 3 人と 1 つのグループだけがある SNS を別に起こす（本物のデータには触れない）。stop で消える
+#   openpne-report shot <名前> <パス> [--phone] [--as haruto]
+#       作り物の SNS の画面を撮る
+#   openpne-report play <手順.mjs> [--phone] [--as haruto]
+#       手順のとおりに操作して、写真と動画を撮る。書き方は SKILL.md
+#   openpne-report check
+#       下書きに、鍵・リンク・メールアドレス・メンバーの名前が残っていないかを見る
+#   openpne-report link
+#       点検のあと、書き込みずみのフォームの URL を出す
+set -eu
+cd "$(dirname "$0")/../../../.." || exit 1
+export OPENPNE_UID="${OPENPNE_UID:-$(id -u)}" OPENPNE_GID="${OPENPNE_GID:-$(id -g)}"
+
+HERE=.agents/skills/openpne-contribute/scripts
+REPORTS=.codex/reports          # .codex は .gitignore が外している
+CURRENT=$REPORTS/current
+TRY=openpne-report-try
+PORT=${OPENPNE_REPORT_PORT:-18080}
+REPO=tejima/openpne-generics
+NODE=$(sed -n 's/^ *image: \(node:.*\)/\1/p' docker-compose.yml)
+
+die() { echo "$*" >&2; exit 1; }
+running() { [ -n "$(docker compose ps -q --status running app 2>/dev/null)" ]; }
+dir() { [ -f "$CURRENT" ] || die '先に openpne-report new で下書きを作る'; cat "$CURRENT"; }
+trying() { [ -n "$(docker ps -q --filter "name=^$TRY\$" --filter health=healthy)" ]; }
+node_in() { docker run --rm -i --network none --user "$OPENPNE_UID:$OPENPNE_GID" -v "$PWD:/w" -w /w "$NODE" node "$HERE/report.mjs" "$@"; }
+
+# 下書きに残っていてはいけない名前。ファイルには書かず、点検にだけ渡す
+names() {
+  if running; then docker compose exec -T app php artisan tinker --execute="require '/var/www/html/$HERE/names.php';" </dev/null 2>/dev/null || echo '{}'
+  else echo '{}'; fi
+}
+
+cmd_new() {
+  kind=${1:-}
+  case "$kind" in use|bug|install|security) ;; *) die 'use（使い方）・bug（不具合）・install（入らない・更新できない）・security（安全の弱点）のどれかを渡す' ;; esac
+  d=$REPORTS/$(date +%Y%m%d-%H%M%S)-$kind
+  mkdir -p "$d"; chmod 700 "$REPORTS" "$d"; echo "$d" > "$CURRENT"
+  {
+    echo "commit=$(git rev-parse --short "$(git rev-parse -q --verify refs/openpne/installed || git rev-parse HEAD)" 2>/dev/null || echo 不明)"
+    echo "changed=$(git rev-list --count refs/openpne/installed..HEAD 2>/dev/null || echo 0)"
+    echo "dirty=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
+    echo "os=$(uname -s) $(uname -m)$(grep -qi microsoft /proc/version 2>/dev/null && echo ' WSL' || true)$(sed -n 's/^PRETTY_NAME="\(.*\)"/ \1/p' /etc/os-release 2>/dev/null || true)$(sw_vers -productVersion 2>/dev/null | sed 's/^/ macOS /' || true)"
+    echo "docker=$(docker version --format '{{.Server.Version}}' 2>/dev/null || echo つながらない)"
+    echo "php=$(docker compose exec -T app php -r 'echo PHP_VERSION;' </dev/null 2>/dev/null || echo 不明)"
+    echo "db=$(sed -n 's/^DB_CONNECTION=//p' .env 2>/dev/null | tail -n 1)"
+    echo "published=$([ -f .codex/publish-local-url ] && echo yes || echo no)"
+    # 値が true・false のものだけ。文字の設定は出さない
+    echo "features=$(sed -n 's/^\(PRIV8_[A-Z0-9_]*=\(true\|false\)\)$/\1/p' .env 2>/dev/null | tr '\n' ' ')"
+  } > "$d/environment.txt"
+  log=$(ls -1t storage/logs/laravel*.log 2>/dev/null | head -n 1 || true)
+  { [ -z "$log" ] || tail -c 400000 "$log"; } | node_in log > "$d/log.txt"
+  node_in new "$kind" "$d" </dev/null
+  echo "下書き: $d/report.md"
+}
+
+cmd_search() {
+  [ -n "${1:-}" ] || die '探す言葉を渡す（名前や書き込みは入れない）'
+  out=$(curl -fsS -m 20 -G https://api.github.com/search/issues --data-urlencode "q=repo:$REPO is:issue $*" -d per_page=10 2>/dev/null) \
+    || die "調べられなかった。ブラウザか自分の検索で見る: https://github.com/$REPO/issues"
+  printf '%s' "$out" | node_in search
+}
+
+cmd_try() {
+  if [ "${1:-}" = stop ]; then docker rm -f "$TRY" >/dev/null 2>&1 || true; echo '作り物の SNS を消した'; return; fi
+  if trying; then echo "もう動いている: http://localhost:$PORT"; return; fi
+  running || die 'SNS が動いていない。起動しない不具合なら、再現はいらない。docker compose logs app の出力をもとに書く'
+  docker rm -f "$TRY" >/dev/null 2>&1 || true
+  # 同じソース・同じ機能の設定で、データベースと置き場所だけをコンテナの中の使い捨てにする。外へは何も送らせない
+  docker compose run -d --no-deps --name "$TRY" -p "127.0.0.1:$PORT:$PORT" --entrypoint sh \
+    -e APP_ENV=local -e APP_DEBUG=true -e APP_URL="http://localhost:$PORT" -e OPENPNE_FORCE_HTTPS=false -e TRUSTED_PROXIES= \
+    -e DB_CONNECTION=sqlite -e DB_DATABASE=/tmp/try/database.sqlite -e LARAVEL_STORAGE_PATH=/tmp/try/storage \
+    -e SESSION_DRIVER=database -e CACHE_STORE=database -e QUEUE_CONNECTION=sync \
+    -e LOG_CHANNEL=single -e LOG_LEVEL=debug -e MAIL_MAILER=log -e OPENPNE_VAPID_PUBLIC_KEY= -e OPENPNE_VAPID_PRIVATE_KEY= \
+    -e PAYJP_PUBLIC_KEY= -e PAYJP_SECRET_KEY= -e PRIV8_HQ_WEBHOOK_URL= -e PRIV8_HOUSE_WAKE=false \
+    -e PHP_CLI_SERVER_WORKERS=4 -e PORT="$PORT" app "$HERE/try.sh" >/dev/null 2>&1 || die "作り物の SNS を起こせなかった（$PORT 番が使われていれば OPENPNE_REPORT_PORT=18081 のように変える）"
+  i=0
+  until curl -fsS -o /dev/null -m 5 "http://localhost:$PORT/login" 2>/dev/null; do
+    i=$((i + 1))
+    if [ $i -ge 45 ] || [ -z "$(docker ps -q --filter "name=^$TRY\$")" ]; then docker logs "$TRY" 2>&1 | tail -n 15 >&2 || true; docker rm -f "$TRY" >/dev/null 2>&1 || true; die '作り物の SNS が起きない'; fi
+    sleep 2
+  done
+  echo "作り物の SNS: http://localhost:$PORT"
+  echo 'さくら（管理者）sakura@example.com ／ はると haruto@example.com ／ みお mio@example.com。パスワードはどれも trial-pass-7391。3 人ともグループ「週末の会」にいる'
+  echo 'エラーの記録: docker exec '"$TRY"' grep -A 12 ERROR /tmp/try/storage/logs/laravel.log（作り物だけなので、そのまま貼ってよい）'
+}
+
+cmd_play() {
+  what=$1; shift
+  d=$(dir)
+  [ -n "$(docker ps -q --filter "name=^$TRY\$")" ] || cmd_try
+  version=$(sed -n 's/^ *"version": "\(.*\)".*/\1/p' node_modules/@playwright/test/package.json 2>/dev/null | head -n 1)
+  [ -n "$version" ] || die '画面を撮る部品が入っていない。自分のブラウザの道具で撮る'
+  image=mcr.microsoft.com/playwright:v$version-noble
+  docker image inspect "$image" >/dev/null 2>&1 || { echo '… 画面を撮るブラウザを取ってきています（初めてだけ、数分）'; docker pull -q "$image" >/dev/null; }
+  docker run --rm --shm-size=1g --network "container:$TRY" --user "$OPENPNE_UID:$OPENPNE_GID" -e HOME=/tmp -e BASE="http://localhost:$PORT" \
+    -v "$PWD:/w" -w /w "$image" node "$HERE/play.mjs" "$d" "$what" "$@"
+}
+
+case "${1:-}" in
+  new|try|shot|play|check|link|search) docker info >/dev/null 2>&1 || die 'Docker に接続できない。サンドボックスの外で実行し直す。Docker そのものが動かない不具合なら、道具を使わずに SKILL.md の項目で書く' ;;
+esac
+case "${1:-}" in
+  new) shift; cmd_new "$@" ;;
+  search) shift; cmd_search "$@" ;;
+  try) shift; cmd_try "$@" ;;
+  shot) shift; [ $# -ge 2 ] || die '名前とパスを渡す（例: shot flow /flow）'; cmd_play "$@" ;;
+  play) shift; [ -f "${1:-}" ] || die '手順のファイルを渡す'; cmd_play "$@" ;;
+  check) d=$(dir); names | node_in check "$d" ;;
+  link) d=$(dir); names | node_in link "$d" ;;
+  *) sed -n '2,/^set -eu/p' "$0" | sed '$d'; exit 1 ;;
+esac

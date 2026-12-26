@@ -671,6 +671,8 @@ export const NO_CONTEXT_COMPONENTS: readonly string[] = [
     'priv8/top',
     // priv8: AI 管理人の操作の記録は、メニューに出さず AI が URL を伝える単独のページ。
     'priv8/ai-manager-log',
+    // priv8: 管理人の見回りの結果も、管理人室の知らせから開く、管理者だけの単独のページ。
+    'priv8/manager-rounds',
     // priv8: お知らせのメールの案内は、通知の設定とメールから開く単独のページ（flow-announcements-proto）。
     'priv8/flow-announcement-mail',
     // priv8: 無料の AI の家は、部屋の並ぶ単独のページ。

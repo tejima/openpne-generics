@@ -182,6 +182,10 @@ return Priv8SiteSettings::apply([
     // App\Features\Priv8Manager\Reader\LocalReader）。管理人は DM も日記も書かない。manager_room がオンで、manager_power がオフのときだけ
     'manager_local' => (bool) env('PRIV8_MANAGER_LOCAL', false),
 
+    // 管理人が、新しい人を出迎え、オーナーに頼まれたら毎日見回る（manager-care、App\Features\Priv8Manager\Care\ManagerCare）。manager_local も動いているときだけ。
+    // 見回りは知らせるだけで、消したり止めたりしない
+    'manager_care' => (bool) env('PRIV8_MANAGER_CARE', false),
+
     // 管理人に、アプリ（Stock・Map・Form など）の出し入れを頼む（manager-apps、App\Features\Priv8Site\SiteApps）。manager_power も動いているときだけ頼める。
     // オフにすると、出し入れは無かったことになり、上の設定のまま動く
     'manager_apps' => (bool) env('PRIV8_MANAGER_APPS', false),

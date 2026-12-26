@@ -102,7 +102,7 @@ set_timezone() {
 enable_features() {
   [ -z "$(tail -c 1 .env)" ] || echo >> .env
   for key in PRIV8_FLOW_TIME_SLOTS PRIV8_FLOW_SLOT_SCROLL PRIV8_MANAGER_APPS PRIV8_MANAGER_ASK PRIV8_MANAGER_LOOK \
-    PRIV8_MANAGER_ROOM PRIV8_MANAGER_LOCAL PRIV8_KIT_MCP PRIV8_KIT_FUSION; do
+    PRIV8_MANAGER_ROOM PRIV8_MANAGER_LOCAL PRIV8_MANAGER_CARE PRIV8_KIT_MCP PRIV8_KIT_FUSION; do
     grep -q "^$key=" .env || printf '%s=true\n' "$key" >> .env
   done
 }
@@ -290,10 +290,13 @@ cmd_setting() {
       app(App\Features\Priv8Site\SiteApps::class)->apply();
       foreach (App\Features\Priv8Site\SiteApps::APPS as $app => [$name]) {
         echo "app_", $app, "\t", $name, "（アプリ）\t", json_encode(App\Features\Priv8Site\SiteApps::on($app)), "\n"; }
+      foreach (App\Features\Priv8Manager\Care\ManagerCare::enabled() ? app(App\Features\Priv8Manager\Care\ManagerCare::class)->switches() : [] as $k => $on) {
+        echo "care_", $k, "\t", ["greet" => "新しい人の出迎え", "rounds" => "毎日の見回り"][$k], "\t", json_encode($on), "\n"; }
       echo "look\t全体の見た目（背景・文字・差し色・模様）\t", json_encode(App\Features\Priv8Look\Look::currentSpec()), "\n";'
     return
   fi
   if [ "$key" = look ]; then cmd_look "${2:-$(cat)}"; return; fi
+  case "$key" in care_greet|care_rounds) artisan priv8:manager:care switch "${key#care_}" "${2:-$(cat)}"; return ;; esac
   case "$key" in app_*) cmd_app "${key#app_}" "${2:-$(cat)}"; return ;; esac
   case " $SETTINGS " in *" $key "*) ;; *) echo "変えられない設定: $key（openpne-ai setting で一覧）" >&2; exit 1 ;; esac
   if [ $# -ge 2 ]; then value=$2; else value=$(cat); fi
@@ -365,6 +368,7 @@ PENDING_LAST=.codex/openpne-pending-last        # これまでで一番大きい
 STALE_SEEN=.codex/openpne-stale-proposed.json  # 整理を提案したグループ
 STALE_DATE=.codex/openpne-stale-date           # 最後に確かめた日
 STALE_DAYS=${OPENPNE_STALE_DAYS:-30}
+CARE_SECONDS=${OPENPNE_CARE_SECONDS:-300}   # 新しい人と見回りを確かめる間隔
 INVITED=.codex/openpne-second-diary            # 仲間を招く話をした印（前の版が二つ目の日記に使っていた名前のまま）
 INVITE_AFTER_GROUPS=3   # 仲間を招く話をしてよくなる、固定でないグループの数
 WATCH_PID=.codex/openpne-watch.pid
@@ -562,16 +566,32 @@ think_with() (
   esac
 )
 
+# 新しい人を出迎え、頼まれていれば一日に一度見回る。見つけたものは知らせるだけで、消さない
+care() {
+  case "$(artisan priv8:manager:care greet </dev/null 2>/dev/null || true)" in *'"greeted":['[0-9]*) log "新しい人を出迎えた" ;; esac
+  work=${TMPDIR:-/tmp}/openpne-care-$$
+  mkdir -p "$work"
+  if artisan priv8:manager:care rounds </dev/null > "$work/prompt.txt" 2>/dev/null && [ -s "$work/prompt.txt" ]; then
+    log "見回りをした: $(think "$work" prompt.txt answer.txt | artisan priv8:manager:care report 2>/dev/null || true)"
+  fi
+  rm -rf "$work"
+}
+
 cmd_watch() {
   log "見張りを始めた"
   # 前の版で入れた SNS を更新したときも、管理人室で話せるようにする
   if running; then enable_features; open_room || log "管理人室を用意できなかった"; fi
+  cared=0
   while :; do
     if ! running; then sleep 30; continue; fi
     # 一日に一度、動いていないグループを確かめる
     if [ "$(cat "$STALE_DATE" 2>/dev/null)" != "$(date +%F)" ]; then
       date +%F > "$STALE_DATE"
       cmd_stale_check </dev/null >/dev/null 2>&1 || log "動いていないグループの確かめに失敗"
+    fi
+    if [ $(($(date +%s) - cared)) -ge "$CARE_SECONDS" ]; then
+      cared=$(date +%s)
+      care || log "参加者の世話に失敗"
     fi
     # 次の頼みを 15 秒まで待つ（来たらすぐ受け取る）
     next=$(artisan priv8:manager:room next --seconds=15 </dev/null 2>/dev/null || echo '{"error":"next"}')

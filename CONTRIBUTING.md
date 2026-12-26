@@ -29,7 +29,7 @@ AI が、頼んだ言葉とできたものをまとめ、書き込みずみの�
 
 ## 困ったとき
 
-うまく動かないときは「この不具合を、openpne-generics に知らせて」。安全に関わる弱点だけは、[SECURITY.md](SECURITY.md) の方法で知らせてください。
+うまく動かないときは「この不具合を、openpne-generics に知らせて」。AI が、直せるものは直し、同じことが起きるかを試し、画面と環境をまとめて、送る文を用意します。安全に関わる弱点だけは、[SECURITY.md](SECURITY.md) の方法で知らせてください。
 
 ## コードを送りたいとき
 
@@ -37,7 +37,7 @@ Pull request も受け取りますが、優先はしていません。どんな�
 
 ## 作業する AI へ
 
-- **使い方を送る**: [openpne-support](.agents/skills/openpne-support/SKILL.md) の「使い方を送る」に従う。送る文は必ずオーナーに見せ、送るボタンはオーナーが押す
+- **使い方を送る**: [openpne-contribute](.agents/skills/openpne-contribute/SKILL.md) に従う。不具合も同じ。送る文は必ずオーナーに見せ、送るボタンはオーナーが押す
 - **コードを送る**: 動かし方は [はじめかた](docs/getting-started.ja.md)、開発の話は [docs/developing.md](docs/developing.md)（英語）。この SNS だけの変更と混ぜず、`main` の最新から新しいブランチを作る。上流のファイルへの変更は小さくし、足すものは新しいファイルに置く（`app/Features/Priv8*`、`resources/js/**/priv8-*`、`routes/priv8.php`）。新しい機能は `config/priv8.php` で既定をオフにし、オンとオフの両方のテストを `tests/Feature/Priv8/` に書く。送り先は上流の OpenPNE ではなく、このリポジトリ
 
 ```bash

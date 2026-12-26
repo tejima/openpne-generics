@@ -76,9 +76,11 @@ class AgentUpdateDocsTest extends TestCase
     {
         preg_match_all('/^#{1,6} (.+)$/m', $this->read($path), $headings);
 
-        return array_map(
+        preg_match_all('/^<a id="([^"]+)"><\/a>$/m', $this->read($path), $named);
+
+        return [...array_map(
             fn (string $heading): string => str_replace(' ', '-', (string) preg_replace('/[^\p{L}\p{N} _-]/u', '', mb_strtolower($heading))),
             $headings[1],
-        );
+        ), ...$named[1]];
     }
 }

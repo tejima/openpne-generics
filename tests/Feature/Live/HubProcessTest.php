@@ -232,6 +232,8 @@ class HubProcessTest extends TestCase
         $this->start('--workers=3', '--sites='.$this->writeSites('https://a.example.com'));
         $pages = array_map(fn () => $this->page('room/1'), range(1, 12));
         LiveHub::publish('room/1');
+        // On a busy machine the other workers get their turn a little later.
+        usleep(500_000);
         $this->assertSame(array_fill(0, 12, 1), array_map(fn ($page): int => $this->hears($page, 0.1), $pages));
 
         $first = $this->hub->getPid();

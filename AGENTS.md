@@ -14,6 +14,9 @@ OpenPNE is a community site built with Laravel. Members' pages come in two looks
 - **Opening such a site to the internet** (「公開して」「スマホで見たい」), through Cloudflare Tunnel: follow
   [.agents/skills/openpne-publish/SKILL.md](.agents/skills/openpne-publish/SKILL.md). Never do it before the
   owner has said yes to what its check found.
+- **Asked to share how this site is used, or to report a bug** (「この使い方を送って」「不具合を知らせて」): follow
+  [.agents/skills/openpne-contribute/SKILL.md](.agents/skills/openpne-contribute/SKILL.md). Reproduce a bug first, show the
+  owner everything, and let the owner press the button that sends it. A vulnerability never goes into a public issue.
 - **Asked for something the site does not do yet** (「貸し借りできる場所がほしい」「当番表を作って」「〇〇みたいなアプリを
   入れて」): follow [.agents/skills/openpne-app/SKILL.md](.agents/skills/openpne-app/SKILL.md) before designing or
   writing anything. Four rules hold for every app added to this site:
