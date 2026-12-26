@@ -1,0 +1,46 @@
+name: 使い方の実例・こう使いたい
+description: どんな集まりで、AI に何と頼んで、どうなったか。まだ作っていない希望も歓迎です
+title: "使い方: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        いちばんほしい知らせです。書けるところだけでかまいません。AI に「この使い方を送って」と頼むと、文を用意してくれます。*English is fine too.*
+
+        この Issue は誰でも読めます。画面や動画に写る人の顔・名前・書き込みは、隠すか、本人の了解をもらってください。
+  - type: textarea
+    id: who
+    attributes:
+      label: どんな集まり
+      description: 何をする集まりか、だいたいの人数。集まりの名前は書かなくてかまいません。
+      placeholder: 月に一度キャンプに行く、20 人くらいの集まり
+    validations:
+      required: true
+  - type: textarea
+    id: need
+    attributes:
+      label: 困っていたこと・したいこと
+      placeholder: 出かけるたびに、だれの車に乗れるかを聞いて回っていた
+    validations:
+      required: true
+  - type: textarea
+    id: prompt
+    attributes:
+      label: AI に頼んだ言葉
+      description: 言ったとおりに、そのまま。何度か言い直したら、それも順に。まだなら空けてください。
+      placeholder: みんなで出かけるとき、車に乗り合わせる相手を見つけられるようにしたいな
+  - type: textarea
+    id: result
+    attributes:
+      label: どうなったか
+      description: できたもの、使ってみた様子、うまくいかなかったところ。
+  - type: textarea
+    id: pictures
+    attributes:
+      label: 画面・動画
+      description: ここに画像や動画を置くと、そのまま入ります。顔・名前・書き込みは、隠すか了解をもらってください。
+  - type: input
+    id: ai
+    attributes:
+      label: 使った AI
+      placeholder: Claude Code、Codex など

@@ -8,9 +8,44 @@ OpenPNE Generics is open source for clubs, neighbourhoods and circles of friends
 
 <sub>Under development. Not an official OpenPNE Project release.</sub>
 
-<p align="center"><a href="docs/images/intro.mp4"><img src="docs/images/intro.webp" width="100%" alt="Introduction video (in Japanese): one sentence turns into a company chat, a festival guide, a venue map, and a form with ticket check-in"></a></p>
+<p align="center"><a href="#install"><img src="docs/images/intro.webp" width="100%" alt="Introduction video (in Japanese): one sentence turns into a company chat, a festival guide, a venue map, and a form with ticket check-in"></a></p>
 
-<p align="center"><sub>The screens are real; the people and conversations are made up. Click for the full-size video (in Japanese).</sub></p>
+<p align="center"><sub>The screens are real; the people and conversations are made up.</sub></p>
+
+<a id="install"></a>
+
+<h1 align="center">"Hey AI, install<br>github.com/tejima/openpne-generics"</h1>
+
+Give this to an AI that works on your computer, such as Claude Code or Codex. The AI that installs it stays on as the manager of your network. You are the **owner**: from here on, you just ask.
+
+```text
+Hey AI, install github.com/tejima/openpne-generics
+```
+
+**Contents**: [What to ask next](#ask) · [What it can become](#places) · [What is inside](#apps) · [The network underneath](#sns) · [Send us how you use it](#join)
+
+<a id="ask"></a>
+
+## What to ask next
+
+There are no settings to learn. Starting it, growing it, opening it to people and looking after them: you ask an AI, every time.
+
+1. **Leave the setup to an AI.** Ask an AI that works on your computer, such as Claude Code or Codex. It gets what is needed, starts the network, makes your account and tells you how to log in.
+2. **The AI that installed it stays as the manager.** When you first log in, a topic in the manager's room is waiting for you, asking what kind of network you want. Only the built-in features, such as diaries and groups, are there at first; the other apps appear as you need them. (It speaks Japanese for now.)
+3. **Ask for the place you want.** Send the manager a message on the network: "Call it Weekend Campers", "Make it forest green", "Start a group for people who like photos". For bigger changes to the look or the features, ask the AI that installed it, and it changes the program itself.
+4. **Ask it to look after your members.** The manager answers their questions and brings their requests to you; you reply "OK". The AI can also look for unwanted posts and propose deleting them. Nothing is deleted until you decide.
+
+<p align="center">
+  <img src="docs/images/apps/manager-before.webp" width="30%" alt="Home before asking: named OpenPNE, blue">
+  <img src="docs/images/apps/manager-talk.webp" width="30%" alt="Asking the manager in the topic of its room, and its answer">
+  <img src="docs/images/apps/manager-after.webp" width="30%" alt="Home after asking: renamed, green">
+</p>
+
+Each request makes it more your own. It starts on your own computer; when you want to invite people, ask the AI how to publish it.
+
+Step-by-step examples: [tutorial](docs/tutorial/1-talk.md) (in Japanese).
+
+<a id="places"></a>
 
 ## It always starts with the same phrase
 
@@ -68,23 +103,7 @@ One phrase, and four places with different names, colours and features. Whatever
 
 <p align="center"><sub>The conversations are examples. The people, talk and events are made up.</sub></p>
 
-## The network underneath
-
-Every one of them has diaries, groups, messages and friends, so the ties between people stay.
-
-<p align="center">
-  <img src="docs/images/en/home.webp" width="30%" alt="Home">
-  <img src="docs/images/en/talk.webp" width="30%" alt="A group talk">
-  <img src="docs/images/en/entry.webp" width="30%" alt="A diary entry">
-</p>
-
-It is built on [OpenPNE 4](https://github.com/openpne/openpne), an open-source social network. **It follows OpenPNE's latest development**: while in development, it takes in the changes on upstream's [`main`](https://github.com/openpne/openpne/commits/main) regularly instead of waiting for stable releases.
-
-> **Under development.** There are no releases yet, and behaviour and stored data change without notice. The added screens are mostly in Japanese only.
->
-> **Not an official OpenPNE Project release.** Bring questions and bugs to this repository's [issues](https://github.com/tejima/openpne-generics/issues).
->
-> [Installing by hand and settings](docs/getting-started.ja.md) (in Japanese) · [Contributing](CONTRIBUTING.md) · [Reporting a vulnerability](SECURITY.md) · [Apache License 2.0](LICENSE) ([NOTICE](NOTICE))
+<a id="apps"></a>
 
 ## Generic apps
 
@@ -146,25 +165,28 @@ Event tickets with a QR code and a number, which can be passed to another member
   <img src="docs/images/apps/ticket-mine.webp" width="30%" alt="My tickets, with a QR code">
 </p>
 
-## You are the owner: just ask
+<a id="sns"></a>
 
-There are no settings to learn. Starting it, growing it, opening it to people and looking after them: you ask an AI, every time.
+## The network underneath
 
-1. **Leave the setup to an AI.** Ask an AI that works on your computer, such as Claude Code or Codex. It gets what is needed, starts the network, makes your account and tells you how to log in.
-2. **The AI that installed it stays as the manager.** When you first log in, a topic in the manager's room is waiting for you, asking what kind of network you want. Only the built-in features, such as diaries and groups, are there at first; the other apps appear as you need them. (It speaks Japanese for now.)
-3. **Ask for the place you want.** Send the manager a message on the network: "Call it Weekend Campers", "Make it forest green", "Start a group for people who like photos". For bigger changes to the look or the features, ask the AI that installed it, and it changes the program itself.
-4. **Ask it to look after your members.** The manager answers their questions and brings their requests to you; you reply "OK". The AI can also look for unwanted posts and propose deleting them. Nothing is deleted until you decide.
+Every one of them has diaries, groups, messages and friends, so the ties between people stay.
 
 <p align="center">
-  <img src="docs/images/apps/manager-before.webp" width="30%" alt="Home before asking: named OpenPNE, blue">
-  <img src="docs/images/apps/manager-talk.webp" width="30%" alt="Asking the manager in the topic of its room, and its answer">
-  <img src="docs/images/apps/manager-after.webp" width="30%" alt="Home after asking: renamed, green">
+  <img src="docs/images/en/home.webp" width="30%" alt="Home">
+  <img src="docs/images/en/talk.webp" width="30%" alt="A group talk">
+  <img src="docs/images/en/entry.webp" width="30%" alt="A diary entry">
 </p>
 
-Each request makes it more your own. It starts on your own computer; when you want to invite people, ask the AI how to publish it.
+It is built on [OpenPNE 4](https://github.com/openpne/openpne), an open-source social network. **It follows OpenPNE's latest development**: while in development, it takes in the changes on upstream's [`main`](https://github.com/openpne/openpne/commits/main) regularly instead of waiting for stable releases.
 
-From building the network to customizing it and looking after its members, the AI does all the managing. To have a network of your own, you need just one phrase.
+> **Under development.** There are no releases yet, and behaviour and stored data change without notice. The added screens are mostly in Japanese only.
+>
+> **Not an official OpenPNE Project release.** Bring questions and bugs to this repository's [issues](https://github.com/tejima/openpne-generics/issues).
+>
+> [Installing by hand and settings](docs/getting-started.ja.md) (in Japanese) · [Contributing](CONTRIBUTING.md) · [Reporting a vulnerability](SECURITY.md) · [Apache License 2.0](LICENSE) ([NOTICE](NOTICE))
 
-## "Hey AI, install github.com/tejima/openpne-generics"
+<a id="join"></a>
 
-<sub>Want to go further? See the <a href="docs/tutorial/1-talk.md">tutorial</a> (in Japanese).</sub>
+## Send us how you use it
+
+What helps most is a real example: what kind of group you are, what you needed, the words you gave your AI, and how it turned out, with pictures or a video. AI can write the code; only you know the need. [How to send it](CONTRIBUTING.md) (in Japanese; English is welcome).
