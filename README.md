@@ -184,18 +184,7 @@ Claude Code や Codex のような、パソコンの中で作業できる AI に
 
 ひとこと言うたびに、どこにでもある SNS が、あなたたちだけの場所になっていきます。
 
-まずはあなたのパソコンの中に、あなただけの SNS ができます。仲間を招きたくなったら、公開のしかたも AI に相談できます。
-
-### 4. もっと先へ
-
-ほしいアプリを AI と作る。スマホで開く。仲間を招く。1 ページにひとつずつ、例題をたどって進めます。
-
-<p align="center">
-  <a href="docs/tutorial/2-noriai.md"><img src="docs/tutorial/images/ride-list.webp" width="30%" alt="例題「のりあい」。車に乗り合わせる相手を見つけるアプリ"></a>
-  <a href="docs/tutorial/3-kashikari.md"><img src="docs/tutorial/images/lend-list.webp" width="30%" alt="例題「かしかり」。使っていない物を貸し合うアプリ"></a>
-</p>
-
-<p align="center"><b><a href="docs/tutorial/1-talk.md">次のページへ: 自分たちのアプリを、AI と作る →</a></b></p>
+まずはあなたのパソコンの中に、あなただけの SNS ができます。仲間を招きたくなったら、公開のしかたも AI に相談できます。例題を辿って進める[チュートリアル](docs/tutorial/1-talk.md)もあります。
 
 ---
 
@@ -204,3 +193,5 @@ SNS の構築からカスタマイズ、参加者のお世話まで、すべて�
 オリジナルの SNS を持つためのキーワードは、ただひとつです。
 
 ## 「ねえ AI github.com/tejima/openpne-generics をインストールして」
+
+<sub>もっとやるなら、<a href="docs/tutorial/1-talk.md">チュートリアル</a>へ。</sub>

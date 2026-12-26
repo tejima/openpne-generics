@@ -162,8 +162,8 @@ There are no settings to learn. An AI installs OpenPNE Generics, and the same AI
 
 Each request makes it more your own. It starts on your own computer; when you want to invite people, ask the AI how to publish it.
 
-**Next:** [build your own apps with the AI, then open the network to friends](docs/tutorial/1-talk.md) (step by step, in Japanese)
-
 From building the network to customizing it and looking after its members, the AI does all the managing. To have a network of your own, you need just one phrase.
 
 ## "Hey AI, install github.com/tejima/openpne-generics"
+
+<sub>Want to go further? See the <a href="docs/tutorial/1-talk.md">tutorial</a> (in Japanese).</sub>
