@@ -21,6 +21,15 @@
 #       見張り役が一日に一度行う。日数は OPENPNE_STALE_DAYS（既定 30）
 #   openpne-ai mcp <道具の名前> [引数の JSON]   （引数を省くと標準入力から読む）
 #       AI アカウントとして MCP の道具を呼ぶ（このセッションに MCP がまだ読み込まれていなくても使える）
+#   openpne-ai doctor
+#       調子が悪いときに、動いているか・画面が開くか・足りないもの・最近のエラーをまとめて出す（何も変えない）
+#   openpne-ai backup
+#       控えを .codex/backups/<日時>/ に取る（SNS は動いたまま）
+#   openpne-ai restore <控えのフォルダ> --owner-ok
+#       控えに戻す。控えのあとの書き込みは消えるので、オーナーの OK をもらってから
+#   openpne-ai update [--check | --apply]
+#       取ってきたソースを新しい版にする（先に控えを取る）。--check は新しい版があるかを見るだけ。
+#       --apply は、この SNS だけの変更を新しい版に載せ替えたあとに、そのソースで動かし直す
 set -eu
 cd "$(dirname "$0")/../../../.." || exit 1
 
@@ -28,6 +37,8 @@ cd "$(dirname "$0")/../../../.." || exit 1
 # .env は初回の起動で作られるので、setup は起動のあとに読み直す
 read_url() { URL=$(sed -n 's/^APP_URL=//p' .env 2>/dev/null | head -n 1); URL=${URL:-http://localhost:8080}; }
 read_url
+# コンテナのファイルの持ち主を、この PC の利用者に合わせる（bin/dev-up と同じ）
+export OPENPNE_UID="${OPENPNE_UID:-$(id -u)}" OPENPNE_GID="${OPENPNE_GID:-$(id -g)}"
 OWNER_EMAIL=sns@example.com
 OWNER_NAME=オーナー
 AI_NAME=${OPENPNE_AI_NAME:-コミュニティ管理人}
@@ -109,12 +120,20 @@ token_from_config() {
   [ -f "$CONFIG" ] && sed -n 's/.*Authorization = "Bearer \([^"]*\)".*/\1/p' "$CONFIG" | head -n 1
 }
 
+# この PC の中から SNS を呼ぶ URL。公開中は APP_URL が外の URL なので、公開の前に控えたものを使う
+local_url() { cat .codex/publish-local-url 2>/dev/null || echo "$URL"; }
+
 mcp_call() { # <tool> <arguments JSON>
   token=$(token_from_config)
   payload=$(printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"%s","arguments":%s}}' "$1" "$2")
-  curl -sS "$URL/mcp" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+  # 外に公開しているあいだ（openpne-publish）も、外を回らずこの PC の中で呼ぶ。サイトは APP_URL の名前でしか答えないので、名前だけ添える
+  host=${URL#*://}; host=${host%%/*}
+  curl -sS "$(local_url)/mcp" -H "Host: $host" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
     -H 'Accept: application/json, text/event-stream' -d "$payload"
 }
+
+# setup が作ったオーナーの ID。オーナーがメールアドレスを変えたあとでも、同じ人を指す
+saved_owner_id() { cut -d' ' -f1 "$IDS" 2>/dev/null || true; }
 
 cmd_status() {
   if ! running; then echo '{"running":false}'; return; fi
@@ -122,7 +141,7 @@ cmd_status() {
   artisan tinker --execute='
     use Illuminate\Support\Facades\Schema;
     $installed = Schema::hasTable("navigations") && DB::table("navigations")->exists();
-    $owner = $installed ? App\Models\Member::where("email", "'"$OWNER_EMAIL"'")->first() : null;
+    $owner = $installed ? (App\Models\Member::find((int) "'"$(saved_owner_id)"'") ?? App\Models\Member::where("email", "'"$OWNER_EMAIL"'")->first()) : null;
     $ai = $owner?->aiAccounts()->first();
     echo json_encode([
       "running" => true, "installed" => $installed,
@@ -146,6 +165,7 @@ cmd_setup() {
 
   mkdir -p .codex && chmod 700 .codex
   echo $$ > "$SETUP_LOCK"
+  mark_installed
   trap 'rm -f "$SETUP_LOCK"' EXIT
   progress "1/5 SNS を起動しています（初回はイメージ作りと依存ファイルの導入で数分かかります）"
   bin/dev-up >/dev/null 2>&1 || { bin/dev-up; exit 1; }
@@ -158,9 +178,9 @@ cmd_setup() {
   # 利用者のアカウント（管理者）と AI アカウント。既にあれば作らない
   progress "3/5 オーナーのアカウントと、コミュニティ管理人（AI）のアカウントを作っています"
   password=$(LC_ALL=C tr -dc 'a-km-np-zA-HJ-NP-Z2-9' </dev/urandom | head -c 12)
-  ids=$(php_in -e OWNER_EMAIL="$OWNER_EMAIL" -e OWNER_NAME="$OWNER_NAME" -e OWNER_PASSWORD="$password" -e AI_NAME="$ai_name" -e AVATAR="$AVATAR" \
+  ids=$(php_in -e OWNER_ID="$(saved_owner_id)" -e OWNER_EMAIL="$OWNER_EMAIL" -e OWNER_NAME="$OWNER_NAME" -e OWNER_PASSWORD="$password" -e AI_NAME="$ai_name" -e AVATAR="$AVATAR" \
     app php artisan tinker --execute='
-      $owner = App\Models\Member::where("email", getenv("OWNER_EMAIL"))->first();
+      $owner = App\Models\Member::find((int) getenv("OWNER_ID")) ?? App\Models\Member::where("email", getenv("OWNER_EMAIL"))->first();
       $created = false;
       if ($owner === null) {
         $visibility = App\Models\Profile::query()->get()
@@ -229,6 +249,12 @@ BODY
 # 利用者に渡す文面。AI はこれをそのまま伝える
 print_handoff() {
   password=$(sed -n 's#^.* / ##p' "$LOGIN" 2>/dev/null || true)
+  # オーナーがメールアドレスやパスワードを変えていたら、はじめのものを伝えない
+  now=$(php_in -e ID="$(saved_owner_id)" -e P="$password" app php artisan tinker --execute='
+    $m = App\Models\Member::find((int) getenv("ID"));
+    echo $m?->email, "\t", $m && getenv("P") !== "" && ! Illuminate\Support\Facades\Hash::check(getenv("P"), $m->password) ? "changed" : "";' 2>/dev/null </dev/null || true)
+  email=$(printf '%s' "$now" | cut -f1); email=${email:-$OWNER_EMAIL}
+  case "$now" in *changed) password='（ご自身で変えたもの）' ;; esac
   talk='このあとはSNSの中で話を続けましょう。'
   closing='インストールは終わりました。私とはSNSの中で会話を続けられるので、ログインできたらこのシェルは閉じて大丈夫です。'
   if [ "$(cat "$ENGINE" 2>/dev/null)" = none ]; then
@@ -241,10 +267,10 @@ OpenPNEの準備が完了しました。
 $talk
 
 セットアップしたコミュニティ
-$URL/login?email=$OWNER_EMAIL
+$URL/login?email=$email
 
 ログインユーザー
-$OWNER_EMAIL
+$email
 
 ログインパスワード
 ${password:-（不明。openpne-ai login で確かめる）}
@@ -602,11 +628,98 @@ cmd_watch() {
   done
 }
 
+BACKUPS=.codex/backups
+
+# 控え。データベース（投稿・写真・メンバー）と、それを読むための鍵。SNS は動いたまま取れる
+cmd_backup() {
+  running || { echo "SNS が動いていない。bin/dev-up で起こしてから" >&2; exit 1; }
+  dir=$BACKUPS/$(date +%Y%m%d-%H%M%S)
+  mkdir -p "$dir"; chmod 700 "$BACKUPS" "$dir"
+  artisan openpne:backup-sqlite "/var/www/html/$dir/database.sqlite" </dev/null || { echo "控えを取れなかった（SQLite でないときは docs/installing.md の「Back up」）" >&2; exit 1; }
+  cp .env "$dir/env"
+  for f in storage/oauth-private.key storage/oauth-public.key; do [ ! -f "$f" ] || cp "$f" "$dir/"; done
+  git rev-parse HEAD > "$dir/version" 2>/dev/null || true
+  rm -f "$dir/database.sqlite.lock"
+  chmod 600 "$dir"/*
+  echo "控えを取った: $dir"
+}
+
+cmd_restore() {
+  dir=${1:-}
+  [ -f "$dir/database.sqlite" ] || { echo "控えのフォルダを渡す。あるもの:"; ls -1 "$BACKUPS" 2>/dev/null | sed "s#^#  $BACKUPS/#"; exit 1; } >&2
+  [ "${2:-}" = --owner-ok ] || { echo "控えのあとの書き込みは消える。オーナーに確かめてから --owner-ok を付ける" >&2; exit 1; }
+  # APP_KEY が違うと、二段階認証などの暗号にしたものが読めない
+  [ "$(sed -n 's/^APP_KEY=//p' "$dir/env")" = "$(sed -n 's/^APP_KEY=//p' .env)" ] || { echo "控えの .env の APP_KEY がいまと違う。docs/installing.md の「Restoring a backup」に従う" >&2; exit 1; }
+  db=$(sed -n 's/^DB_DATABASE=//p' .env)
+  [ -z "$db" ] || { echo "データベースの場所を変えてあるので、docs/installing.md の「Restoring a backup」に従う" >&2; exit 1; }
+  if running; then cmd_backup; fi   # 戻す前のいまの状態も残す
+  was=$(watching && echo yes || true); watch_stop
+  docker compose stop app >/dev/null 2>&1
+  rm -f database/database.sqlite-wal database/database.sqlite-shm
+  cp "$dir/database.sqlite" database/database.sqlite
+  docker compose up -d --wait app >/dev/null 2>&1 || { echo "起動しない。docker compose logs app --tail=80 を読む" >&2; exit 1; }
+  [ -z "$was" ] || start_watch
+  echo "控え $dir に戻した"
+}
+
+# いま入っている版（公開元のどのコミットか）。origin/main は取ってくるたびに動くので、別に控える
+mark_installed() { git rev-parse -q --verify refs/openpne/installed >/dev/null || git update-ref refs/openpne/installed origin/main 2>/dev/null || true; }
+
+cmd_update() {
+  git rev-parse --git-dir >/dev/null 2>&1 || { echo "git で取ってきたソースではない。updating-openpne に従う" >&2; exit 1; }
+  mark_installed
+  old=$(git rev-parse refs/openpne/installed)
+  git fetch -q origin main:refs/remotes/origin/main --force
+  new=$(git rev-parse origin/main)
+  if [ "$old" = "$new" ]; then echo "もう最新です"; return; fi
+  if [ "${1:-}" = --apply ]; then cmd_apply; return; fi   # この SNS だけの変更を、手で新しい版に載せ替えたあと
+  echo "新しい版があります。変わったこと:"
+  git log --oneline --no-merges -n 20 "$old..$new"
+  [ "${1:-}" != --check ] || return 0
+  if [ -n "$(git status --porcelain)" ] || [ "$(git rev-parse HEAD)" != "$old" ]; then
+    echo "この SNS だけの変更があるので、自動では入れ替えない。openpne-support の「変更があるとき」に従う（入っている版 ${old}、新しい版 ${new}）" >&2
+    exit 5
+  fi
+  cmd_backup
+  git reset -q --keep "$new"
+  cmd_apply
+}
+
+# 入れ替えたソースで動かし直す（部品とデータベースの更新は、コンテナが起動するときに済む）
+cmd_apply() {
+  was=$(watching && echo yes || true); watch_stop
+  bin/dev-up --force-recreate >/dev/null 2>&1 || { echo "新しい版で起動しない。docker compose logs app --tail=80 を読む。戻し方は openpne-support" >&2; exit 1; }
+  if [ -f .codex/publish-local-url ]; then .agents/skills/openpne-publish/scripts/openpne-publish rebuild; fi
+  [ -z "$was" ] || start_watch
+  git update-ref refs/openpne/installed origin/main
+  echo "新しい版にした: $(git log -1 --format='%h %s')"
+}
+
+# 何も変えずに、調子を見る。鍵やパスワードは出さない
+cmd_doctor() {
+  echo "== コンテナ"; docker compose ps -a --format 'table {{.Service}}\t{{.Status}}'
+  echo "== 画面"
+  host=${URL#*://}
+  curl -s -o /dev/null -m 20 -w "ログイン画面 %{http_code}（200 なら開く）\n" -H "Host: ${host%%/*}" "$(local_url)/login" || echo "SNS につながらない（$(local_url)）"
+  [ ! -f .codex/publish-local-url ] || .agents/skills/openpne-publish/scripts/openpne-publish status || true
+  echo "== 見張り役"; watching && echo "動いている（$(cat "$ENGINE" 2>/dev/null)）" || echo "止まっている（$(cat "$ENGINE" 2>/dev/null)）。openpne-ai watch-start で起きる"
+  tail -n 3 "$WATCH_LOG" 2>/dev/null || true
+  echo "== 空き容量"; df -h . | tail -n 1
+  if running; then
+    echo "== 点検（FAIL を直す。この PC の中だけで使ううちは、公開用の指摘は気にしなくてよい）"
+    artisan openpne:check --only=installed --lang=ja </dev/null || true
+  else
+    echo "== 起動の記録"; docker compose logs app --tail=30 --no-log-prefix 2>&1 || true
+  fi
+  echo "== 最近のエラー"; log=$(ls -1t storage/logs/laravel*.log 2>/dev/null | head -n 1)
+  [ -z "$log" ] || grep -aE '\.(ERROR|CRITICAL|EMERGENCY)' "$log" | cut -c1-300 | tail -n 5
+}
+
 case "${1:-}" in
-  setup|status|inbox|mcp|setting|watch|watch-start|watch-stop|stale-check) need_outside ;;
+  setup|status|inbox|mcp|setting|watch|watch-start|watch-stop|stale-check|doctor|backup|restore|update) need_outside ;;
 esac
 case "${1:-}" in
-  status|inbox|mcp|setting|login|stale-check)
+  status|inbox|mcp|setting|login|stale-check|doctor|backup|restore|update)
     if setup_running; then
       echo '{"error":"setup_in_progress","message":"setup がまだ実行中です。終わるまで（最後に「OpenPNEの準備が完了しました」が出るまで）待ってください。失敗ではありません。"}'
       exit 4
@@ -624,5 +737,9 @@ case "${1:-}" in
   watch) cmd_watch ;;
   watch-start) start_watch; echo "見張り役: $(watching && echo 動いている || echo 起こせなかった)（記録は $WATCH_LOG）" ;;
   watch-stop) watch_stop; echo "見張り役を止めた" ;;
-  *) sed -n '2,25p' "$0"; exit 1 ;;
+  doctor) cmd_doctor ;;
+  backup) cmd_backup ;;
+  restore) shift; cmd_restore "$@" ;;
+  update) shift; cmd_update "$@" ;;
+  *) sed -n '2,/^set -eu/p' "$0" | sed '$d'; exit 1 ;;
 esac

@@ -11,6 +11,11 @@ Claude Code か Codex に「ねえ AI github.com/tejima/openpne-generics をイ�
 - SNS の中の言葉だけで変えられるのは、サイトの名前、背景まで含めた色、お知らせとログイン画面の文、日記やタイムラインなどの機能のオン・オフ、Flow や Map などのアプリの出し入れ、グループのこと、朝会などの時間の枠です。画面の作り、新しい機能は、入れてくれた AI の画面で頼みます
 - 設定を変えられるのは、オーナーの頼みだけです。グループのことは、ほかのメンバーの頼みでも、オーナーが OK すれば行います
 
+- 入れたあとは「最新にして」「控えを取って」「開かないので見て」と頼めます（[openpne-support](../.agents/skills/openpne-support/SKILL.md)）
+- スマホやほかの人から開けるようにしたいときは「公開して」と頼みます。Cloudflare Tunnel を使い、公開の前に、だれが開けるようになるかを AI が確かめます（[openpne-publish](../.agents/skills/openpne-publish/SKILL.md)）。ドメインが無くても、決めた人だけが開ける一時的な URL で試せます
+
+Claude Code、Codex、GitHub Copilot CLI、OpenCode、Antigravity、OpenClaw は、このフォルダで開けば上の手順を見つけます。Hermes Agent は、先に `hermes skills trust` が要ります。SNS の中で管理人が返事をするのは、Claude Code か Codex があるときです。
+
 ## 自分で動かす（Docker）
 
 ```bash

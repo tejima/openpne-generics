@@ -44,5 +44,6 @@ description: >
 
 ## 公開したくなったら
 
-この PC の中の SNS をウェブに公開するのは別の作業になる。レンタルサーバーなら
+手元で動かしたまま外から開けるようにするなら `openpne-publish` に従う（公開中に画面のコードを変えたら
+`openpne-publish rebuild`）。レンタルサーバーに置くなら
 `docs/installing-on-a-shared-host.md` を読み、何が要るか（サーバーの契約、ドメイン、SSH）を利用者に伝える。

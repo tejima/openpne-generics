@@ -21,9 +21,10 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('priv8_group_operations', function (Blueprint $table) {
-            // SQLite は索引の残った列を消せないので、索引を先に消す
+            // MySQL は外部キーが使う索引を、SQLite は索引の残った列を消せないので、外部キー、索引、列の順に消す
+            $table->dropForeign(['approved_by']);
             $table->dropIndex(['approved_by']);
-            $table->dropConstrainedForeignId('approved_by');
+            $table->dropColumn('approved_by');
         });
     }
 };

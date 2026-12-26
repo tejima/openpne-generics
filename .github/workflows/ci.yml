@@ -629,9 +629,10 @@ jobs:
   # docs/updating-with-an-agent.md. tests/modified-site/README.md says what to do when it fails. Not a
   # required check.
   modified-site:
+    # Starts from an OpenPNE release, and this repository has none of its own yet.
     name: Update of a modified site
     needs: changes
-    if: needs.changes.outputs.code == 'true' && inputs.ref == ''
+    if: github.repository == 'openpne/openpne' && needs.changes.outputs.code == 'true' && inputs.ref == ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

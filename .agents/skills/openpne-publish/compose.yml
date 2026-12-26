@@ -1,0 +1,38 @@
+# 外に公開しているあいだだけ docker-compose.yml に重ねる（openpne-publish が .env の COMPOSE_FILE に書く）。
+# 相対パスは、このファイルではなくプロジェクトのフォルダから数える。
+services:
+  app:
+    restart: unless-stopped
+    environment:
+      # 返事のあとに送る。メールやプッシュを待たせない
+      QUEUE_CONNECTION: deferred
+
+  # この PC の中からだけ開ける。外からは cloudflared だけが入口
+  nginx:
+    restart: unless-stopped
+    ports: !override
+      - "127.0.0.1:${OPENPNE_HTTP_PORT:-8080}:80"
+
+  # 開発用の配信は使わず、作り終えた画面の部品（public/build）を出す
+  vite:
+    profiles: [build]
+    ports: !override []
+
+  # パスワード再設定のリンクも届くので、この PC の中だけ
+  mailpit:
+    restart: unless-stopped
+    ports: !override
+      - "127.0.0.1:${OPENPNE_MAILPIT_PORT:-8025}:8025"
+
+  imgproxy:
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2
+    user: "${OPENPNE_UID:-1000}:${OPENPNE_GID:-1000}"
+    command: tunnel --no-autoupdate ${OPENPNE_TUNNEL_ARGS:?openpne-publish が書く}
+    restart: ${OPENPNE_TUNNEL_RESTART:-no}
+    volumes:
+      - ./.codex/cloudflare:/etc/cloudflared:ro
+    depends_on:
+      - nginx

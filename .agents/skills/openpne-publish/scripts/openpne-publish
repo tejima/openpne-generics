@@ -1,0 +1,294 @@
+#!/bin/sh
+# 手元の Docker の OpenPNE を、Cloudflare Tunnel で外から開けるようにする道具。openpne-local で入れたあとに使う。
+#
+#   openpne-publish check
+#       公開してよい状態かを点検する（何も変えない）。NG が残っていると up は断る
+#   openpne-publish up --try <メール,メール…> --owner-ok
+#       お試し。ドメインも Cloudflare の契約もなしで、一時的な URL を作る。開けるのは、挙げたメールアドレスの人だけ
+#   openpne-publish login
+#       自分のドメインで公開する準備。オーナーがブラウザで開く Cloudflare のログインの URL を出す
+#   openpne-publish up --domain <sns.example.com> --owner-ok
+#       自分のドメインで公開する
+#   openpne-publish status
+#       公開しているか、外から開けるかを見る
+#   openpne-publish rebuild
+#       公開中に画面のコードを変えたあと、外に出している部品を作り直す
+#   openpne-publish down
+#       公開をやめ、この PC の中だけの SNS に戻す（データは残る）
+#
+# up は公開の前に控えを取る。--owner-ok は、オーナーが公開に「はい」と答えたあとにだけ付ける。
+# --open-registration-ok は、だれでも登録できる形にするとオーナーが決めたときだけ付ける。
+set -eu
+cd "$(dirname "$0")/../../../.." || exit 1
+export OPENPNE_UID="${OPENPNE_UID:-$(id -u)}" OPENPNE_GID="${OPENPNE_GID:-$(id -g)}"
+
+HERE=.agents/skills/openpne-publish
+AI=.agents/skills/openpne-local/scripts/openpne-ai
+CF=.codex/cloudflare                 # トンネルの鍵。.codex は .gitignore が外している
+LOCAL=.codex/publish-local-url       # 公開する前の APP_URL。これがあるあいだは公開中
+BEFORE=.codex/publish-env-before     # 公開する前の、書き換える設定
+KEYS='APP_ENV APP_DEBUG APP_URL LOG_LEVEL TRUSTED_PROXIES DB_JOURNAL_MODE DB_SYNCHRONOUS COMPOSE_PATH_SEPARATOR COMPOSE_FILE OPENPNE_TUNNEL_ARGS OPENPNE_TUNNEL_RESTART'
+IMAGE=$(sed -n 's/^ *image: \(cloudflare.*\)/\1/p' "$HERE/compose.yml")
+
+say() { echo "… $*"; }
+die() { echo "$*" >&2; exit 1; }
+published() { [ -f "$LOCAL" ]; }
+env_get() { sed -n "s/^$1=//p" .env | tail -n 1; }
+env_save() { [ -n "$1" ] || die '.env を読めなかった'; printf '%s\n' "$1" > .env; }
+env_unset() { env_save "$(grep -v "^$1=" .env)"; }
+# 今ある行はその場で書き換え、無ければ最後に足す
+env_set() {
+  env_save "$(K=$1 V=$2 awk '
+    index($0, ENVIRON["K"] "=") == 1 { if (! done) print ENVIRON["K"] "=" ENVIRON["V"]; done = 1; next }
+    { print }
+    END { if (! done) print ENVIRON["K"] "=" ENVIRON["V"] }' .env)"
+}
+
+need() {
+  docker info >/dev/null 2>&1 || die 'Docker に接続できない。サンドボックスの外で実行し直す。Docker が止まっているなら起こす'
+  [ -f .codex/openpne-ids ] || die '先に openpne-local で SNS を入れる'
+  [ -n "$(docker compose ps -q --status running app 2>/dev/null)" ] || die 'SNS が動いていない。bin/dev-up で起こす'
+}
+
+cmd_check() {
+  initial=$(sed -n 's#^.* / ##p' .codex/openpne-login.txt 2>/dev/null || true)
+  docker compose exec -T -e OWNER="$(cut -d' ' -f1 .codex/openpne-ids)" -e INITIAL="$initial" -e OPEN_OK="${OPEN_OK:-}" \
+    -e WATCH="$(cat .codex/openpne-engine 2>/dev/null || true)" \
+    app php artisan tinker --execute="require '/var/www/html/$HERE/scripts/check.php';" </dev/null | tee .codex/publish-check.txt
+  grep -q '^点検おわり' .codex/publish-check.txt || die '点検が最後まで動かなかった'
+  ! grep -q '^NG' .codex/publish-check.txt
+}
+
+# 書いた設定で、画面の部品を作り、アプリを起こす（トンネルはまだ）
+start_app() {
+  files=docker-compose.yml
+  [ ! -f docker-compose.override.yml ] || files=$files:docker-compose.override.yml
+  files=$files:$HERE/compose.yml
+  case "$(env_get MAIL_HOST)" in ''|127.0.0.1|localhost|mailpit|null) MAIL=no ;; *) MAIL=yes; files=$files:$HERE/compose.mail.yml ;; esac
+  env_set COMPOSE_PATH_SEPARATOR :
+  env_set COMPOSE_FILE "$files"
+  docker compose rm -sf vite >/dev/null 2>&1 || true
+  rm -f public/hot
+  build
+  bin/dev-up app nginx mailpit >/dev/null 2>&1 || { bin/dev-up app nginx mailpit; exit 1; }
+}
+
+build() {
+  docker compose run --rm --no-deps vite npm run build > .codex/publish-build.log 2>&1 \
+    || { tail -n 20 .codex/publish-build.log >&2; die '画面の部品を作れなかった'; }
+}
+
+# 途中で失敗したら、外に出したままにせず元に戻す
+undo() { trap - EXIT; echo '途中で失敗したので、公開をやめて元に戻す' >&2; cmd_down >&2 || true; exit 1; }
+
+cmd_up() {
+  mode='' who='' ok='' OPEN_OK=''
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --try) mode=try; who=${2:-}; shift ;;
+      --domain) mode=domain; who=${2:-}; shift ;;
+      --owner-ok) ok=1 ;;
+      --open-registration-ok) OPEN_OK=1 ;;
+      *) die "わからない指定: $1" ;;
+    esac
+    shift
+  done
+  case "$mode" in
+    try) printf '%s' "$who" | grep -Eq '^[A-Za-z0-9._%+*-]+@[A-Za-z0-9.-]+(,[A-Za-z0-9._%+*-]+@[A-Za-z0-9.-]+)*$' || die 'お試しは、開いてよい人のメールアドレスを , で区切って渡す'
+         ! printf '%s' "$who" | grep -Eqi '\*@(gmail|googlemail|outlook|hotmail|icloud|yahoo|docomo|ezweb|au|softbank)\.' || die 'だれでも作れるメールの、アドレス全部を許すことはできない。一人ずつ書く' ;;
+    domain) printf '%s' "$who" | grep -Eq '^[a-z0-9-]+(\.[a-z0-9-]+)+$' || die 'ドメインは sns.example.com の形で渡す（小文字、https:// やパスは付けない）'
+         [ -f "$CF/cert.pem" ] || { [ -f "$CF/tunnel.json" ] && [ "$(cat "$CF/host" 2>/dev/null)" = "$who" ]; } || die '先に openpne-publish login で、オーナーに Cloudflare へログインしてもらう' ;;
+    *) die '--try か --domain を渡す' ;;
+  esac
+  [ -n "$ok" ] || die '公開すると、外から開けるようになる。オーナーに点検の結果を見せて確かめ、「はい」をもらってから --owner-ok を付ける'
+  say '1/5 公開してよいかを点検しています'
+  cmd_check || die 'NG を直してから、もう一度'
+  $AI status | grep -q '"watching":true' && echo 1 > .codex/publish-watch || rm -f .codex/publish-watch
+  $AI watch-stop >/dev/null
+  say '2/5 控えを取っています'
+  $AI backup
+
+  if published; then
+    docker compose rm -sf cloudflared >/dev/null 2>&1 || true
+  else
+    : > "$BEFORE"; chmod 600 "$BEFORE"
+    for k in $KEYS; do grep "^$k=" .env | tail -n 1 >> "$BEFORE" || true; done
+    env_get APP_URL > "$LOCAL"
+  fi
+  trap undo EXIT
+  mkdir -p "$CF"; chmod 700 "$CF"
+
+  say '3/5 公開用の動かし方に変えています（数分かかることがあります）'
+  chmod 600 .env
+  env_set APP_ENV production
+  env_set APP_DEBUG false
+  env_set LOG_LEVEL warning
+  # アプリの手前は nginx とトンネルだけ（どちらもこの Docker の中）。訪れた人の本当の住所で、ログインの回数を数える
+  env_set TRUSTED_PROXIES '*'
+  if [ "$(env_get DB_CONNECTION)" = sqlite ]; then env_set DB_JOURNAL_MODE WAL; env_set DB_SYNCHRONOUS NORMAL; fi
+  # URL が決まるまでは、どの名前で来ても断る
+  env_set APP_URL https://not-yet.invalid
+  if [ "$mode" = try ]; then
+    env_set OPENPNE_TUNNEL_ARGS "\"--url http://nginx:80 --allowed-mail $who\""
+    # 起こし直すと URL が変わるので、ひとりでには起こさない
+    env_set OPENPNE_TUNNEL_RESTART '"no"'
+  else
+    env_set OPENPNE_TUNNEL_ARGS '"--config /etc/cloudflared/config.yml run"'
+    env_set OPENPNE_TUNNEL_RESTART unless-stopped
+  fi
+  start_app
+
+  say '4/5 トンネルをつないでいます'
+  if [ "$mode" = try ]; then host=$(start_try); else host=$who; prepare_domain "$host"; fi
+  env_set APP_URL "https://$host"
+  sed "s#^url = \".*/mcp\"#url = \"https://$host/mcp\"#" .codex/config.toml > .codex/config.tmp && cat .codex/config.tmp > .codex/config.toml; rm -f .codex/config.tmp
+  if [ "$mode" = domain ]; then docker compose up -d cloudflared >/dev/null 2>&1 || die 'トンネルを起こせなかった'; fi
+
+  say '5/5 外から開けるかを確かめています'
+  sleep 5   # 名前ができる前に引くと、「無い」と覚えられてしまう
+  i=0
+  until outside "$host"; do i=$((i + 1)); [ $i -lt 24 ] || { docker compose logs cloudflared --tail=8 --no-log-prefix >&2; die "外から開けない（$RESULT）"; }; sleep 5; done
+  trap - EXIT
+  [ ! -f .codex/publish-watch ] || $AI watch-start >/dev/null
+  echo
+  echo "公開しました: https://$host"
+  echo "確かめたこと: $RESULT"
+  [ "$mode" = domain ] || echo "開ける人: ${who}（開くとメールアドレスを聞かれ、届いた番号を入れる）。この URL は一時的なもので、止めたり PC を再起動したりすると変わる"
+  [ "$MAIL" = yes ] && echo 'メール: .env の設定で外に送る。管理画面からテストメールを送って確かめる' \
+    || echo "メール: 外には届かない。この PC の http://localhost:${OPENPNE_MAILPIT_PORT:-8025} にたまる。招待は、招待リンクを渡す"
+  echo '公開中は http://localhost:8080 ではなく、上の URL で開く。PC を止めると SNS も止まる'
+}
+
+start_try() {
+  docker compose up -d cloudflared >/dev/null 2>&1 || die 'トンネルを起こせなかった'
+  i=0
+  while [ $i -lt 30 ]; do
+    h=$(docker compose logs cloudflared --no-log-prefix 2>/dev/null | grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' | grep -v '//api\.' | tail -n 1 || true)
+    if [ -n "$h" ]; then echo "${h#https://}"; return; fi
+    i=$((i + 1)); sleep 2
+  done
+  docker compose logs cloudflared --tail=8 --no-log-prefix >&2
+  die '一時的な URL をもらえなかった'
+}
+
+# ログインの証明書（cert.pem）は、アカウントのトンネルとドメインの名前を変えられる強い鍵。トンネルを作ったら消す
+prepare_domain() {
+  host=$1
+  if [ ! -f "$CF/tunnel.json" ] || [ "$(cat "$CF/host" 2>/dev/null)" != "$host" ]; then
+    rm -f "$CF/tunnel.json" "$CF/host" "$CF/config.yml"
+    cloudflared tunnel create --credentials-file /cf/.cloudflared/tunnel.json "openpne-$(echo "$host" | tr . -)-$(date +%m%d%H%M)" > "$CF/log" 2>&1 \
+      || { tail -n 5 "$CF/log" >&2; die 'トンネルを作れなかった'; }
+    chmod 600 "$CF/tunnel.json"
+    id=$(sed -n 's/.*"TunnelID":"\([^"]*\)".*/\1/p' "$CF/tunnel.json")
+    [ -n "$id" ] || die 'トンネルの番号を読めなかった'
+    # もう使われている名前には、上書きせずに断る（動いているほかのサイトを消さないため）
+    cloudflared tunnel route dns "$id" "$host" > "$CF/log" 2>&1 \
+      || { tail -n 5 "$CF/log" >&2; rm -f "$CF/tunnel.json"; die "$host を割り当てられなかった。もう使われている名前なら、別の名前にする"; }
+    # 選んだドメインと違うと、sns.example.com.別のドメイン のような名前ができる
+    grep -Fq "$host.
+$host which
+$host is" "$CF/log" && ! grep -Eq "$(echo "$host" | sed 's/\./\\./g')\.[a-z0-9]" "$CF/log" \
+      || { tail -n 3 "$CF/log" >&2; rm -f "$CF/tunnel.json"; die "ログインで選んだドメインと $host が合っていない。Cloudflare の DNS にできた余分な名前を消し、login からやり直す"; }
+    echo "$host" > "$CF/host"
+    cat > "$CF/config.yml" <<YML
+tunnel: $id
+credentials-file: /etc/cloudflared/tunnel.json
+ingress:
+  - hostname: $host
+    service: http://nginx:80
+  - service: http_status:404
+YML
+  fi
+  rm -f "$CF/cert.pem"
+}
+
+cloudflared() {
+  docker run --rm --user "$OPENPNE_UID:$OPENPNE_GID" -e HOME=/cf -v "$PWD/$CF:/cf/.cloudflared" "$IMAGE" "$@"
+}
+
+cmd_login() {
+  mkdir -p "$CF"; chmod 700 "$CF"
+  if [ -f "$CF/cert.pem" ]; then echo 'ログインは済んでいる。up --domain に進む'; return; fi
+  docker rm -f openpne-cloudflare-login >/dev/null 2>&1 || true
+  docker run -d --name openpne-cloudflare-login --user "$OPENPNE_UID:$OPENPNE_GID" -e HOME=/cf \
+    -v "$PWD/$CF:/cf/.cloudflared" "$IMAGE" tunnel login >/dev/null
+  i=0
+  while [ $i -lt 30 ]; do
+    u=$(docker logs openpne-cloudflare-login 2>&1 | grep -Eo 'https://[^ ]*cloudflare[^ ]*argotunnel[^ ]*' | head -n 1 || true)
+    [ -z "$u" ] || { echo '次の URL をオーナーにブラウザで開いてもらう（ログインして、使うドメインを選び、許可する）。10 分ほどで切れる:'; echo "$u"; return; }
+    i=$((i + 1)); sleep 1
+  done
+  docker logs openpne-cloudflare-login 2>&1 | tail -n 5 >&2
+  die 'ログインの URL が出なかった'
+}
+
+# 外から見えるもの。RESULT に言葉で入れ、まずいものがあれば 1
+outside() {
+  tmp=.codex/publish-page
+  code=$(curl -s -o "$tmp" -m 20 -w '%{http_code}' "https://$1/login" || true)
+  case "$(env_get OPENPNE_TUNNEL_ARGS)" in
+    *--allowed-mail*)
+      RESULT="外からの応答 $code"
+      # 何も名乗らずに SNS の中身が見えたら、止める
+      if grep -q 'openpne\|data-page' "$tmp" 2>/dev/null; then RESULT='メールアドレスの確認を通らずに、SNS が開いてしまう'; rm -f "$tmp"; return 1; fi
+      rm -f "$tmp"
+      case "$code" in 200|30?|401|403) RESULT='SNS の手前で、メールアドレスの確認が出る'; return 0 ;; *) return 1 ;; esac ;;
+  esac
+  if [ "$code" != 200 ]; then RESULT="ログイン画面が $code"; rm -f "$tmp"; return 1; fi
+  if grep -q 'localhost:\|not-yet.invalid' "$tmp"; then RESULT='画面が、この PC の中の URL を指している'; rm -f "$tmp"; return 1; fi
+  rm -f "$tmp"
+  for path in .env .codex/config.toml .git/config; do
+    c=$(curl -s -o /dev/null -m 20 -w '%{http_code}' "https://$1/$path" || true)
+    case "$c" in 40?) ;; *) RESULT="/$path が $c を返す"; return 1 ;; esac
+  done
+  RESULT='外からログイン画面が開き、設定のファイルは見えない'
+}
+
+cmd_status() {
+  if ! published; then echo "公開していない（$(env_get APP_URL)）"; return; fi
+  url=$(env_get APP_URL)
+  if [ -z "$(docker compose ps -q --status running cloudflared 2>/dev/null)" ]; then
+    echo "公開の設定だが、トンネルが止まっている（$url）。もう一度 up するか、down で戻す"; return 1
+  fi
+  if outside "${url#https://}"; then echo "公開中: ${url}（$RESULT）"; else echo "公開中のはずが、外から開けない: ${url}（$RESULT）"; return 1; fi
+}
+
+cmd_rebuild() {
+  published || { echo '公開していないので、作り直すものは無い'; return; }
+  rm -f public/hot
+  docker compose rm -sf vite >/dev/null 2>&1 || true
+  build
+  echo '外に出している部品を作り直した'
+}
+
+cmd_down() {
+  published || { echo '公開していない'; return; }
+  trap - EXIT
+  # まず外からの入口を閉じる。ここが失敗したら、先に進まず伝える
+  docker compose rm -sf cloudflared >/dev/null 2>&1 || true
+  left=$(docker compose ps -aq cloudflared 2>&1) || left=${left:-不明}
+  [ -z "$left" ] || die "トンネルを止められなかった。まだ外から開けるかもしれない: $left"
+  was=$(cat .codex/publish-watch 2>/dev/null || true)
+  if $AI status 2>/dev/null | grep -q '"watching":true'; then was=1; fi
+  $AI watch-stop >/dev/null 2>&1 || true
+  for k in $KEYS; do
+    if grep -q "^$k=" "$BEFORE"; then env_set "$k" "$(sed -n "s/^$k=//p" "$BEFORE")"; else env_unset "$k"; fi
+  done
+  url=$(cat "$LOCAL")
+  sed "s#^url = \".*/mcp\"#url = \"$url/mcp\"#" .codex/config.toml > .codex/config.tmp && cat .codex/config.tmp > .codex/config.toml; rm -f .codex/config.tmp
+  rm -f "$LOCAL" "$BEFORE" .codex/publish-watch
+  echo '外からの入口を閉じた。この PC の中の SNS に戻している'
+  bin/dev-up >/dev/null 2>&1 || die '入口は閉じたが、SNS を起こし直せなかった。bin/dev-up の出力を見る'
+  [ -z "$was" ] || $AI watch-start >/dev/null
+  echo "公開をやめた。SNS は $url で開く"
+}
+
+case "${1:-}" in
+  check) need; cmd_check && echo '公開してよい状態。オーナーに確かめてから up' ;;
+  login) need; cmd_login ;;
+  up) need; shift; cmd_up "$@" ;;
+  status) cmd_status ;;
+  rebuild) cmd_rebuild ;;
+  down) cmd_down; rm -f "$CF/cert.pem" ;;
+  *) sed -n '2,/^set -eu/p' "$0" | sed '$d'; exit 1 ;;
+esac

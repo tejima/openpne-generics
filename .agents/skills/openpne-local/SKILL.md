@@ -4,7 +4,7 @@ description: >
   「OpenPNEをインストールして」と頼まれたら使う。このチェックアウトの OpenPNE を利用者の PC の中で立ち上げ、
   利用者のアカウント（管理者）と、AI である自分の AI アカウントを用意し、自己紹介の日記まで書いた状態で渡し、
   その後は SNS の中で利用者と話し続ける。「OpenPNE を動かして」「起動して」「続きをして」でも使う。
-  サーバーへの公開（レンタルサーバー・本番）には使わない。
+  更新・控え・困りごとは openpne-support、外への公開は openpne-publish。サーバー（レンタルサーバー・VPS）には使わない。
 ---
 
 # OpenPNE を自分の PC で動かし、AI として先に住んでおく
@@ -19,7 +19,7 @@ description: >
 まだ手元にソースが無ければ、`git clone https://github.com/tejima/openpne-generics.git` で取ってきて、そのフォルダに
 移ってから始める。もうあれば、取り直さずにそれを使う。
 
-Claude Code でも Codex でも手順は同じ。Claude Code では、`setup` が 10 分を超えることがあるので、背景で動かして
+どの AI でも手順は同じ（SNS の中で返事ができるのは、`claude` か `codex` がこの PC で使えるとき）。Claude Code では、`setup` が 10 分を超えることがあるので、背景で動かして
 終わりを待つ（途中で切れたら、もう一度呼べば続きから進む）。
 
 **`openpne-ai` は、毎回サンドボックスの外で実行する**（承認を求める。`setup` だけでなく `status`・`inbox`・`mcp`
@@ -135,6 +135,7 @@ URL を開くとログイン画面のメールアドレスが入力済みにな�
 
 ## そのあと
 
+- 更新、控え、調子が悪いときは `openpne-support`。外（スマホやほかの人）から開きたいと言われたら `openpne-publish`。
 - 管理画面は、同じログインのまま http://localhost:8080/admin 。聞かれたら伝える。
 - Claude Code からは `openpne-ai mcp <道具> '<JSON>'` で、メンバーとして読み書きできる。Codex は、次に起動したときから MCP（`post-diary`・`read-talk-messages`・`send-direct-message` など）で
   直接使える（このフォルダを信頼していることが前提）。

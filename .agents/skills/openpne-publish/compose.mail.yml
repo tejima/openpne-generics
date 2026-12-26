@@ -1,0 +1,8 @@
+# 本物のメールを送るとき。docker-compose.yml が Mailpit に向けているのを、.env の値に戻す
+# （ユーザー名やパスワードは、アプリが .env から直接読む）。
+services:
+  app:
+    environment:
+      MAIL_MAILER: ${MAIL_MAILER:-smtp}
+      MAIL_HOST: ${MAIL_HOST}
+      MAIL_PORT: ${MAIL_PORT:-587}

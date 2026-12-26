@@ -15,7 +15,8 @@ return new class extends Migration
         Schema::create('priv8_wiki_files', function (Blueprint $table) {
             $table->id();
             $table->string('name', 255)->unique();
-            $table->foreignId('file_id')->constrained('files')->cascadeOnDelete();
+            $table->integer('file_id'); // files.id が INT なので、foreignId（BIGINT）では MySQL・MariaDB で外部キーを張れない
+            $table->foreign('file_id')->references('id')->on('files')->cascadeOnDelete();
             $table->foreignId('uploaded_by')->nullable()->constrained('members')->nullOnDelete();
             $table->timestamps();
 

@@ -44,7 +44,7 @@ return new class extends Migration
             $table->foreignId('assigned_by')->nullable()->index()->constrained('members')->nullOnDelete();
             $table->string('reason', 200)->nullable();
             $table->timestamps();
-            $table->unique(['slot_id', 'occurrence_start', 'member_id']);
+            $table->unique(['slot_id', 'occurrence_start', 'member_id'], 'priv8_flow_shift_signups_once'); // 既定の名前は、MySQL の上限の 64 文字を超える
             $table->index(['member_id', 'status']);
         });
 
