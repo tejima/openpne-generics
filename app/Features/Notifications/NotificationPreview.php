@@ -8,6 +8,7 @@ use App\Features\Diary\DiaryAccess;
 use App\Features\Diary\DiaryTitle;
 use App\Features\GroupEvent\EventArrangementChange;
 use App\Features\GroupEvent\EventArrangements;
+use App\Features\GroupEvent\EventSlots;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTopic\GroupTopicAccess;
@@ -56,6 +57,8 @@ final readonly class NotificationPreview
         private ?EventArrangementChange $change,
         /** priv8: priv8 の種類（SNS ツールキットの @ など）は、行に控えた文を使う（Priv8NotificationRows） */
         private ?string $priv8 = null,
+        /** The slot the recipient got a place in, on a row about that. */
+        private ?string $slot = null,
     ) {}
 
     /** One line, or a title and a line below it. Drawn on demand: a Markdown body is parsed for it. */
@@ -64,7 +67,7 @@ final readonly class NotificationPreview
         return match (true) {
             $this->priv8 !== null => $this->priv8,
             $this->content === null => null,
-            $this->change !== null && $this->content instanceof GroupEvent => self::arrangementsOf($this->content, $this->change),
+            $this->change !== null && $this->content instanceof GroupEvent => self::arrangementsOf($this->content, $this->change, $this->slot),
             default => self::excerptOf($this->content),
         };
     }
@@ -113,6 +116,9 @@ final readonly class NotificationPreview
         $topics = self::boards(GroupTopic::class, 'topic_id', $orphans);
         $events = self::boards(GroupEvent::class, 'event_id', $orphans);
 
+        $given = array_filter($rows, static fn (array $data): bool => ($data['kind'] ?? null) === EventPlaceGivenNotification::KIND);
+        $slots = $given === [] ? [] : EventSlots::namesOf($recipient, array_filter(array_map(static fn (array $data): ?int => self::id($data, 'event_id'), $given)));
+
         $out = [];
         foreach ($rows as $key => $data) {
             $record = $found[$key] ?? null;
@@ -127,6 +133,7 @@ final readonly class NotificationPreview
                 content: $record !== null && self::canView($record, $recipient) ? $record : null,
                 change: self::changeOf($data),
                 priv8: Priv8NotificationRows::handles($data['kind'] ?? null) ? Priv8NotificationRows::preview($data) : null,
+                slot: $record instanceof GroupEvent && ($data['kind'] ?? null) === EventPlaceGivenNotification::KIND ? $slots[$record->getKey()] ?? null : null,
             );
         }
 
@@ -302,10 +309,10 @@ final readonly class NotificationPreview
     }
 
     /** What changed goes last, so each line above it is cut to one line on a phone and cannot push it out. */
-    private static function arrangementsOf(GroupEvent $event, EventArrangementChange $change): string
+    private static function arrangementsOf(GroupEvent $event, EventArrangementChange $change, ?string $slot): string
     {
         $arrangements = EventArrangements::of($event);
-        $date = $arrangements->dateLine(App::getLocale());
+        $date = $arrangements->dateLine(App::getLocale()).($slot === null ? '' : ' '.$slot);
         $oneLine = static fn (string $text): string => mb_strimwidth($text, 0, self::PHONE_LINE_WIDTH, '…');
 
         return implode("\n", [$oneLine(BodyText::truncateToRows($event->name)), ...match ($change) {

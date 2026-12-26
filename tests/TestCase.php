@@ -11,6 +11,7 @@ use App\Files\ImageCache;
 use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\SnsSettingKey;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Application;
@@ -18,8 +19,11 @@ use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Illuminate\Foundation\Support\Providers\RouteServiceProvider;
 use Illuminate\Foundation\Testing\CachedState;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Foundation\Testing\WithCachedCommands;
 use Illuminate\Foundation\Testing\WithCachedConfig;
+use Illuminate\Foundation\Testing\WithCachedEvents;
 use Illuminate\Foundation\Testing\WithCachedRoutes;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Routing\RouteCollection;
@@ -31,12 +35,15 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
 use Tests\Concerns\ActsAsAdmin;
+use Tests\Support\MigratedSchema;
 use Tests\Support\PassportTestKeys;
 
 abstract class TestCase extends BaseTestCase
 {
     use ActsAsAdmin;
+    use WithCachedCommands;
     use WithCachedConfig;
+    use WithCachedEvents;
     use WithCachedRoutes;
 
     /** What the cached configuration and routes were built from. */
@@ -106,6 +113,9 @@ abstract class TestCase extends BaseTestCase
 
         $this->withoutVite();
 
+        // A refused login otherwise takes 200 ms, so that its time tells nothing of the account.
+        config(['auth.timebox_duration' => 0]);
+
         // Every raster upload publishes a canonical, so the cache disk is faked for the whole suite.
         Storage::fake('image_cache');
 
@@ -115,11 +125,13 @@ abstract class TestCase extends BaseTestCase
         // Seeded only for RefreshDatabase tests, which own an isolated per-process database; the others
         // share the base database across parallel processes and none depend on the seed.
         if ($this->usesRefreshDatabase() && Schema::hasTable('sns_settings')) {
-            $this->setSnsSetting(SnsSettingKey::RegistrationMode, 'open');
-            $this->setSnsSetting(SnsSettingKey::CaptchaEnabled, false);
-            // A member's stored Open means a web-public page only under this policy; the shipped
-            // members-only default is pinned by ProfileVisibilityPolicyTest itself.
-            $this->setSnsSetting(SnsSettingKey::ProfileVisibilityPolicy, ProfileVisibilityPolicy::MemberChoice);
+            $this->setSnsSettings([
+                [SnsSettingKey::RegistrationMode, 'open'],
+                [SnsSettingKey::CaptchaEnabled, false],
+                // A member's stored Open means a web-public page only under this policy; the shipped
+                // members-only default is pinned by ProfileVisibilityPolicyTest itself.
+                [SnsSettingKey::ProfileVisibilityPolicy, ProfileVisibilityPolicy::MemberChoice],
+            ]);
         }
     }
 
@@ -218,6 +230,33 @@ abstract class TestCase extends BaseTestCase
         foreach (array_keys((array) config('cache.stores')) as $store) {
             $this->app->forgetInstance("cache.__memoized:{$store}");
         }
+    }
+
+    protected function setUpTraits()
+    {
+        if ($this->usesRefreshDatabase()) {
+            $this->migrateServerOnce();
+        }
+
+        return parent::setUpTraits();
+    }
+
+    /** MySQL and MariaDB with what the migrations make, run once in a process; a test that ends its transaction has it put back. */
+    protected function migrateServerOnce(): void
+    {
+        $connection = DB::connection();
+        if (! in_array($connection->getDriverName(), ['mysql', 'mariadb'], true) || RefreshDatabaseState::$migrated) {
+            return;
+        }
+
+        if (MigratedSchema::kept() === null) {
+            $this->artisan('migrate:fresh');
+            $this->app[Kernel::class]->setArtisan(null);
+            MigratedSchema::keep($connection);
+        } else {
+            MigratedSchema::kept()->putBack($connection);
+        }
+        RefreshDatabaseState::$migrated = true;
     }
 
     /** Whether this test isolates the database per process (and so may safely seed it). */
@@ -330,8 +369,17 @@ abstract class TestCase extends BaseTestCase
     /** Persist a global SNS setting for the test and refresh the cached map. */
     protected function setSnsSetting(SnsSettingKey $key, mixed $value): void
     {
+        $this->setSnsSettings([[$key, $value]]);
+    }
+
+    /** @param  list<array{SnsSettingKey, mixed}>  $settings */
+    private function setSnsSettings(array $settings): void
+    {
         DB::table('sns_settings')->upsert(
-            [['key' => $key->value, 'value' => $key->encode($key->coerce($value))]],
+            array_map(static fn (array $setting): array => [
+                'key' => $setting[0]->value,
+                'value' => $setting[0]->encode($setting[0]->coerce($setting[1])),
+            ], $settings),
             ['key'],
             ['value'],
         );

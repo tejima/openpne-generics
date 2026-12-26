@@ -12,6 +12,8 @@ use App\Models\GroupEvent;
 use App\Models\GroupMember;
 use App\Models\GroupTopic;
 use App\Models\Member;
+use App\Support\SnsSettingKey;
+use App\Support\SurfaceMode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
@@ -38,12 +40,12 @@ class TopPageTest extends TestCase
     {
         $me = Member::factory()->create();
         Member::factory()->count(40)->create();
-        $hanako = Member::factory()->create(['name' => '山田 花子']);
+        $hanako = Member::factory()->create(['name' => '案内役の花子']);
         $groups = Group::factory()->count(8)->create();
         $camp = Group::factory()->create(['name' => 'キャンプ']);
         GroupMember::factory()->create(['group_id' => $camp->id, 'member_id' => $me->id]);
         $this->onTop(...$groups->all(), ...[$camp]);
-        $this->write(TopLinks::class, "## 🏕️ 遊び\n\n- #キャンプ @山田 花子 @いない人");
+        $this->write(TopLinks::class, "## 🏕️ 遊び\n\n- #キャンプ @案内役の花子 @いない人");
 
         $this->actingAs($me)->get('/')->assertOk()->assertInertia(fn (AssertableInertia $p) => $p
             ->component('priv8/top')
@@ -56,11 +58,23 @@ class TopPageTest extends TestCase
                 'icon' => '🏕️',
                 'links' => [
                     ['label' => 'キャンプ', 'url' => "/g{$camp->id}", 'external' => false],
-                    ['label' => '@山田 花子', 'url' => "/m{$hanako->id}", 'external' => false],
+                    ['label' => '@案内役の花子', 'url' => "/m{$hanako->id}", 'external' => false],
                 ],
             ]])
             // 管理者でなければ書き換えの入口はない
             ->where('linksEditUrl', null));
+    }
+
+    public function test_the_site_notice_is_shown_and_classic_keeps_its_own_home(): void
+    {
+        $me = Member::factory()->create();
+        $this->actingAs($me)->get('/')->assertInertia(fn (AssertableInertia $p) => $p->component('priv8/top')->where('siteNotice', null));
+
+        $this->setSnsSetting(SnsSettingKey::HomeNotice, '**金曜**はお休みです');
+        $this->actingAs($me)->get('/')->assertInertia(fn (AssertableInertia $p) => $p->where('siteNotice.bodyHtml', fn (string $html) => str_contains($html, '<strong>金曜</strong>')));
+
+        $this->setSnsSetting(SnsSettingKey::SurfaceMode, SurfaceMode::ClassicOnly->value);
+        $this->actingAs($me)->get('/')->assertOk()->assertViewIs('home.index');
     }
 
     public function test_the_groups_are_grouped_by_the_flow_categories(): void

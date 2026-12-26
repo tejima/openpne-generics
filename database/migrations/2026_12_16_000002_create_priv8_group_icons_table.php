@@ -12,7 +12,7 @@ return new class extends Migration
         Schema::create('priv8_group_icons', function (Blueprint $table) {
             $table->foreignId('group_id')->primary()->constrained('groups')->cascadeOnDelete();
             $table->string('emoji', 32);
-            $table->timestamps();
+            $table->datetimes();
         });
     }
 

@@ -11,9 +11,11 @@ test('a group is made, joined and used for a topic, and its talk arrives without
     const group = new URL(gil.page.url()).pathname;
 
     await hana.page.goto(group);
-    await hana.page.getByRole('button', { name: 'Join' }).click();
-    await expect(hana.page.getByRole('button', { name: 'Leave this group' })).toBeVisible();
+    await hana.page.getByRole('button', { name: /^参加する/ }).click();
+    await expect(hana.page.getByRole('button', { name: /^参加する/ })).toBeHidden();
 
+    // priv8: a group's page leads to its topics, where one is created.
+    await hana.page.getByRole('link', { name: /^トピック/ }).click();
     await hana.page.getByRole('link', { name: 'Create a topic' }).click();
     await hana.page.getByLabel('Title').fill('Where to meet');
     await hana.page.getByRole('textbox', { name: 'Body' }).pressSequentially('The hill, at nine.');

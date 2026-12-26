@@ -3,12 +3,13 @@
 namespace App\Features\Priv8Manager\Reader;
 
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
-use App\Features\Priv8Manager\ManagerDesk;
 use App\Features\Priv8Manager\ManagerRefused;
 use App\Features\Priv8Manager\ManagerRoom;
-use App\Features\Priv8Manager\Welcome\WelcomeTour;
+use App\Features\Priv8Manager\Welcome\ManagerTopic;
 use App\Models\Group;
 use App\Models\GroupMessage;
+use App\Models\GroupTopic;
+use App\Models\GroupTopicComment;
 use App\Models\Member;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,7 @@ use Illuminate\Support\Str;
 /**
  * priv8: この SNS を入れた AI が、管理人室で話す（manager-local、2026-12-26）。設定 priv8.manager_local（既定オフ）。
  *
+ * 話すのは管理人室のトピック（ManagerTopic）。オーナーが Flow を出したあとは、Flow の管理人室に書かれたことにもそこで答える。
  * 同じ PC の見張り役（.agents/skills/openpne-local の openpne-ai watch）が priv8:manager:room で頼みを取りに来て、答えを渡す。
  * ManagerReader と違い、AI は画面の操作も DB も読めない。ここから渡すのは管理人室の会話だけで、変えるのは見張り役の決まったコマンド。
  */
@@ -73,10 +75,7 @@ class LocalReader
     public function reply(int $id, string $body): void
     {
         $read = $this->taken($id);
-        $message = GroupMessage::query()->find($read->message_id);
-        if ($message !== null && $read->group !== null && $read->manager !== null) {
-            ($this->post)($read->manager, $read->group, self::body($body), inReplyTo: $message);
-        }
+        $this->answer($read, self::body($body));
         $read->update(['status' => ManagerRead::DONE]);
     }
 
@@ -86,47 +85,92 @@ class LocalReader
         $this->taken($id)->update(['status' => ManagerRead::DONE]);
     }
 
-    /** 管理人室で、その人にメンションして話しかける */
+    /** 管理人室のトピックで、その人にメンションして話しかける */
     public function call(Member $member, string $body): void
     {
-        $manager = app(ManagerDesk::class)->manager();
-        $room = self::enabled() ? app(ManagerRoom::class)->ensure($member) : null;
-        if ($room === null || $manager === null) {
-            throw new ManagerRefused('管理人室がありません。');
+        app(ManagerTopic::class)->call($member, self::body($body));
+    }
+
+    /** 書かれた場所（管理人室のトピック。Flow を出したあとは、その会話でも）に返す。もう消されていたら何もしない */
+    private function answer(ManagerRead $read, string $body): void
+    {
+        if ($read->group === null || $read->manager === null || $read->requester === null) {
+            return;
         }
-        ($this->post)($manager, $room, '@'.$member->name.' '.self::body($body), [['member_id' => (int) $member->getKey(), 'offset' => 0, 'length' => mb_strlen('@'.$member->name)]]);
+        if ($read->topic_id !== null) {
+            $topic = GroupTopic::query()->find($read->topic_id);
+            if ($topic !== null) {
+                app(ManagerTopic::class)->reply($topic, $read->requester, $body);
+            }
+
+            return;
+        }
+        $message = GroupMessage::query()->find($read->message_id);
+        if ($message !== null) {
+            ($this->post)($read->manager, $read->group, $body, inReplyTo: $message);
+        }
     }
 
     /** @return array<string, mixed>|null */
     private function message(ManagerRead $read): ?array
     {
-        $message = GroupMessage::query()->find($read->message_id);
-        if ($message === null || $read->group === null || $read->requester === null) {
+        $topic = $read->topic_id === null ? null : GroupTopic::query()->find($read->topic_id);
+        $written = match (true) {
+            $read->topic_id === null => GroupMessage::query()->find($read->message_id),
+            $read->topic_comment_id === null => $topic,
+            default => GroupTopicComment::query()->find($read->topic_comment_id),
+        };
+        if ($written === null || $read->group === null || $read->requester === null) {
             $read->update(['status' => ManagerRead::FAILED]);
 
             return null;
         }
+        $id = (int) $written->getKey();
 
-        return ['kind' => 'room', 'id' => (int) $read->getKey(), 'message_id' => (int) $message->getKey(),
-            'member_id' => (int) $read->requester->getKey(), 'member_name' => $read->requester->name, 'body' => (string) $message->body,
-            'before' => $this->before($read->group, (int) $message->getKey()), 'guide' => WelcomeTour::diaryGuide($read->requester)];
+        return ['kind' => 'room', 'id' => (int) $read->getKey(), 'via' => match (true) {
+            $written instanceof GroupTopic => 'topic:'.$id,
+            $written instanceof GroupTopicComment => 'topic-comment:'.$id,
+            default => 'talk:'.$id,
+        }, 'member_id' => (int) $read->requester->getKey(), 'member_name' => $read->requester->name,
+            'body' => $written instanceof GroupTopic ? $written->name."\n".$written->body : (string) $written->body,
+            'before' => match (true) {
+                $written instanceof GroupMessage => $this->before($read->group, $id),
+                $written instanceof GroupTopicComment && $topic !== null => $this->comments($topic, $id),
+                default => [],
+            }, 'guide' => ManagerTopic::diaryGuide($read->requester)];
     }
 
     /** 設置したオーナーの、最初の日記（1 度だけ）。管理人は日記には書かず、管理人室で応える @return array<string, mixed>|null */
     private function diary(): ?array
     {
-        $diary = app(WelcomeTour::class)->takeDiary();
-        $room = $diary === null ? null : app(ManagerRoom::class)->ensure($diary->member);
+        $diary = ManagerTopic::takeDiary();
+        $topic = ManagerTopic::topic();
 
-        return $diary === null || $room === null ? null : ['kind' => 'diary', 'id' => (int) $diary->getKey(), 'member_id' => (int) $diary->member_id, 'member_name' => $diary->member->name,
-            'title' => (string) $diary->title, 'body' => mb_substr((string) $diary->body, 0, 4000), 'before' => $this->before($room, PHP_INT_MAX), 'guide' => null];
+        return $diary === null ? null : ['kind' => 'diary', 'id' => (int) $diary->getKey(), 'via' => 'diary:'.$diary->getKey(), 'member_id' => (int) $diary->member_id, 'member_name' => $diary->member->name,
+            'title' => (string) $diary->title, 'body' => mb_substr((string) $diary->body, 0, 4000), 'before' => $topic === null ? [] : $this->comments($topic, PHP_INT_MAX), 'guide' => null];
+    }
+
+    /** @return list<array{by: string, member_id: int|null, body: string}> トピックの本文と、その番号より前のコメント */
+    private function comments(GroupTopic $topic, int $id): array
+    {
+        $comments = GroupTopicComment::query()->with('member')->where('group_topic_id', $topic->getKey())->where('id', '<', $id)->orderByDesc('id')->limit(self::BEFORE)->get()->reverse();
+
+        return array_map(self::line(...), [$topic, ...$comments->all()]);
     }
 
     /** @return list<array{by: string, member_id: int|null, body: string}> */
     private function before(Group $room, int $id): array
     {
         return GroupMessage::query()->with('author')->where('group_id', $room->getKey())->where('id', '<', $id)->orderByDesc('id')->limit(self::BEFORE)->get()->reverse()
-            ->map(fn (GroupMessage $m): array => ['by' => (string) $m->author?->name, 'member_id' => $m->member_id === null ? null : (int) $m->member_id, 'body' => mb_substr((string) $m->body, 0, 1500)])->values()->all();
+            ->map(self::line(...))->values()->all();
+    }
+
+    /** @return array{by: string, member_id: int|null, body: string} */
+    private static function line(GroupMessage|GroupTopic|GroupTopicComment $said): array
+    {
+        $by = $said instanceof GroupMessage ? $said->author : $said->member;
+
+        return ['by' => (string) $by?->name, 'member_id' => $said->member_id === null ? null : (int) $said->member_id, 'body' => mb_substr((string) $said->body, 0, 1500)];
     }
 
     private function giveUpOld(): void
@@ -135,10 +179,7 @@ class LocalReader
             ->orWhere(fn ($q) => $q->where('status', ManagerRead::WAITING)->where('created_at', '<', now()->subHours(self::KEEP_HOURS)))->get()
             ->each(function (ManagerRead $read): void {
                 $read->update(['status' => ManagerRead::FAILED]);
-                $message = GroupMessage::query()->find($read->message_id);
-                if ($message !== null && $read->group !== null && $read->manager !== null) {
-                    ($this->post)($read->manager, $read->group, 'すみません、返事ができないまま時間がたってしまいました。まだ必要なら、もう一度書いてください。', inReplyTo: $message);
-                }
+                $this->answer($read, 'すみません、返事ができないまま時間がたってしまいました。まだ必要なら、もう一度書いてください。');
             });
     }
 

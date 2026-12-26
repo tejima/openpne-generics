@@ -40,6 +40,7 @@ use App\Http\Middleware\EnsureFeatureEnabled;
 use App\Http\Middleware\RedirectOpenpne2Urls;
 use App\Http\Middleware\RefuseLongMcpBody;
 use App\Models\Member;
+use App\Support\SurfaceResolver;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -235,8 +236,8 @@ Route::match(['get', 'post'], '/flow/announcements/unsubscribe/{member}', [FlowA
     ->name('priv8.flow.announcements.unsubscribe');
 
 // SNS のトップページ（App\Features\Priv8Pages\TopController）。上流の「/」（名前 home）をここで置き換える。
-// ログインしていない人と、priv8.basic_pages を切ったときは上流のトップのまま
-Route::get('/', fn (Request $request) => config('priv8.basic_pages') && $request->user() instanceof Member
+// ログインしていない人、Classic の見た目を選んだ人と、priv8.basic_pages を切ったときは上流のトップのまま
+Route::get('/', fn (Request $request) => config('priv8.basic_pages') && $request->user() instanceof Member && SurfaceResolver::resolve($request, 'home') === SurfaceResolver::MODERN
     ? app()->call([app(TopController::class), 'index'])
     : app()->call([app(HomeController::class), 'index']))->middleware([RedirectOpenpne2Urls::class, 'auth.session'])->name('home');
 

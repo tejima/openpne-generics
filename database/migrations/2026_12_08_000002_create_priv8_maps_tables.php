@@ -31,7 +31,7 @@ return new class extends Migration
             // 背景の地図。空なら config('priv8.map.tile_url')
             $table->string('tile_url', 500)->nullable();
             $table->string('tile_attribution', 500)->nullable();
-            $table->timestamps();
+            $table->datetimes();
 
             $table->index('owner_id');
             $table->index('group_id');
@@ -48,7 +48,7 @@ return new class extends Migration
             // 開いたときに出しておくか
             $table->boolean('visible')->default(true);
             $table->unsignedInteger('position')->default(0);
-            $table->timestamps();
+            $table->datetimes();
 
             $table->index(['map_id', 'position']);
         });
@@ -72,7 +72,7 @@ return new class extends Migration
             $table->foreignId('group_id')->nullable()->constrained('groups')->nullOnDelete();
             $table->foreignId('created_by')->nullable()->constrained('members')->nullOnDelete();
             $table->foreignId('updated_by')->nullable()->constrained('members')->nullOnDelete();
-            $table->timestamps();
+            $table->datetimes();
 
             $table->index(['map_id', 'layer_id']);
             $table->index('layer_id');
@@ -105,7 +105,7 @@ return new class extends Migration
             $table->foreignId('member_id')->nullable()->constrained('members')->nullOnDelete();
             // {"before": {...}, "after": {...}}（変わった項目だけ）
             $table->longText('changes')->nullable();
-            $table->timestamp('created_at')->nullable();
+            $table->dateTime('created_at')->nullable();
 
             $table->index(['map_id', 'id']);
             $table->index(['target_kind', 'target_id']);

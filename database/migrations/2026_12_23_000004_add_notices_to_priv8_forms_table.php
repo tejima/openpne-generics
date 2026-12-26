@@ -14,9 +14,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('priv8_forms', function (Blueprint $table) {
-            $table->timestamp('published_notified_at')->nullable();
-            $table->timestamp('reminded_at')->nullable();
-            $table->timestamp('responses_notified_at')->nullable();
+            $table->dateTime('published_notified_at')->nullable();
+            $table->dateTime('reminded_at')->nullable();
+            $table->dateTime('responses_notified_at')->nullable();
         });
     }
 

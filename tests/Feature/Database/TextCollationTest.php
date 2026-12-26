@@ -146,7 +146,10 @@ class TextCollationTest extends TestCase
             $this->markTestSkipped('MariaDB only: its JSON is LONGTEXT held to a column check.');
         }
 
-        $this->assertSame(['admin_operations.details', 'ai_proposals.posts', 'ai_proposals.setting', 'home_issue_items.stats', 'openpne4_upgrade_state.metadata', 'passkeys.credential'], $this->mariaDbJsonColumns());
+        $this->assertSame(['admin_operations.details', 'ai_proposals.posts', 'ai_proposals.setting', 'home_issue_items.stats', 'openpne4_upgrade_state.metadata', 'passkeys.credential',
+            // priv8 の表
+            'priv8_audit_logs.detail', 'priv8_group_operations.detail', 'priv8_house_drafts.signs', 'priv8_looks.spec', 'priv8_manager_asks.changes', 'priv8_site_values.value',
+            'priv8_talk_choices.allowed_member_ids', 'priv8_talk_choices.options'], $this->mariaDbJsonColumns());
     }
 
     public function test_every_other_text_column_compares_binary(): void

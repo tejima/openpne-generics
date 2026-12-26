@@ -14,7 +14,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('priv8_docs', function (Blueprint $table) {
-            $table->timestamp('deleted_at')->nullable()->index();
+            $table->dateTime('deleted_at')->nullable()->index();
             $table->unsignedBigInteger('trashed_root_id')->nullable()->index();
             $table->foreignId('deleted_by')->nullable()->index()->constrained('members')->nullOnDelete();
         });

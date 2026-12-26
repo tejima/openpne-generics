@@ -15,7 +15,7 @@ return new class extends Migration
         Schema::create('priv8_site_values', function (Blueprint $table) {
             $table->string('name', 60)->primary();
             $table->json('value');
-            $table->timestamps();
+            $table->datetimes();
         });
     }
 

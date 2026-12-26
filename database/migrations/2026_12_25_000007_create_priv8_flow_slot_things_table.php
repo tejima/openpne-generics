@@ -22,7 +22,7 @@ return new class extends Migration
             $table->string('kind', 16);
             $table->unsignedBigInteger('target_id');
             $table->foreignId('member_id')->nullable()->constrained('members')->nullOnDelete();
-            $table->timestamps();
+            $table->datetimes();
             $table->unique(['slot_id', 'scheduled_at', 'kind', 'target_id'], 'priv8_flow_slot_things_unique');
             $table->index('group_id');
             $table->index('member_id');

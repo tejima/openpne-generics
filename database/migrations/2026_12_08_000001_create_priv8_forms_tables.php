@@ -29,7 +29,7 @@ return new class extends Migration
             $table->boolean('show_summary')->default(false);
             $table->dateTime('closes_at')->nullable();
             $table->unsignedInteger('version')->default(1);
-            $table->timestamps();
+            $table->datetimes();
 
             $table->index('owner_id');
             $table->index(['group_id', 'scope']);
@@ -42,7 +42,7 @@ return new class extends Migration
             $table->foreignId('member_id')->nullable()->constrained('members')->nullOnDelete();
             // {"answers": {質問ID: 値}, "other": {質問ID: 「その他」の文}}
             $table->longText('answers');
-            $table->timestamps();
+            $table->datetimes();
 
             $table->unique(['form_id', 'member_id']);
             $table->index('member_id');

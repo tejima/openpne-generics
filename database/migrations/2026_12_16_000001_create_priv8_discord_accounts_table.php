@@ -17,8 +17,8 @@ return new class extends Migration
             $table->foreignId('member_id')->unique()->constrained('members')->cascadeOnDelete();
             $table->string('discord_user_id', 32)->unique();
             $table->string('discord_username', 100)->nullable();
-            $table->timestamp('last_login_at')->nullable();
-            $table->timestamps();
+            $table->dateTime('last_login_at')->nullable();
+            $table->datetimes();
         });
     }
 

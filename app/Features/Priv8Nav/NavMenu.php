@@ -5,12 +5,13 @@ namespace App\Features\Priv8Nav;
 use App\Features\Priv8House\House;
 use App\Features\Priv8Manager\ManagerRoom;
 use App\Features\Priv8Manager\Reader\LocalReader;
-use App\Features\Priv8Site\SiteApps;
+use App\Features\Priv8Manager\Welcome\ManagerTopic;
 use App\Features\Priv8Stock\StockAccess;
 use App\Features\Priv8Stock\StockTitle;
 use App\Features\Priv8Tickets\TicketAccess;
 use App\Models\Member;
 use App\Support\GroupTags;
+use App\Support\Priv8Emoji;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -56,9 +57,9 @@ class NavMenu
     public static function categories(Member $viewer): array
     {
         $categories = self::withTickets(self::fromDoc($viewer), $viewer);
-        // Flow をしまってある間も、管理人と話す場所へは戻れるようにする（manager-local）
-        if (LocalReader::enabled() && ! SiteApps::on('flow') && ($room = ManagerRoom::id()) !== null) {
-            array_unshift($categories, ['title' => ManagerRoom::NAME, 'icon' => '🛎️', 'links' => [['label' => '管理人と話す', 'url' => '/flow/'.$room, 'external' => false]]]);
+        // 管理人と話すトピック（manager-local、App\Features\Priv8Manager\Welcome\ManagerTopic）へ、いつでも戻れるようにする
+        if (LocalReader::enabled() && ($topic = ManagerTopic::topic()) !== null) {
+            array_unshift($categories, ['title' => ManagerRoom::NAME, 'icon' => '🛎️', 'links' => [['label' => '管理人と話す', 'url' => '/topics/'.$topic->getKey(), 'external' => false]]]);
         }
 
         // AI の家（App\Features\Priv8House）
@@ -197,10 +198,7 @@ class NavMenu
                     $problems[] = 'カテゴリーは '.static::MAX_CATEGORIES." つまでなので、「{$text}」から後ろは出していません";
                     break;
                 }
-                $icon = null;
-                if (preg_match('/^(\p{Extended_Pictographic}\x{FE0F}?)\s*(.+)$/u', $text, $m) === 1) {
-                    [$icon, $text] = [$m[1], $m[2]];
-                }
+                [$icon, $text] = Priv8Emoji::leading($text) ?? [null, $text];
                 $categories[] = ['title' => mb_substr($text, 0, 30), 'icon' => $icon, 'entries' => []];
                 $current = array_key_last($categories);
 

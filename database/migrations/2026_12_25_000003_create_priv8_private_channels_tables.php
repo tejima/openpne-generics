@@ -17,7 +17,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('member_id')->unique()->constrained('members')->cascadeOnDelete();
             $table->foreignId('group_id')->unique()->constrained('groups')->cascadeOnDelete();
-            $table->timestamps();
+            $table->datetimes();
         });
         Schema::create('priv8_private_channel_receipts', function (Blueprint $table) {
             $table->id();
@@ -26,7 +26,7 @@ return new class extends Migration
             $table->string('label', 500);
             $table->string('url', 500)->nullable();
             $table->string('source_key', 64)->nullable();
-            $table->timestamps();
+            $table->datetimes();
             $table->index(['member_id', 'source_key', 'created_at'], 'priv8_private_receipts_source_index');
         });
     }

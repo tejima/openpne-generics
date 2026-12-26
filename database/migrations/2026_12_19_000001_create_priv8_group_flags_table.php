@@ -22,7 +22,7 @@ return new class extends Migration
             $table->boolean('on_profile')->default(true);
             // メンバーのプロフィールに、グループの絵文字をバッジとして出す
             $table->boolean('as_badge')->default(false);
-            $table->timestamps();
+            $table->datetimes();
         });
     }
 

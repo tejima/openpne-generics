@@ -5,7 +5,8 @@ test('an event is given a start time, which its page and the calendar file carry
     const { page, ...uma } = await newMember('Uma');
     const group = newGroup('Film club', uma);
 
-    await page.goto(`/groups/${group}`);
+    // priv8: a group's page leads to its events, where one is created.
+    await page.goto(`/groups/${group}/events`);
     await page.getByRole('link', { name: 'Create an event' }).click();
     await page.getByLabel('Title').fill('An old comedy');
     await page.getByLabel('Open date').fill('2099-05-16');

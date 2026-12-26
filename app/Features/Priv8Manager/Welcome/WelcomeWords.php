@@ -12,9 +12,6 @@ final class WelcomeWords
 {
     public const PURPOSES = ['friends' => '友だちや家族と集まる', 'hobby' => '趣味の仲間と集まる', 'local' => '地域や団体で使う', 'any' => 'まだ決めていない'];
 
-    /** しまってある道具（SiteApps の印）と、出すときの呼び方。ボタンは 5 つまでなので、チケットは言葉で頼んでもらう */
-    public const TOOLS = ['flow' => 'チャット（Flow）', 'stock' => 'みんなで書くページ（Stock）', 'map' => '地図（Map）', 'form' => 'アンケート（Form）'];
-
     /** 先に見せる見た目（LookWords の題）。気に入らなければ、まだ見せていないものを出す */
     private const LOOKS = [
         'friends' => ['ひだまりの居間', '屋根裏部屋', '海'],

@@ -80,6 +80,8 @@ final class AiReach
         'group.events.participation.delete' => ['set-event-participation'],
         'group.events.waiting.store' => ['set-event-participation'],
         'group.events.waiting.delete' => ['set-event-participation'],
+        'group.events.non_members.store' => ['set-event-non-member'],
+        'group.events.non_members.delete' => ['set-event-non-member'],
         'group.events.comment.store' => ['post-comment', 'send-sticker', 'post-poll'],
         'group.events.reactions.store' => ['add-reaction'],
         'group.events.reactions.delete' => ['remove-reaction'],
@@ -222,6 +224,9 @@ final class AiReach
             'open_date_comment' => 'date_note',
             'application_deadline' => 'application_deadline',
             'capacity' => 'capacity',
+            'slots.id' => 'slots',
+            'slots.name' => 'slots',
+            'slots.capacity' => 'slots',
             // Answering a message names its author; a tool names nobody else (docs/internals/mcp.md, "Answering someone").
             'mentions.member_id' => WithoutAi::LeftToThePerson,
             'mentions.offset' => WithoutAi::PartOfAnother,

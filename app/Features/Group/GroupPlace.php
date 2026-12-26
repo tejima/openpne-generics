@@ -6,6 +6,7 @@ use App\Features\GroupCalendar\GroupCalendarAccess;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Priv8Site\SiteApps;
 use App\Models\Group;
 use App\Models\Member;
 use App\Support\Feature;
@@ -20,7 +21,7 @@ final class GroupPlace
     public static function openSections(Group $group, Member $viewer): array
     {
         return [
-            'talk' => Feature::GroupTalk->enabled() && GroupTalkAccess::canView($group, $viewer),
+            'talk' => Feature::GroupTalk->enabled() && ! SiteApps::putAway('flow') && GroupTalkAccess::canView($group, $viewer),
             'calendar' => Feature::GroupCalendar->enabled() && GroupCalendarAccess::canView($group, $viewer),
             'topic' => Feature::GroupTopic->enabled() && GroupTopicAccess::canViewBoard($group, $viewer),
             'event' => Feature::GroupEvent->enabled() && GroupEventAccess::canViewBoard($group, $viewer),

@@ -24,7 +24,7 @@ return new class extends Migration
             $table->dateTime('starts_at');
             $table->dateTime('ends_at');
             $table->string('art', 255)->nullable();
-            $table->timestamps();
+            $table->datetimes();
             $table->unique(['slot_id', 'scheduled_at']);
             $table->index(['group_id', 'starts_at']);
         });

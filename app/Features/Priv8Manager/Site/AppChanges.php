@@ -60,7 +60,7 @@ final class AppChanges
         $change = self::current($change);
 
         return match (true) {
-            ! self::enabled() && ! (SiteApps::enabled() && ($change['welcome'] ?? false)) => 'いまは、アプリの出し入れはできません。',
+            ! self::enabled() => 'いまは、アプリの出し入れはできません。',
             ! isset(SiteApps::APPS[$change['app']]) => $change['value'].' は、いまはありません。',
             SiteApps::on($change['app']) === $change['on'] => $change['value'].' は、もう'.($change['on'] ? '入っています。' : '外してあります。'),
             default => null,

@@ -22,7 +22,7 @@ return new class extends Migration
             $table->foreignId('member_id')->nullable()->index()->constrained('members')->nullOnDelete();
             $table->string('title', 120);
             $table->unsignedInteger('recipients')->default(0);
-            $table->timestamps();
+            $table->datetimes();
             $table->index('created_at');
         });
 
@@ -36,7 +36,7 @@ return new class extends Migration
 
         Schema::create('priv8_flow_announcement_mail_offs', function (Blueprint $table) {
             $table->foreignId('member_id')->primary()->constrained('members')->cascadeOnDelete();
-            $table->timestamp('created_at')->nullable();
+            $table->dateTime('created_at')->nullable();
         });
     }
 

@@ -19,8 +19,8 @@ return new class extends Migration
             $table->foreignId('requester_id')->index()->constrained('members')->cascadeOnDelete();
             $table->unsignedBigInteger('message_id');
             $table->string('status', 20)->index();
-            $table->timestamp('taken_at')->nullable();
-            $table->timestamps();
+            $table->dateTime('taken_at')->nullable();
+            $table->datetimes();
         });
     }
 

@@ -17,7 +17,7 @@ return new class extends Migration
             $table->id();
             $table->string('name', 60);
             $table->unsignedInteger('position')->default(0);
-            $table->timestamps();
+            $table->datetimes();
         });
 
         Schema::create('priv8_flow_channels', function (Blueprint $table) {
@@ -25,7 +25,7 @@ return new class extends Migration
             // カテゴリーを消したら、そのチャンネルはカテゴリーの外（null）に出る
             $table->foreignId('category_id')->nullable()->constrained('priv8_flow_categories')->nullOnDelete();
             $table->unsignedInteger('position')->default(0);
-            $table->timestamps();
+            $table->datetimes();
 
             // 外部キーの列はどれも、その列で始まる索引を持つ（ForeignKeyIndexCoverageTest）
             $table->index(['category_id', 'position']);

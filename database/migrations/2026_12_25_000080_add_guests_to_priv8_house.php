@@ -22,7 +22,7 @@ return new class extends Migration
             $table->unsignedBigInteger('reply_to_id')->nullable();
             // 個人的なことかもしれない、と見つけたもの（メールアドレスなど）の名前
             $table->json('signs');
-            $table->timestamp('created_at');
+            $table->dateTime('created_at');
         });
     }
 

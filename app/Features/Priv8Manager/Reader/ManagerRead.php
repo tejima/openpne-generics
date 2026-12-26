@@ -16,7 +16,9 @@ use Illuminate\Support\Carbon;
  * @property int $group_id
  * @property int $manager_id
  * @property int $requester_id
- * @property int $message_id
+ * @property int|null $message_id
+ * @property int|null $topic_id
+ * @property int|null $topic_comment_id
  * @property string $status
  * @property Carbon|null $taken_at
  * @property-read Group|null $group

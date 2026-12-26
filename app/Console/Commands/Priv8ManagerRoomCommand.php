@@ -6,7 +6,7 @@ use App\Features\Priv8Manager\ManagerDesk;
 use App\Features\Priv8Manager\ManagerRefused;
 use App\Features\Priv8Manager\ManagerRoom;
 use App\Features\Priv8Manager\Reader\LocalReader;
-use App\Features\Priv8Manager\Welcome\WelcomeTour;
+use App\Features\Priv8Manager\Welcome\ManagerTopic;
 use App\Features\Priv8Site\SiteValues;
 use App\Models\Member;
 use Illuminate\Console\Command;
@@ -20,17 +20,17 @@ class Priv8ManagerRoomCommand extends Command
         {id? : next で受けた頼みの番号（reply・done）}
         {--member= : start ではオーナー、call では話しかける相手の ID}
         {--ai= : start で、管理人にする AI アカウントの ID}
-        {--no-words : start で、自由な言葉を読む AI がいない（ボタンで選んでもらう）}
+        {--no-words : start で、書かれたことを読む AI がいない}
         {--seconds=0 : next で待つ秒数}';
 
     protected $description = 'priv8: 管理人室での会話を、この SNS を入れた AI に受け渡す';
 
-    public function handle(LocalReader $reader, WelcomeTour $tour): int
+    public function handle(LocalReader $reader, ManagerTopic $topic): int
     {
         $id = (int) $this->argument('id');
         try {
             $out = match ($this->argument('step')) {
-                'start' => $this->start($tour),
+                'start' => $this->start($topic),
                 'next' => ['job' => $this->next($reader)],
                 'reply' => $this->done(fn () => $reader->reply($id, $this->stdin())),
                 'done' => $this->done(fn () => $reader->done($id)),
@@ -46,17 +46,17 @@ class Priv8ManagerRoomCommand extends Command
     }
 
     /** @return array<string, mixed> */
-    private function start(WelcomeTour $tour): array
+    private function start(ManagerTopic $topic): array
     {
         $owner = $this->member();
         $ai = Member::query()->where('owner_member_id', $owner->getKey())->find((int) $this->option('ai'));
         if ($ai !== null && app(SiteValues::class)->get(ManagerDesk::RENAMED) === null && $ai->name !== ManagerDesk::NAME) {
             app(SiteValues::class)->set(ManagerDesk::RENAMED, ['id' => (int) $ai->getKey(), 'name' => $ai->name]);
         }
-        $started = $tour->open($owner, ! $this->option('no-words'));
+        $started = $topic->open($owner, ! $this->option('no-words'));
         $room = app(ManagerRoom::class)->ensure($owner) ?? throw new ManagerRefused('管理人室を作れませんでした。');
 
-        return ['room' => (int) $room->getKey(), 'started' => $started];
+        return ['room' => (int) $room->getKey(), 'topic' => ManagerTopic::topic()?->getKey(), 'started' => $started];
     }
 
     /** @return array<string, mixed>|null */

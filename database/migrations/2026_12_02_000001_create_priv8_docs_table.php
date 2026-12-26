@@ -33,7 +33,7 @@ return new class extends Migration
             $table->unsignedInteger('position')->default(0);
             $table->foreignId('last_edited_by')->nullable()->constrained('members')->nullOnDelete();
             $table->dateTime('last_edited_at')->nullable();
-            $table->timestamps();
+            $table->datetimes();
 
             // 外部キーの列はどれも、その列で始まる索引を持つ（ForeignKeyIndexCoverageTest）
             $table->index(['root_id', 'parent_id', 'position']);

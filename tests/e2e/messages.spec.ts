@@ -5,7 +5,7 @@ test('a direct message is sent and answered, and the answer arrives without a re
     const jun = await newMember('Jun');
 
     await ida.page.goto(`/member/${jun.id}`);
-    await ida.page.getByRole('link', { name: 'Send a message' }).click();
+    await ida.page.getByRole('link', { name: /^DM/ }).click();
     await ida.page.getByLabel('Message', { exact: true }).fill('Lunch on Friday?');
     await ida.page.getByRole('button', { name: 'Send' }).click();
     await expect(ida.page.getByRole('listitem').filter({ hasText: 'Lunch on Friday?' })).toBeVisible();

@@ -8,6 +8,7 @@ import { DetailReactionChips } from '@/components/reactions/reaction-bar';
 import { RowMenu } from '@/components/row/row-menu';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
 import { KitInsertGroupContext } from '@/components/compose/priv8-kit-insert';
+import { Priv8ManagerMood } from '@/components/priv8-manager-mood';
 import { CommentForm } from '@/components/compose/comment-form';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Heading } from '@/components/ui/heading';
@@ -76,6 +77,7 @@ export default function GroupTopicShow() {
             <BoardComments board="/topics" postId={topic.id} thread={thread} canComment={canComment} sending={commentSending} rows={rows} reactionEndpoints={topicCommentReactionEndpoints} reactionVocabulary={reactionVocabulary} renderGeneration={renderGeneration}>
                 {canComment ? (
                     <KitInsertGroupContext value={group}>
+                        <Priv8ManagerMood />
                         <CommentForm of={commentForm} title={t('Post a comment')} />
                     </KitInsertGroupContext>
                 ) : (

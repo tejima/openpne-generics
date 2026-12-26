@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use IntlChar;
+
 /**
  * priv8: 名前に使えない絵文字（2026-12-19）。メンバー・グループ・カテゴリーの名前には絵文字を使わず、絵文字はグループの
  * アイコン・バッジだけで表す（App\Features\Priv8MemberNames）。
@@ -11,11 +13,37 @@ namespace App\Support;
  */
 class Priv8Emoji
 {
-    private const CLUSTER = '/\p{Emoji_Presentation}|\x{FE0F}|\x{20E3}|\p{Emoji_Modifier}/u';
+    /** ICU の UCHAR_EMOJI と UCHAR_EMOJI_PRESENTATION（IntlChar に名前の付いた定数が無い） */
+    private const EMOJI = 57;
+
+    private const EMOJI_PRESENTATION = 58;
 
     public static function has(string $text): bool
     {
-        return preg_match(self::CLUSTER, $text) === 1;
+        // 絵文字の性質は IntlChar で見る。preg の \p{Emoji_Presentation} は、古い PCRE（10.40 より前。AlmaLinux 8 など）では使えない
+        foreach (mb_str_split($text) as $char) {
+            if ($char === "\u{FE0F}" || $char === "\u{20E3}" || IntlChar::hasBinaryProperty($char, self::EMOJI_PRESENTATION)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * 先頭の絵文字（☀ のように文字としても出るものも含む）と、残り。絵文字で始まらなければ null
+     *
+     * @return array{string, string}|null
+     */
+    public static function leading(string $text): ?array
+    {
+        $first = mb_substr($text, 0, 1);
+        if (strlen($first) < 2 || preg_match('/[\x{1F1E6}-\x{1F1FF}]/u', $first) === 1 || ! IntlChar::hasBinaryProperty($first, self::EMOJI)
+            || preg_match('/^(.\x{FE0F}?)\s*(.+)$/u', $text, $m) !== 1) {
+            return null;
+        }
+
+        return [$m[1], $m[2]];
     }
 
     /** 絵文字を取り除き、余った空白を詰める。全部が絵文字なら空になる */

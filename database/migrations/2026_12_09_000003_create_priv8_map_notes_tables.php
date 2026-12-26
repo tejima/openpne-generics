@@ -19,9 +19,9 @@ return new class extends Migration
             $table->decimal('lat', 10, 7);
             $table->decimal('lng', 10, 7);
             $table->text('body');
-            $table->timestamp('resolved_at')->nullable();
+            $table->dateTime('resolved_at')->nullable();
             $table->foreignId('resolved_by')->nullable()->constrained('members')->nullOnDelete();
-            $table->timestamps();
+            $table->datetimes();
 
             $table->index('map_id');
             $table->index('member_id');
@@ -33,7 +33,7 @@ return new class extends Migration
             $table->foreignId('note_id')->constrained('priv8_map_notes')->cascadeOnDelete();
             $table->foreignId('member_id')->nullable()->constrained('members')->nullOnDelete();
             $table->text('body');
-            $table->timestamps();
+            $table->datetimes();
 
             $table->index('note_id');
             $table->index('member_id');

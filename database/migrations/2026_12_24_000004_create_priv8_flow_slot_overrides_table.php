@@ -19,7 +19,7 @@ return new class extends Migration
             $table->dateTime('starts_at');
             $table->dateTime('ends_at');
             $table->foreignId('member_id')->nullable()->index()->constrained('members')->nullOnDelete();
-            $table->timestamps();
+            $table->datetimes();
             $table->unique(['slot_id', 'occurrence_start']);
         });
     }

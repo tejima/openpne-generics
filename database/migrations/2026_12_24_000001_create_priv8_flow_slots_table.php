@@ -20,7 +20,7 @@ return new class extends Migration
             $table->dateTime('starts_at');
             $table->dateTime('ends_at');
             $table->string('recurrence', 8)->default('none');
-            $table->timestamps();
+            $table->datetimes();
         });
     }
 

@@ -25,8 +25,8 @@ return new class extends Migration
             $table->foreignId('answered_by')->nullable()->index()->constrained('members')->nullOnDelete();
             // 答えとして投稿された返信（消されることがあるので外部キーにしない）
             $table->unsignedBigInteger('answer_message_id')->nullable();
-            $table->timestamp('answered_at')->nullable();
-            $table->timestamps();
+            $table->dateTime('answered_at')->nullable();
+            $table->datetimes();
         });
     }
 

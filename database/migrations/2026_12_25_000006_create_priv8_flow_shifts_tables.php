@@ -23,7 +23,7 @@ return new class extends Migration
             $table->foreignId('steward_member_id')->nullable()->index()->constrained('members')->nullOnDelete();
             // 足りない順に並べるときの重み（1・3・6）
             $table->unsignedTinyInteger('weight')->default(1);
-            $table->timestamps();
+            $table->datetimes();
             $table->index(['group_id', 'id']);
         });
 
@@ -43,7 +43,7 @@ return new class extends Migration
             $table->string('status', 16);
             $table->foreignId('assigned_by')->nullable()->index()->constrained('members')->nullOnDelete();
             $table->string('reason', 200)->nullable();
-            $table->timestamps();
+            $table->datetimes();
             $table->unique(['slot_id', 'occurrence_start', 'member_id'], 'priv8_flow_shift_signups_once'); // 既定の名前は、MySQL の上限の 64 文字を超える
             $table->index(['member_id', 'status']);
         });
@@ -55,7 +55,7 @@ return new class extends Migration
             $table->foreignId('member_id')->index()->constrained('members')->cascadeOnDelete();
             // confirmed（明日の当番）・short（足りない）
             $table->string('kind', 16);
-            $table->timestamp('created_at')->nullable();
+            $table->dateTime('created_at')->nullable();
             $table->unique(['slot_id', 'occurrence_start', 'member_id', 'kind'], 'priv8_flow_shift_reminders_once');
         });
 
@@ -67,7 +67,7 @@ return new class extends Migration
             $table->unsignedBigInteger('subject_id')->nullable();
             $table->foreignId('target_member_id')->nullable()->index()->constrained('members')->nullOnDelete();
             $table->json('detail')->nullable();
-            $table->timestamp('created_at')->nullable();
+            $table->dateTime('created_at')->nullable();
             $table->index(['subject_type', 'subject_id']);
         });
     }

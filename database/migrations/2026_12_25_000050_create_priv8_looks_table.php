@@ -17,8 +17,8 @@ return new class extends Migration
             $table->string('title', 60);
             $table->json('spec');
             $table->foreignId('member_id')->nullable()->index()->constrained()->nullOnDelete();
-            $table->timestamp('worn_at')->nullable()->index();
-            $table->timestamps();
+            $table->dateTime('worn_at')->nullable()->index();
+            $table->datetimes();
         });
     }
 

@@ -23,7 +23,7 @@ return new class extends Migration
             $table->string('status', 20);
             $table->foreignId('decided_by')->nullable()->index()->constrained('members')->nullOnDelete();
             $table->json('changes');
-            $table->timestamps();
+            $table->datetimes();
         });
     }
 

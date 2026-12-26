@@ -16,6 +16,8 @@ vi.mock('@inertiajs/react', () => ({
             participants: { data: [], meta: { currentPage: 1, lastPage: 1, perPage: 50, total: 0 } },
             waiting: [],
             waitingCount: 0,
+            slots: [],
+            nonMembers: { count: 0, people: null },
         },
     }),
     Link: ({ href, children, ...rest }: { href: string; children?: ReactNode }) => (

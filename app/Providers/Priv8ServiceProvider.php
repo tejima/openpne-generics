@@ -11,6 +11,8 @@ use App\Features\Group\GroupMemberManageController;
 use App\Features\Group\Queries\SearchGroups;
 use App\Features\GroupEvent\GroupEventController;
 use App\Features\GroupTalk\Events\GroupMessagePosted;
+use App\Features\GroupTopic\Events\TopicCommentPosted;
+use App\Features\GroupTopic\Events\TopicPosted;
 use App\Features\Member\Actions\WithdrawMember;
 use App\Features\Priv8CheckLogin\CheckLogin;
 use App\Features\Priv8CheckLogin\CheckLoginSession;
@@ -33,6 +35,7 @@ use App\Features\Priv8Kit\KitRefs;
 use App\Features\Priv8Look\LookHead;
 use App\Features\Priv8Manager\ManagerDesk;
 use App\Features\Priv8Manager\Power\PowerStopped;
+use App\Features\Priv8Manager\Welcome\ManagerTopic;
 use App\Features\Priv8Manager\Welcome\WelcomeDoor;
 use App\Features\Priv8Manager\Welcome\WelcomeFriends;
 use App\Features\Priv8Manager\Welcome\WelcomeTour;
@@ -154,6 +157,9 @@ class Priv8ServiceProvider extends ServiceProvider
         // 設置した人が初めてログインしたら、管理人が呼びかける（App\Features\Priv8Manager\Welcome、設定でオンのときだけ）
         Event::listen(Login::class, [WelcomeTour::class, 'loggedIn']);
         $router->pushMiddlewareToGroup('web', WelcomeDoor::class);
+        // この SNS を入れた AI とは、管理人室のトピックで話す（App\Features\Priv8Manager\Welcome\ManagerTopic、設定でオンのときだけ）
+        Event::listen(TopicPosted::class, [ManagerTopic::class, 'posted']);
+        Event::listen(TopicCommentPosted::class, [ManagerTopic::class, 'commented']);
 
         // SNS 全体の見た目（App\Features\Priv8Look、設定でオンのときだけ）。上流の色の後ろに書き足す
         $this->app->make(LayoutHooks::class)->register(LayoutHook::ModernHead, LookHead::render(...));

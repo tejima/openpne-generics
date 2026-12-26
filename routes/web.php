@@ -15,6 +15,7 @@ use App\Admin\Http\MembersController;
 use App\Admin\Http\OperationHistoryController;
 use App\Admin\Http\ProposalsController;
 use App\Admin\Http\SettingsController;
+use App\Admin\Http\SiteReportController;
 use App\Admin\Http\SurfaceModeController;
 use App\Admin\Members\MemberOperation;
 use App\Auth\PassportKeys;
@@ -44,6 +45,7 @@ use App\Features\Group\GroupPhotoController;
 use App\Features\GroupCalendar\GroupCalendarController;
 use App\Features\GroupEvent\GroupEventCommentController;
 use App\Features\GroupEvent\GroupEventController;
+use App\Features\GroupEvent\GroupEventNonMemberController;
 use App\Features\GroupEvent\GroupEventParticipationController;
 use App\Features\GroupEvent\GroupEventReactionController;
 use App\Features\GroupTalk\GroupTalkController;
@@ -268,6 +270,7 @@ Route::middleware(NoStore::class.':recorded')->group(function () {
     });
     Route::get('/admin/cache-tools', [CacheToolsController::class, 'show'])->name('admin.cache_tools');
     Route::post('/admin/cache-tools/clear', [CacheToolsController::class, 'clear'])->name('admin.cache_tools.clear');
+    Route::get('/admin/site-report', SiteReportController::class)->name('admin.site_report');
     Route::put('/admin/sns-base-settings/surface-mode', SurfaceModeController::class)->name('admin.surface_mode');
 });
 
@@ -1246,6 +1249,11 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         Route::post('/events/{event}/participation/delete', 'delete')->whereNumber('event')->middleware('throttle:posting')->name('group.events.participation.delete');
         Route::post('/events/{event}/waiting', 'wait')->whereNumber('event')->middleware('throttle:posting')->name('group.events.waiting.store');
         Route::post('/events/{event}/waiting/delete', 'stopWaiting')->whereNumber('event')->middleware('throttle:posting')->name('group.events.waiting.delete');
+    });
+
+    Route::middleware(EnsureFeatureEnabled::class.':groupEvent')->controller(GroupEventNonMemberController::class)->group(function () {
+        Route::post('/events/{event}/non-members', 'store')->whereNumber('event')->middleware('throttle:posting')->name('group.events.non_members.store');
+        Route::post('/events/{event}/non-members/{person}/delete', 'delete')->whereNumber(['event', 'person'])->middleware('throttle:posting')->name('group.events.non_members.delete');
     });
 
     // OpenPNE 3 communityEventComment; the post carries the merged RSVP form.

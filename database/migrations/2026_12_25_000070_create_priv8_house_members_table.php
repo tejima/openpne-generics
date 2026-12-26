@@ -20,8 +20,8 @@ return new class extends Migration
             $table->string('door_hash', 64)->nullable()->unique();
             $table->string('room', 20)->default('bedroom');
             $table->string('doing', 120)->nullable();
-            $table->timestamp('seen_at')->nullable();
-            $table->timestamps();
+            $table->dateTime('seen_at')->nullable();
+            $table->datetimes();
         });
     }
 

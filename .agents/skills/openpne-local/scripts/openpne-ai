@@ -102,7 +102,7 @@ set_timezone() {
 enable_features() {
   [ -z "$(tail -c 1 .env)" ] || echo >> .env
   for key in PRIV8_FLOW_TIME_SLOTS PRIV8_FLOW_SLOT_SCROLL PRIV8_MANAGER_APPS PRIV8_MANAGER_ASK PRIV8_MANAGER_LOOK \
-    PRIV8_MANAGER_ROOM PRIV8_MANAGER_WELCOME PRIV8_MANAGER_LOCAL PRIV8_KIT_MCP; do
+    PRIV8_MANAGER_ROOM PRIV8_MANAGER_LOCAL PRIV8_KIT_MCP; do
     grep -q "^$key=" .env || printf '%s=true\n' "$key" >> .env
   done
 }
@@ -139,6 +139,7 @@ cmd_status() {
       "owner" => $owner ? ["id" => $owner->id, "admin" => $owner->admin_granted_at !== null] : null,
       "ai_account" => $ai ? ["id" => $ai->id, "name" => $ai->name] : null,
       "manager_room" => $installed ? app(App\Features\Priv8Site\SiteValues::class)->get("manager-room") : null,
+      "manager_topic" => $installed ? App\Features\Priv8Manager\Welcome\ManagerTopic::topic()?->id : null,
       "mcp_configured" => '"$mcp"',
       "engine" => "'"$(cat "$ENGINE" 2>/dev/null || true)"'",
       "watching" => '"$(watching && echo true || echo false)"',
@@ -154,7 +155,7 @@ open_room() {
   return 1
 }
 
-# 管理人室で、その人にメンションして話しかける。<メンバーの ID>、本文は標準入力
+# 管理人室のトピックで、その人にメンションして話しかける。<メンバーの ID>、本文は標準入力
 call_member() { artisan priv8:manager:room call --member="$1" >/dev/null; }
 
 cmd_say() {
@@ -231,7 +232,7 @@ cmd_setup() {
     chmod 600 "$CONFIG"
   fi
 
-  # 使うまでアプリをしまい、管理人室を作って、オーナーへのメンションで話を始めておく（もう使い始めた SNS では、管理人室が無ければ作るだけ）
+  # 使うまでアプリをしまい、管理人室を作って、トピックでオーナーに話しかけておく（もう使い始めた SNS では、アプリに触らず、話すトピックが無ければ立てるだけ）
   # 2026-12-26: 管理人は DM も日記も書かない
   progress "4/5 管理人室を用意しています"
   check_engine
@@ -296,6 +297,9 @@ cmd_setting() {
   case "$key" in app_*) cmd_app "${key#app_}" "${2:-$(cat)}"; return ;; esac
   case " $SETTINGS " in *" $key "*) ;; *) echo "変えられない設定: $key（openpne-ai setting で一覧）" >&2; exit 1 ;; esac
   if [ $# -ge 2 ]; then value=$2; else value=$(cat); fi
+  case "$key" in feature_group_enabled|feature_group_topic_enabled)
+    case "$value" in 1|true|on|yes) ;; *) echo "$key は切れない（管理人と話すトピックが開けなくなる）" >&2; exit 1 ;; esac ;;
+  esac
   out=$(php_in -e K="$key" -e V="$value" app php artisan tinker --execute='
     $k = App\Support\SnsSettingKey::from(getenv("K")); $v = getenv("V");
     if (str_starts_with($k->value, "feature_")) $v = in_array(strtolower(trim($v)), ["1", "true", "on", "yes"], true);

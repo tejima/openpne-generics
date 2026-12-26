@@ -25,7 +25,7 @@ return new class extends Migration
             $table->string('outcome', 12);
             $table->text('message');
             $table->json('detail')->nullable();
-            $table->timestamp('created_at')->nullable();
+            $table->dateTime('created_at')->nullable();
 
             $table->index(['group_id', 'id']);
             $table->index('target_member_id');

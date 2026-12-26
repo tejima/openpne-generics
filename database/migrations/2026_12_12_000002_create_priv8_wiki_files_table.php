@@ -18,7 +18,7 @@ return new class extends Migration
             $table->integer('file_id'); // files.id が INT なので、foreignId（BIGINT）では MySQL・MariaDB で外部キーを張れない
             $table->foreign('file_id')->references('id')->on('files')->cascadeOnDelete();
             $table->foreignId('uploaded_by')->nullable()->constrained('members')->nullOnDelete();
-            $table->timestamps();
+            $table->datetimes();
 
             $table->index('file_id');
             $table->index('uploaded_by');

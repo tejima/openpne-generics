@@ -9,6 +9,7 @@ use App\Mcp\Events\ListEvents;
 use App\Mcp\Events\PollEvents;
 use App\Mcp\Events\SubscribeToEvents;
 use App\Mcp\Events\UnsubscribeFromEvents;
+use App\Mcp\McpAbilities;
 use App\Mcp\Tools\AddCalendarEntryTool;
 use App\Mcp\Tools\AddReactionTool;
 use App\Mcp\Tools\AddTalkReactionTool;
@@ -71,13 +72,19 @@ use App\Mcp\Tools\RemoveTalkReactionTool;
 use App\Mcp\Tools\SearchTool;
 use App\Mcp\Tools\SendDirectMessageTool;
 use App\Mcp\Tools\SendStickerTool;
+use App\Mcp\Tools\SetEventNonMemberTool;
 use App\Mcp\Tools\SetEventParticipationTool;
 use App\Mcp\Tools\SkipCalendarDayTool;
 use App\Mcp\Tools\VoteInPollTool;
+use App\Models\Member;
+use Illuminate\Support\Facades\Auth;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\ServerContext;
 use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Transport\JsonRpcRequest;
+use Laravel\Mcp\Transport\JsonRpcResponse;
 
 #[Name('OpenPNE')]
 #[Instructions(<<<'MARKDOWN'
@@ -167,6 +174,7 @@ class OpenPneServer extends Server
         PostEventTool::class,
         EditEventTool::class,
         SetEventParticipationTool::class,
+        SetEventNonMemberTool::class,
         ListCalendarEntriesTool::class,
         ReadCalendarEntryTool::class,
         AddCalendarEntryTool::class,
@@ -188,6 +196,21 @@ class OpenPneServer extends Server
     /** @var array<int, class-string<Tool>> */
     protected array $tools = self::TOOLS;
 
+    /** In place of the instructions above for a token that reaches the settings alone, which has none of the tools they speak of. */
+    private const SETTINGS_ONLY = <<<'MARKDOWN'
+        This connection reaches the settings of an OpenPNE site and nothing else: no post, message, profile or list of members,
+        which the people of the site chose not to show an AI. Do not ask the person to paste such things here, and do not look for them another way.
+
+        Begin with list-settings. propose-setting-change asks the administrators for one change; nothing changes by it until one of them
+        approves it on the site. No tool approves a proposal, and you are not to approve one on the site's screens either. list-proposals says what became of yours.
+
+        What list-settings leaves out, such as the design, HTML, mail address, CAPTCHA, AI and limits, an administrator changes on
+        the screens of the panel. For a fault of the site, ask the person for the report under "Report for an AI" in the panel, or from `php artisan openpne:report`:
+        it holds no member's data.
+
+        Calls are counted by the minute. One refused with HTTP 429 did nothing: wait the seconds it names, then make it again.
+        MARKDOWN;
+
     /** The extension MCP Events (docs/internals/ai-calls.md, "MCP Events"), which the library does not have. */
     protected function boot(): void
     {
@@ -197,6 +220,53 @@ class OpenPneServer extends Server
         $this->addMethod('events/unsubscribe', UnsubscribeFromEvents::class);
         // priv8: 上の一覧（TOOLS）は上流のまま。足す道具と差し替えは App\Mcp\Servers\Priv8Tools にまとめる
         $this->tools = Priv8Tools::added($this->tools);
+    }
+
+    public function createContext(): ServerContext
+    {
+        $member = Auth::user();
+        if (! $member instanceof Member || ! McpAbilities::reachesSettingsOnly($member)) {
+            return parent::createContext();
+        }
+        $all = $this->tools;
+        $others = [$this->resources, $this->prompts, $this->skills];
+        // By the mark, as a tool a site added need not ask what the token reaches. The rest has no mark: a release has none of it.
+        [$this->resources, $this->prompts, $this->skills] = [[], [], []];
+        $this->tools = array_filter($all, static fn (mixed $tool): bool => ! is_array($tool) && ($made = is_string($tool) ? app($tool) : $tool) instanceof McpTool && $made->withSettingsOnly());
+
+        try {
+            $context = parent::createContext();
+        } finally {
+            $this->tools = $all;
+            [$this->resources, $this->prompts, $this->skills] = $others;
+        }
+        $context->instructions = self::SETTINGS_ONLY;
+
+        return $context;
+    }
+
+    /**
+     * A call asks the one tool it names whether it is offered. The library asks every tool and then looks for the
+     * name, which was almost half the time of a short call.
+     */
+    protected function runMethodHandle(JsonRpcRequest $request, ServerContext $context): iterable|JsonRpcResponse
+    {
+        $name = $request->method === 'tools/call' ? $request->get('name') : null;
+
+        return parent::runMethodHandle($request, is_string($name) ? $this->contextOfTool($name) : $context);
+    }
+
+    private function contextOfTool(string $name): ServerContext
+    {
+        $all = $this->tools;
+        // A site may also have added a tool that is made already, or a group for the library's ToolSearch, which is kept whole.
+        $this->tools = array_filter($all, fn (mixed $tool): bool => is_array($tool) || (is_string($tool) ? app($tool) : $tool)->name() === $name);
+
+        try {
+            return $this->createContext();
+        } finally {
+            $this->tools = $all;
+        }
     }
 
     protected function resolvedCapabilities(): array

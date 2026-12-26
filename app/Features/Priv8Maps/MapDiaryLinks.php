@@ -53,6 +53,9 @@ final class MapDiaryLinks
     public static function sync(Diary $diary): void
     {
         $rows = collect(self::parse((string) $diary->body));
+        if ($rows->isEmpty() && $diary->wasRecentlyCreated && ! $diary->wasChanged()) {
+            return; // 新しい日記にリンクが無ければ、消すものも入れるものも無い
+        }
         $mapIds = $rows->pluck(0)->unique()->all();
         $existing = $mapIds === [] ? [] : Map::query()->whereIn('id', $mapIds)->pluck('id')->map(fn ($id) => (int) $id)->all();
 

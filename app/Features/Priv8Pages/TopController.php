@@ -16,6 +16,7 @@ use App\Models\GroupMember;
 use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\Feature;
+use App\Support\MarkdownText;
 use App\Support\SnsSettingKey;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -89,6 +90,7 @@ class TopController extends Controller
             'links' => TopLinks::categories($viewer),
             'linksEditUrl' => $viewer->isAdministrator() ? route('priv8.links.edit', TopLinks::SYSTEM_KEY, false) : null,
             'notices' => $groupsOn ? $this->notices() : null,
+            'siteNotice' => $this->siteNotice(),
             'flowOn' => Feature::GroupTalk->enabled() && SiteApps::on('flow'),
             'stockOn' => (bool) config('priv8.stock'),
             'formsOn' => (bool) config('priv8.forms'),
@@ -97,6 +99,20 @@ class TopController extends Controller
             // ジェネリックアプリの物（kit-fusion-pages）。設定がオフなら null
             'things' => PageThings::forTop($viewer),
         ]);
+    }
+
+    /**
+     * 管理画面の「お知らせ」（SnsSettingKey::HomeNotice）。上流のホームと同じ文を、トップのいちばん上に出す
+     *
+     * @return array{body: string, bodyHtml: string}|null
+     */
+    private function siteNotice(): ?array
+    {
+        $body = (string) app(SnsSettingService::class)->get(SnsSettingKey::HomeNotice);
+
+        $html = Str::trim($body) === '' ? '' : MarkdownText::renderOperator($body)->toHtml();
+
+        return Str::trim($html) === '' ? null : ['body' => $body, 'bodyHtml' => $html];
     }
 
     /**

@@ -11,6 +11,7 @@ use App\Features\Priv8AiManager\OperationContext;
 use App\Features\Priv8CheckLogin\CheckLogin;
 use App\Features\Priv8GroupFlags\GroupFlags;
 use App\Features\Priv8GroupIcon\GroupIcon;
+use App\Features\Priv8Manager\Reader\LocalReader;
 use App\Features\Priv8Manager\Welcome\WelcomeTour;
 use App\Features\Priv8Site\SiteValues;
 use App\Features\Priv8SiteAdminMembers\SiteAdmin;
@@ -97,7 +98,7 @@ final class ManagerRoom
 
             return $room;
         });
-        if ($room !== null && ! WelcomeTour::fresh()) {
+        if ($room !== null && ! WelcomeTour::fresh() && ! LocalReader::enabled()) {
             ($this->post)($manager, $room, config('priv8.manager_power') ? ManagerDesk::ROOM_HELP : ManagerDesk::help());
         }
 

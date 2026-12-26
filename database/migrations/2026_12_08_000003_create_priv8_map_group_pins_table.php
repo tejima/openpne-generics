@@ -20,7 +20,7 @@ return new class extends Migration
             $table->decimal('lat', 10, 7);
             $table->decimal('lng', 10, 7);
             $table->foreignId('placed_by')->nullable()->constrained('members')->nullOnDelete();
-            $table->timestamps();
+            $table->datetimes();
 
             $table->unique(['map_id', 'group_id']);
             $table->index('group_id');

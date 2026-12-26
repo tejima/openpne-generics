@@ -66,6 +66,12 @@ final class SiteApps
         return ($key === null || config("priv8.{$key}")) && ($nav === null || ! in_array($nav, (array) config('priv8.nav_hidden'), true));
     }
 
+    /** 管理人がしまったままか（設定で隠しているだけのものは含めない） */
+    public static function putAway(string $app): bool
+    {
+        return self::enabled() && app(SiteValues::class)->get("app.{$app}") === false;
+    }
+
     /** 出し入れする。前の印を返す（null は、設定のまま） */
     public function put(string $app, ?bool $on): ?bool
     {

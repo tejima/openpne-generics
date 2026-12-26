@@ -17,7 +17,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('member_id')->constrained('members')->cascadeOnDelete();
             $table->foreignId('group_id')->index()->constrained('groups')->cascadeOnDelete();
-            $table->timestamps();
+            $table->datetimes();
             $table->unique(['member_id', 'group_id']);
         });
     }

@@ -31,7 +31,7 @@ return new class extends Migration
             // 買う前に同意してもらう項目（JSON の文字列の配列）
             $table->longText('agreements')->nullable();
             $table->text('refund_policy')->nullable();
-            $table->timestamps();
+            $table->datetimes();
 
             $table->index(['status', 'starts_at']);
             $table->index('group_id');
@@ -55,7 +55,7 @@ return new class extends Migration
             $table->boolean('admission')->default(true);
             $table->boolean('hidden')->default(false);
             $table->unsignedInteger('sort')->default(0);
-            $table->timestamps();
+            $table->datetimes();
 
             $table->index(['event_id', 'sort']);
         });
@@ -79,7 +79,7 @@ return new class extends Migration
             $table->dateTime('refunded_at')->nullable();
             $table->foreignId('refunded_by')->nullable()->constrained('members')->nullOnDelete();
             $table->string('refund_reason', 200)->nullable();
-            $table->timestamps();
+            $table->datetimes();
 
             $table->index(['member_id', 'event_id']);
             $table->index(['event_id', 'status']);
@@ -100,7 +100,7 @@ return new class extends Migration
             // reserved（決済待ち）／valid／canceled
             $table->string('status', 16)->default('reserved');
             $table->dateTime('checked_in_at')->nullable();
-            $table->timestamps();
+            $table->datetimes();
 
             $table->index(['ticket_type_id', 'status']);
             $table->index(['member_id', 'event_id']);
@@ -117,7 +117,7 @@ return new class extends Migration
             // pending／accepted／declined／canceled（渡す側が取り消した、チケットが使えなくなった）
             $table->string('status', 16)->default('pending');
             $table->dateTime('responded_at')->nullable();
-            $table->timestamps();
+            $table->datetimes();
 
             $table->index(['ticket_id', 'status']);
             $table->index(['to_member_id', 'status']);

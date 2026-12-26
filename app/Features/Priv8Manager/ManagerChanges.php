@@ -56,8 +56,8 @@ final class ManagerChanges
         foreach ($changes as $change) {
             $may = match ($change['kind']) {
                 'friend' => SiteAdmin::is($member),
-                'power', 'app' => ($change['welcome'] ?? false) && SiteAdmin::is($member), // 最初の案内で、SNS の管理者が選んだもの
-                'image' => false,
+                'power' => ($change['welcome'] ?? false) && SiteAdmin::is($member), // 最初の案内で、SNS の管理者が選んだもの
+                'image', 'app' => false,
                 'create' => (int) $member->getKey() === $requesterId,
                 'category', 'look' => SiteAdmin::is($member),
                 default => SiteAdmin::is($member) || GroupMembership::canManage(self::room($group, $change), $member),

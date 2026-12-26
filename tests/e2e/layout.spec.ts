@@ -26,7 +26,8 @@ const SCREENS: Record<string, [(of: Records) => string, string[]]> = {
     'my groups': [() => '/groups/mine', [GROUP]],
     'the group search': [() => '/groups', [GROUP]],
     'group activity': [() => '/groups/recent', [GROUP, TOPIC, EVENT]],
-    'a group': [(of) => `/groups/${of.group}`, [GROUP, TOPIC, EVENT]],
+    // priv8: a group's page leads to its topics and events instead of listing them.
+    'a group': [(of) => `/groups/${of.group}`, [GROUP]],
     'the members of a group': [(of) => `/groups/${of.group}/members`, [FRIEND]],
     'the talk of a group': [(of) => `/groups/${of.group}/talk`, [FRIEND, GROUP]],
     'the topics of all groups': [() => '/topics', [GROUP, TOPIC]],
@@ -37,7 +38,8 @@ const SCREENS: Record<string, [(of: Records) => string, string[]]> = {
     'an event': [(of) => `/events/${of.event}`, [FRIEND, EVENT]],
     'the calendar of all groups': [() => '/calendar', [PLAN, GROUP]],
     'the calendar of a group': [(of) => `/groups/${of.group}/calendar`, [PLAN]],
-    'a member': [(of) => `/member/${of.friend}`, [FRIEND, DIARY]],
+    // priv8: a member's page leads to their diary too.
+    'a member': [(of) => `/member/${of.friend}`, [FRIEND]],
     'my friends': [() => '/friend/list', [FRIEND]],
     'friend requests': [() => '/friend/requests', [STRANGER]],
     'the conversations': [() => '/messages', [FRIEND]],

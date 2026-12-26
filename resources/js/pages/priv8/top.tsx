@@ -3,6 +3,7 @@ import { AtSign, CalendarDays, ClipboardList, Hash, Library, Link2, MapPinned, M
 import { PageThings } from '@/components/priv8-page-things';
 import { dummyLandscape } from '@/lib/priv8-basic-page';
 import type { KitCard } from '@/lib/priv8-kit';
+import { SiteNotice } from '@/pages/home/site-notice';
 import type { PageProps, PersonTile } from '@/types';
 import { Actions, Column, Faces, KeyVisual, Section, Tiles } from './basic-page';
 
@@ -37,6 +38,8 @@ interface TopProps extends PageProps {
     ticketsOn?: boolean;
     /** priv8: SNS 全員のグループ（Everyone）のお知らせ */
     notices: Notices | null;
+    /** 管理画面の「お知らせ」 */
+    siteNotice: { body: string; bodyHtml: string } | null;
     /** priv8: ジェネリックアプリの物（kit-fusion-pages）。設定がオフなら null */
     things?: { todo: KitCard[]; recent: KitCard[] } | null;
 }
@@ -138,6 +141,7 @@ export default function Top() {
                 bio={p.site.title}
                 line={`メンバー ${p.memberCount}人 ・ グループ ${p.groupCount}`}
             />
+            <SiteNotice notice={p.siteNotice} />
             {p.notices && <EveryoneNotices notices={p.notices} />}
             {p.things && p.things.todo.length > 0 && (
                 <Section title="あなたを待っているもの">

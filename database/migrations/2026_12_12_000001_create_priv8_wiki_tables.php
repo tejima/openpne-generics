@@ -21,7 +21,7 @@ return new class extends Migration
             $table->longText('content');
             $table->unsignedBigInteger('latest_revision_id')->nullable();
             $table->foreignId('created_by')->nullable()->constrained('members')->nullOnDelete();
-            $table->timestamps();
+            $table->datetimes();
 
             $table->index('created_by');
         });
@@ -34,7 +34,7 @@ return new class extends Migration
             $table->longText('content');
             $table->string('summary', 500)->default('');
             $table->unsignedInteger('size')->default(0);
-            $table->timestamp('created_at')->nullable();
+            $table->dateTime('created_at')->nullable();
 
             $table->index(['page_id', 'id']);
             $table->index('created_at');

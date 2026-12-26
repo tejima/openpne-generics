@@ -28,14 +28,14 @@ test('leaving an unfinished entry asks first, and staying keeps what was written
 
     await page.goto('/diary/new');
     await page.getByLabel('Title').fill('Half a thought');
-    await page.getByRole('link', { name: 'Timeline' }).click();
+    await page.getByRole('link', { name: 'Calendar' }).click();
     const question = page.getByRole('alertdialog', { name: 'Leave this page?' });
     await question.getByRole('button', { name: 'Keep writing' }).click();
     await expect(page.getByLabel('Title')).toHaveValue('Half a thought');
 
-    await page.getByRole('link', { name: 'Timeline' }).click();
+    await page.getByRole('link', { name: 'Calendar' }).click();
     await question.getByRole('button', { name: 'Leave' }).click();
-    await expect(page).toHaveURL(/\/timeline$/);
+    await expect(page).toHaveURL(/\/calendar$/);
 });
 
 test('an entry for friends opens once the two are friends', async ({ newMember }) => {
@@ -55,7 +55,7 @@ test('an entry for friends opens once the two are friends', async ({ newMember }
     expect((await finn.page.request.get(entry)).status()).toBe(404);
 
     await finn.page.goto(`/member/${eve.id}`);
-    await finn.page.getByRole('link', { name: 'Send a friend request' }).click();
+    await finn.page.getByRole('link', { name: /^フレンド申請/ }).click();
     await finn.page.getByRole('button', { name: 'Send request' }).click();
     await expect(finn.page).not.toHaveURL(/\/friend\/link/);
 
@@ -81,8 +81,8 @@ test('the tags a link preview is drawn from name an entry open to the web, and n
     await expect(named).toHaveAttribute('content', 'Open to everyone');
     const entry = page.url();
 
-    await page.getByRole('link', { name: 'Timeline' }).click();
-    await expect(page).toHaveURL(/\/timeline$/);
+    await page.getByRole('link', { name: 'Calendar' }).click();
+    await expect(page).toHaveURL(/\/calendar$/);
     await expect(named).toHaveAttribute('content', site);
 
     const visitor = await newVisitor();
