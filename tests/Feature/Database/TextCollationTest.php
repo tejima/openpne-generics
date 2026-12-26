@@ -60,6 +60,27 @@ class TextCollationTest extends TestCase
         'password_reset_tokens(email)' => 'identifier',
         'ai_proposals(waiting_target)' => 'machine',
         'personal_access_tokens(token)' => 'machine',
+        // priv8: 仕組みが作るドキュメントの目印（minutes:{group}:{日付}）
+        'priv8_docs(system_key)' => 'machine',
+        // priv8: Discord のアカウントの番号（Discord が付ける）
+        'priv8_discord_accounts(discord_user_id)' => 'machine',
+        // priv8: 当番の催促を一度だけにする印（kind は confirmed・short、仕組みが付ける）
+        'priv8_flow_shift_reminders(slot_id,occurrence_start,member_id,kind)' => 'machine',
+        // priv8: イベントに付けた物（kind は KitSource が決める種類）
+        'priv8_flow_slot_things(slot_id,scheduled_at,kind,target_id)' => 'machine',
+        // priv8: グループの以前の名前（グループの名前と同じ扱い）
+        'priv8_group_former_names(group_id,name)' => 'name',
+        // priv8: 家の AI の目印と入口の合言葉の SHA-256、サイトの値の名前（どれもコードが決める）
+        'priv8_house_members(door_hash)' => 'machine',
+        'priv8_house_members(key)' => 'machine',
+        'priv8_site_values(name)' => 'machine',
+        // priv8: Stock のページ名（MediaWiki と同じく、大文字・小文字・かなを区別する）
+        'priv8_wiki_pages(title)' => 'machine',
+        'priv8_wiki_files(name)' => 'machine',
+        // priv8: Stock のウォッチリスト（ページ名はページと同じ扱い）
+        'priv8_wiki_watches(member_id,title)' => 'machine',
+        // priv8: チケットの番号（仕組みが作る T-XXXX-XXXX。入口では大文字にそろえて引く）
+        'priv8_tickets(code)' => 'machine',
         'polls(pollable_type,pollable_id)' => 'machine',
         'profile_option_translations(id,lang)' => 'constant',
         'profile_translations(id,lang)' => 'constant',

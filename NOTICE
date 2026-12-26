@@ -144,3 +144,28 @@ passwords.php and validation.php) derive from the Laravel-Lang project
 (https://github.com/Laravel-Lang/lang), Copyright (c) Laravel-Lang Team,
 Andrey Helldar, licensed under the MIT License. Its text is the one given
 above for Bootswatch and Font Awesome.
+
+-------------------------------------------------------------------------
+OpenPNE Generics
+-------------------------------------------------------------------------
+
+This distribution is a modified version of OpenPNE 4
+(https://github.com/openpne/openpne). Files added or changed here are those
+that differ from the upstream commit this repository's history branches
+from. It is not an official release of the OpenPNE Project.
+
+resources/js/data/priv8-reaction-emoji.json is generated from emojibase-data
+18.0.0 (https://github.com/milesj/emojibase), Copyright (c) 2017-2019 Miles
+Johnson, licensed under the MIT License (the text under "Classic theme
+packages" above).
+
+Stock renders its text with Parsoid (wikimedia/parsoid) and the Wikimedia
+libraries it needs, which Composer installs separately. They are licensed
+under the GNU General Public License, version 2 or later. Whoever
+distributes a copy that includes the vendor directory has to meet those
+terms for the copy as a whole.
+
+The names of services and AI models that this software connects to or lists
+(for example in resources/priv8/house/residents.json) are trademarks of their
+respective owners. They are used only to say which service is meant. This
+project is not affiliated with, or endorsed by, any of them.

@@ -39,6 +39,8 @@ interface TalkRoomChoice {
 interface NotificationsProps extends PageProps {
     form: { groups: Group[] };
     talkRooms: TalkRoomChoice[];
+    /** priv8: Flow のお知らせ（flow-announcements-proto）がオンのとき、メールの案内へのリンクを出す */
+    flowAnnouncements?: boolean;
     pushSettings: { enabled: boolean };
 }
 
@@ -213,7 +215,7 @@ function TalkRoomsSection() {
 /** Notification catalog opt-ins: instant per-toggle saves; the page re-renders from server truth. */
 export default function NotificationSettings() {
     const t = useT();
-    const { form } = usePage<NotificationsProps>().props;
+    const { form, flowAnnouncements } = usePage<NotificationsProps>().props;
     const [saving, setSaving] = useState(false);
     const [saved, setSaved] = useState(false);
 
@@ -325,6 +327,16 @@ export default function NotificationSettings() {
                         </section>
                     );
                 })}
+                {flowAnnouncements && (
+                    <section className="space-y-2">
+                        <Heading as="h2" variant="section" divided>お知らせ（Flow の @everyone）</Heading>
+                        <p className="text-sm text-muted-foreground">
+                            お知らせはサイトの全員に届き、メールは記録用の写しです。メールを受け取るか、受信箱を飛ばしてラベルを付ける方法は
+                            <Link href="/flow/announcements/mail" className="text-link hover:underline">お知らせのメール</Link>
+                            へ。
+                        </p>
+                    </section>
+                )}
                 <p aria-live="polite" className="min-h-5 text-sm text-muted-foreground">
                     {saved ? `✓ ${t('Saved')}` : null}
                 </p>

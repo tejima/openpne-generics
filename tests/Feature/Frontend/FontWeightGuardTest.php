@@ -50,7 +50,14 @@ class FontWeightGuardTest extends TestCase
      *
      * @var array<string, int>
      */
-    private const EARNED_EXCEPTIONS = [];
+    private const EARNED_EXCEPTIONS = [
+        // priv8: Discord に近い見た目のフロー（/flow）。名前・見出し・未読のチャンネルの太さが Discord の見た目そのもの
+        'pages/priv8/flow.tsx' => 14,
+        // priv8: /flow のチャンネルを並べる画面。カテゴリー名・保存ボタンの太さも Discord の見た目
+        'pages/priv8/flow-arrange.tsx' => 3,
+        // priv8: 無料の AI の家（/house）。部屋の名前、話した人の名前、管理者の欄の小見出しを、細かい字の中で見分ける
+        'pages/priv8/house.tsx' => 12,
+    ];
 
     /**
      * Files still carrying decorative weight: a migration ledger, not a second exceptions list, and

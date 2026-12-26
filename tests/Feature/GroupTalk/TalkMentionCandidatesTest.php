@@ -39,9 +39,9 @@ class TalkMentionCandidatesTest extends TalkTestCase
             'name',
         );
 
-        $this->assertSame(['Insider'], $names);
+        // priv8: 自分も候補に出る（2026-12-19）
+        $this->assertEqualsCanonicalizing(['Insider', $viewer->name], $names);
         $this->assertNotContains('Outsider', $names);
-        $this->assertNotContains($viewer->name, $names, 'never the viewer');
         $this->assertIsInt($inside->getKey());
     }
 
@@ -61,7 +61,7 @@ class TalkMentionCandidatesTest extends TalkTestCase
         $viewer = $this->memberOf($group);
         $this->joined($group, 'Banned')->forceFill(['is_login_rejected' => true])->save();
 
-        $this->actingAs($viewer)->getJson($this->url($group))->assertJsonCount(0, 'candidates');
+        $this->actingAs($viewer)->getJson($this->url($group))->assertJsonPath('candidates.*.id', [$viewer->getKey()]); // priv8: 残るのは自分だけ
     }
 
     /** @return array<string, array{0: bool}> */
@@ -80,7 +80,7 @@ class TalkMentionCandidatesTest extends TalkTestCase
             ? ['blocker_id' => $viewer->getKey(), 'blocked_id' => $other->getKey()]
             : ['blocker_id' => $other->getKey(), 'blocked_id' => $viewer->getKey()]) + ['created_at' => now()]);
 
-        $this->actingAs($viewer)->getJson($this->url($group))->assertJsonCount(0, 'candidates');
+        $this->actingAs($viewer)->getJson($this->url($group))->assertJsonPath('candidates.*.id', [$viewer->getKey()]); // priv8: 残るのは自分だけ
     }
 
     public function test_the_term_matches_a_wildcard_literally(): void

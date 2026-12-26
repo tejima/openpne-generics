@@ -28,6 +28,8 @@ class GuestBounceSweepTest extends TestCase
     /** The sign-in flow and the token links a member opens while signed out. */
     private const GUEST_FLOW = [
         'login', 'login.store',
+        // priv8: Discord でのログイン（ログインしていない人の入口）
+        'priv8.discord.redirect', 'priv8.discord.callback',
         'password.request', 'password.email', 'password.reset', 'password.update',
         'two-factor.login', 'two-factor.login.store',
         'login.passkey', 'login.passkey.options', 'login.passkey.store', 'login.passkey.recovery',
@@ -44,10 +46,23 @@ class GuestBounceSweepTest extends TestCase
         'policy.terms', 'policy.privacy', 'webmanifest', 'altcha.challenge', 'app_icon',
         'site_icon', 'favicon.svg', 'favicon.ico',
         'design.customizing_css', 'banner.image', 'file.public', 'locale.switch',
+        // priv8: Stock の全体公開のページはログインしていない人も読める（参加者だけのページは StockAccess が断る）
+        'priv8.stock.home', 'priv8.stock.show', 'priv8.stock.file', 'priv8.stock.old-url',
+        // priv8: お知らせのメールの「受け取らない」（署名付きの URL、メールから開くのでログインなし）
+        'priv8.flow.announcements.unsubscribe',
+        // priv8: 画面の確認用のログイン（1回限りのリンク。ログインしていない人が開くもの、設定がオフなら 404）
+        'priv8.check-login',
+        // priv8: SNS 全体の見た目（ログインの画面も着替える）
+        'priv8.look',
+        // priv8: 家の AI を起こす係の口（ログインではなく家の鍵で入る。設定がオフなら 404、鍵が違えば 401）
+        'priv8.house.move_in', 'priv8.house.roll',
     ];
 
+    /** priv8: 家の AI の MCP の口（ログインではなく、家の鍵か招待の合言葉で入る。App\Features\Priv8House\HouseKey） */
+    private const HOUSE_MCP = ['house/mcp', 'house/door/{secret}'];
+
     /** Tried in order against each parameter's `where` pattern; the first match stands in for it. */
-    private const PLACEHOLDERS = ['1', '2026', 'x', 'email-change', 'aaaaaaaaaaaaaaaaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '00000000-0000-4000-8000-000000000000', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf'];
+    private const PLACEHOLDERS = ['1', '2026', 'x', 'email-change', 'aaaaaaaaaaaaaaaaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '00000000-0000-4000-8000-000000000000', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.pdf', 'group', 'nav-links'];
 
     public function test_every_other_route_sends_a_guest_to_login(): void
     {
@@ -94,6 +109,9 @@ class GuestBounceSweepTest extends TestCase
             return true;
         }
         if (in_array(explode('/', $route->uri())[0], self::OUTSIDE_SEGMENTS, true)) {
+            return true;
+        }
+        if (in_array($route->uri(), self::HOUSE_MCP, true)) {
             return true;
         }
         if (AdminRealm::matches(Request::create('/'.ltrim(preg_replace('/\{[^}]+\}/', 'x', $route->uri()), '/')))) {

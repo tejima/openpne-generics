@@ -79,6 +79,8 @@ class I18nTermLiteralTest extends TestCase
         /** @var array<string, string> $ja */
         $ja = json_decode((string) file_get_contents(base_path('lang/ja.json')), true, flags: JSON_THROW_ON_ERROR);
         $strings = [...array_keys($ja), ...array_values($ja), ...array_keys(Cmd::dynamicSourceStrings())];
+        // priv8: 今の文言には post_activity を使う文字列が無く、下の確かめが1度も走らない（risky）ので、読んだことを確かめる
+        $this->assertNotEmpty($strings);
 
         foreach ($strings as $string) {
             if (stripos($string, 'post_activity') !== false) {

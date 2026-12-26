@@ -13,9 +13,9 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class SecurityTxtController extends Controller
 {
-    public const CONTACT = 'https://github.com/openpne/openpne/security/advisories/new';
+    public const CONTACT = 'https://github.com/tejima/openpne-generics/security/advisories/new';
 
-    public const POLICY = 'https://github.com/openpne/openpne/blob/main/SECURITY.md';
+    public const POLICY = 'https://github.com/tejima/openpne-generics/blob/main/SECURITY.md';
 
     public function __invoke(): Response
     {

@@ -23,6 +23,17 @@ class StoreReactionRequest extends FormRequest
     }
 
     /**
+     * priv8: グループのトーク（Flow）だけは、Flow の絵文字の一覧（検索つき）の全部を受け付ける
+     * （priv8-flow-emoji-picker）。ほかの画面と MCP は上の rules() のまま。
+     *
+     * @return array<string, mixed>
+     */
+    public static function talkRules(): array
+    {
+        return ['emoji' => ['required', 'string', Rule::in(ReactionVocabulary::accepted())]];
+    }
+
+    /**
      * Bounded by the column, not the vocabulary, so an emoji the site withdrew can still be removed.
      *
      * @return array<string, mixed>

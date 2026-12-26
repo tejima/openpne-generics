@@ -29,6 +29,8 @@ class BlockTableReadersTest extends TestCase
         'Features/Block/Queries/ListBlocks.php',
         // The relation definitions themselves.
         'Models/Member.php',
+        // priv8: 管理人が読める表の一覧（名前を挙げるだけ）
+        'Features/Priv8Manager/Reader/PowerTables.php',
         // Names each table with the columns that hold a time.
         'Database/InstantColumns.php',
         // Imports OpenPNE 3 rows, which name no AI account.

@@ -36,6 +36,11 @@ class GroupMembershipWritersTest extends TestCase
             'app/Features/Group/Actions/CreateGroup.php',
             'app/Features/Group/Actions/JoinDefaultGroups.php',
             'app/Features/Group/Actions/JoinGroup.php',
+            // priv8: 管理人・管理人室・プライベートチャンネル・管理者がメンバーを入れる
+            'app/Features/Priv8AiManager/GroupOperator.php',
+            'app/Features/Priv8Manager/ManagerRoom.php',
+            'app/Features/Priv8PrivateChannel/PrivateChannels.php',
+            'app/Features/Priv8SiteAdminMembers/Actions/ForceJoinGroup.php',
         ], $found);
     }
 }

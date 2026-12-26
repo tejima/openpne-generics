@@ -145,7 +145,8 @@ class TalkReactionTest extends TalkReactionTestCase
         $group = $this->group();
         $message = $this->message($group);
 
-        $this->react($this->memberOf($group), $group, $message, "\u{1F92F}")
+        // priv8: トークは Flow の絵文字の一覧の全部を受け付けるので、一覧に無い Emoji 16 の絵文字で確かめる
+        $this->react($this->memberOf($group), $group, $message, "\u{1FAE9}")
             ->assertStatus(422)
             ->assertJsonValidationErrors('emoji');
 

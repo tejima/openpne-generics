@@ -99,6 +99,17 @@ class FeatureModuleBoundaryTest extends TestCase
         $this->assertSame([], $belowBaseline, 'A baselined controller dropped below its pinned DB::transaction count — the burn-down landed; lower or remove its TRANSACTION_BASELINE entry to keep the baseline honest.');
     }
 
+    /**
+     * priv8: 上流の画面のコントローラーを継承して書き足すもの。priv8 は上流のファイルを書き換えない決まりなので、
+     * 上流の画面に機能を足すときは継承し、経路だけ差し替える（2026-12-20 例外と決めた）。
+     */
+    private const PRIV8_CONTROLLER_EXTENSIONS = [
+        'Priv8GroupFlags/Priv8ProfileController.php imports Profile\\ProfileController',
+        'Priv8GroupIcon/Priv8GroupController.php imports Group\\GroupController',
+        'Priv8SiteAdminMembers/Priv8GroupMemberManageController.php imports Group\\GroupMemberManageController',
+        'Priv8SiteEvents/Priv8GroupEventController.php imports GroupEvent\\GroupEventController',
+    ];
+
     public function test_no_cross_feature_controller_imports(): void
     {
         $files = $this->phpFilesUnder(app_path('Features'));
@@ -122,6 +133,7 @@ class FeatureModuleBoundaryTest extends TestCase
         }
 
         $this->assertNotEmpty($files, 'Found no feature files to scan — the walk is broken.');
+        $offenders = array_values(array_diff($offenders, self::PRIV8_CONTROLLER_EXTENSIONS));
         $this->assertSame([], $offenders, 'A feature must not import another feature\'s controller; surfaces stay thin and features do not reach across the controller boundary (docs/internals/feature-modules.md, "Boundary rules").');
     }
 }

@@ -7,6 +7,7 @@ namespace App\Features\Diary\Serializers;
 use App\Features\Diary\DiaryTitle;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Polls\Serializers\McpPollSerializer;
+use App\Features\Priv8MemberNames\MemberNames;
 use App\Features\Reactions\Serializers\McpReactionSerializer;
 use App\Features\Stickers\StickerKind;
 use App\Models\Diary;
@@ -96,6 +97,8 @@ class McpDiarySerializer
             // than a gap to paper over — including `authorIsAi`, since there is no account left to be one.
             'authorId' => $author?->getKey(),
             'authorName' => $author?->name,
+            // priv8: バッジの絵文字を付けた名前（App\Features\Priv8MemberNames）
+            'authorDecoratedName' => MemberNames::decorated($author),
             'authorIsAi' => $author === null ? null : $author->isAiAccount(),
             'createdAt' => $comment->created_at->toIso8601String(),
             'reactions' => McpReactionSerializer::chips($reactions),
@@ -147,7 +150,7 @@ class McpDiarySerializer
         ];
     }
 
-    /** @return array{authorId: int, authorName: string, authorIsAi: bool} */
+    /** @return array{authorId: int, authorName: string, authorDecoratedName: string|null, authorIsAi: bool} */
     private static function author(Diary $diary): array
     {
         $author = MemberRefSerializer::ref($diary->member);
@@ -155,6 +158,8 @@ class McpDiarySerializer
         return [
             'authorId' => (int) $author['id'],
             'authorName' => $author['name'],
+            // priv8: バッジの絵文字を付けた名前（App\Features\Priv8MemberNames）
+            'authorDecoratedName' => MemberNames::decorated($diary->member),
             'authorIsAi' => $author['isAi'],
         ];
     }
@@ -243,6 +248,8 @@ class McpDiarySerializer
             'fileCount' => $schema->integer()->required(),
             'authorId' => $schema->integer()->required(),
             'authorName' => $schema->string()->required(),
+            // priv8: App\Features\Priv8MemberNames が足す
+            'authorDecoratedName' => $schema->string()->nullable()->required(),
             'authorIsAi' => $schema->boolean()->required(),
             'createdAt' => $schema->string()->required(),
         ];
@@ -261,6 +268,8 @@ class McpDiarySerializer
             'fileCount' => $schema->integer()->required(),
             'authorId' => $schema->integer()->nullable()->required(),
             'authorName' => $schema->string()->nullable()->required(),
+            // priv8: App\Features\Priv8MemberNames が足す
+            'authorDecoratedName' => $schema->string()->nullable()->required(),
             'authorIsAi' => $schema->boolean()->nullable()->required(),
             'createdAt' => $schema->string()->required(),
             'reactions' => McpReactionSerializer::schema($schema)->required(),

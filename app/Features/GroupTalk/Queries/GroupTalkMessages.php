@@ -12,7 +12,8 @@ use Illuminate\Support\Collection;
 /**
  * Keyset by `(created_at, id)`, never offset: a chat is written to while it is being read, so an
  * offset page would shift under the reader. The comparison is written out rather than as a row
- * constructor (docs/internals/ordering.md, "Keyset and offset").
+ * constructor (docs/internals/ordering.md, "Keyset and offset"). priv8: the leading range on
+ * `created_at` is what lets SQLite seek to the cursor instead of walking the room (flow-endless-scale).
  */
 class GroupTalkMessages
 {
@@ -66,11 +67,10 @@ class GroupTalkMessages
     public function around(Group $group, GroupTalkCursor $cursor): GroupTalkPage
     {
         $read = $this->query($group)
+            ->where('created_at', '<=', $cursor->at)
             ->where(fn (Builder $q) => $q
                 ->where('created_at', '<', $cursor->at)
-                ->orWhere(fn (Builder $tie) => $tie
-                    ->where('created_at', '=', $cursor->at)
-                    ->where('id', '<=', $cursor->id)))
+                ->orWhere('id', '<=', $cursor->id))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit(self::CONTEXT + 1)
@@ -104,11 +104,10 @@ class GroupTalkMessages
     private function newerThan(Group $group, GroupTalkCursor $cursor): Builder
     {
         return $this->query($group)
+            ->where('created_at', '>=', $cursor->at)
             ->where(fn (Builder $q) => $q
                 ->where('created_at', '>', $cursor->at)
-                ->orWhere(fn (Builder $tie) => $tie
-                    ->where('created_at', '=', $cursor->at)
-                    ->where('id', '>', $cursor->id)));
+                ->orWhere('id', '>', $cursor->id));
     }
 
     private function backwardsFrom(Group $group, ?GroupTalkCursor $cursor, int $limit, bool $inclusive = false): GroupTalkPage
@@ -116,11 +115,10 @@ class GroupTalkMessages
         $query = $this->query($group);
 
         if ($cursor !== null) {
-            $query->where(fn (Builder $q) => $q
-                ->where('created_at', '<', $cursor->at)
-                ->orWhere(fn (Builder $tie) => $tie
-                    ->where('created_at', '=', $cursor->at)
-                    ->where('id', $inclusive ? '<=' : '<', $cursor->id)));
+            $query->where('created_at', '<=', $cursor->at)
+                ->where(fn (Builder $q) => $q
+                    ->where('created_at', '<', $cursor->at)
+                    ->orWhere('id', $inclusive ? '<=' : '<', $cursor->id));
         }
 
         $rows = $query

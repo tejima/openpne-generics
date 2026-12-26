@@ -70,6 +70,11 @@ class GroupTopicAccess
 
     public static function canComment(GroupTopic $topic, Member $member): bool
     {
+        // priv8: 書き込みを管理者だけにしたグループ（admins-only）は、コメントも管理者だけ（2026-12-17）
+        if ($topic->group->topic_post_authority === TopicPostAuthority::AdminsOnly) {
+            return GroupMembership::isAdmin($topic->group, $member);
+        }
+
         return GroupMembership::isMember($topic->group, $member);
     }
 

@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { UserText } from '@/components/user-text';
 import { splitEntities, type MentionEntity, type TagEntity } from '@/lib/entity-split';
+import { joinMapHashtags } from '@/lib/priv8-map-tags';
 
 /**
  * Renders a plain-text body whose @mention ranges link to the member they name and whose #hashtag
@@ -19,7 +20,8 @@ export function EntityText({
 }) {
     return (
         <>
-            {splitEntities(text, mentions, tags).map((segment, i) => {
+            {/* priv8: `#map:名前` は上流のタグにせず、文字に戻してマップへのリンクにする（lib/priv8-map-tags） */}
+            {joinMapHashtags(splitEntities(text, mentions, tags)).map((segment, i) => {
                 // Underlined for the same reason <UserText> underlines a URL: inline in body prose, a
                 // color-only link fails WCAG 1.4.1 (axe link-in-text-block).
                 if (segment.kind === 'mention') {

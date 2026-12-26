@@ -5,7 +5,9 @@ namespace App\Features\GroupTalk\Serializers;
 use App\Features\GroupTalk\GroupTalkCursor;
 use App\Features\GroupTalk\GroupTalkPage;
 use App\Features\GroupTalk\GroupTalkPermissions;
-use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Priv8Flow\TalkChoices;
+use App\Features\Priv8MemberNames\MemberNames;
+use App\Features\Priv8PrivateChannel\Receipts;
 use App\Features\Stickers\SentSticker;
 use App\Files\AttachmentShape;
 use App\Files\FileOwners;
@@ -61,6 +63,10 @@ class GroupMessageSerializer
             'isOwn' => $permissions->owns($message),
             'canEdit' => $permissions->canEdit($message),
             'canDelete' => $permissions->canDelete($message),
+            // priv8: 選択肢のボタン（App\Features\Priv8Flow\TalkChoices）。付いていないメッセージには何も足さない
+            ...TalkChoices::forWeb($message, $permissions->member),
+            // priv8: 通知の控え（App\Features\Priv8PrivateChannel\KeepReceipt）。控えでなければ何も足さない
+            ...Receipts::of($message),
         ];
     }
 
@@ -127,6 +133,10 @@ class GroupMessageSerializer
      */
     public static function page(GroupTalkPage $page, GroupTalkPermissions $permissions, array $reactions, array $parents): array
     {
+        // priv8: 選択肢をまとめて読む（App\Features\Priv8Flow\TalkChoices）
+        TalkChoices::preload($page->messages);
+        Receipts::preload($page->messages);
+
         return [
             'messages' => $page->messages
                 ->map(fn (GroupMessage $message): array => self::message($message, $permissions, $reactions[$message->getKey()] ?? [], $parents))
@@ -204,6 +214,7 @@ class GroupMessageSerializer
     /** @return array{id: int, name: string, imageUrl: string|null, avatarColor: string|null, isAi: bool}|null */
     private static function author(?Member $member): ?array
     {
-        return $member === null ? null : MemberRefSerializer::ref($member);
+        // priv8: Flow の名前は飾り付きの名前（バッジの絵文字付き。App\Features\Priv8MemberNames、2026-12-19）
+        return $member === null ? null : MemberNames::ref($member);
     }
 }

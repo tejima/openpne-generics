@@ -7,6 +7,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { DetailReactionChips } from '@/components/reactions/reaction-bar';
 import { RowMenu } from '@/components/row/row-menu';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
+import { KitInsertGroupContext } from '@/components/compose/priv8-kit-insert';
 import { CommentForm } from '@/components/compose/comment-form';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Heading } from '@/components/ui/heading';
@@ -74,7 +75,9 @@ export default function GroupTopicShow() {
 
             <BoardComments board="/topics" postId={topic.id} thread={thread} canComment={canComment} sending={commentSending} rows={rows} reactionEndpoints={topicCommentReactionEndpoints} reactionVocabulary={reactionVocabulary} renderGeneration={renderGeneration}>
                 {canComment ? (
-                    <CommentForm of={commentForm} title={t('Post a comment')} />
+                    <KitInsertGroupContext value={group}>
+                        <CommentForm of={commentForm} title={t('Post a comment')} />
+                    </KitInsertGroupContext>
                 ) : (
                     <Panel>
                         <MembersOnlyNotice groupId={group.id} joinPending={joinPending} message={t('To comment, join this %community% first.')} />

@@ -7,8 +7,13 @@ use App\Admin\Look\LookScreen;
 use App\Auth\MemberSessions;
 use App\Features\GroupTalk\Queries\NavTalkRooms;
 use App\Features\Home\UnreadCounts;
+use App\Features\Priv8DiscordLogin\DiscordClient;
+use App\Features\Priv8DiscordLogin\DiscordSignup;
+use App\Features\Priv8Manager\Site\PictureChanges;
+use App\Features\Priv8Nav\NavMenu;
 use App\Files\GeneratedIcon;
 use App\Files\ImageUploadPolicy;
+use App\Models\GroupMember;
 use App\Models\Member;
 use App\Notifications\Push\WebPushConfig;
 use App\Services\SnsSettingService;
@@ -18,6 +23,7 @@ use App\Support\Autoplay;
 use App\Support\BrandColor;
 use App\Support\ClassicOnlyHandoff;
 use App\Support\Feature;
+use App\Support\GroupTags;
 use App\Support\LayoutHooks;
 use App\Support\SnsSettingKey;
 use Closure;
@@ -141,6 +147,34 @@ class HandleInertiaRequests extends Middleware
             // Null for a guest, who has no hint to dismiss and no row to keep it in.
             'rowActionsHint' => fn () => $user?->rowActionsHint()->value,
             'imageUpload' => fn () => ImageUploadPolicy::shared(),
+            // priv8: the groups a body's `#group name` may link to, for <UserText> and the composer's
+            // picker (App\Support\GroupTags, resources/js/lib/group-tags.ts). Empty for a guest.
+            'groupTags' => fn () => $user ? GroupTags::groups() : [],
+            // priv8: 「@名前」でメンバーのページへ（GroupTags::members、priv8-mentions-everywhere）
+            'priv8MemberTags' => fn () => $user instanceof Member ? GroupTags::members() : [],
+            // priv8: アンケート（/forms）をナビに出すか
+            'priv8Forms' => $user !== null && (bool) config('priv8.forms'),
+            // priv8: ログインの画面に「Discord でログイン」を出すか（App\Features\Priv8DiscordLogin）
+            'priv8DiscordLogin' => $user === null && DiscordClient::enabled(),
+            // priv8: Discord から登録に来た人の名前（Discord のサーバーでの名前）。登録の画面でパスワードの欄を消し、名前を入れておく
+            // priv8: Flow で開けるチャンネル（入っているグループ）。#グループ名 のリンクとメニューが使う（components/group-tag-text）
+            'priv8FlowGroupIds' => fn () => $user !== null && Feature::GroupTalk->enabled()
+                ? GroupMember::query()->where('member_id', $user->getKey())->pluck('group_id')->map(fn ($id) => (int) $id)->all()
+                : [],
+            'priv8DiscordSignup' => fn () => $user === null ? DiscordSignup::props() : null,
+            // priv8: マップ（/map）をナビに出すか
+            'priv8Maps' => $user !== null && (bool) config('priv8.maps'),
+            'priv8Stock' => $user !== null && (bool) config('priv8.stock'),
+            // priv8: SNS とジェネリックアプリの融合（kit-fusion、App\Features\Priv8Kit\KitThingsController）
+            'priv8KitFusion' => $user !== null && (bool) config('priv8.kit_fusion'),
+            // priv8: ログインページの画像（App\Features\Priv8Manager\Site\PictureChanges、設定でオンのときだけ）
+            'priv8LoginPicture' => $user === null ? PictureChanges::loginUrl() : null,
+            'priv8NavTrim' => (bool) config('priv8.nav_trim'),
+            'priv8NavHidden' => (array) config('priv8.nav_hidden'),
+            // priv8: 基本3ページ（ナビのマイページ /home、App\Features\Priv8Pages）
+            'priv8BasicPages' => $user !== null && (bool) config('priv8.basic_pages'),
+            // priv8: ナビのカテゴリーとリンク（「リンク集」、App\Features\Priv8Nav\NavMenu）
+            'priv8NavMenu' => fn () => $user instanceof Member ? NavMenu::categories($user) : [],
             'unread' => $user ? fn () => app(UnreadCounts::class)->for($user) : null,
             'layoutHooks' => fn () => app(LayoutHooks::class)->clientMap(),
             // Null rather than an empty list for a guest or while talk is off; the nav renders no room

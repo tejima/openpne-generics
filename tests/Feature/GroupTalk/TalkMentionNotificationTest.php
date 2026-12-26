@@ -246,7 +246,8 @@ class TalkMentionNotificationTest extends TalkTestCase
         $this->assertStringContainsString('come and look', $text);
         // The message, not just the room: mail never passes through the feed's click-time re-check,
         // so the anchor is the only thing that says which line named them.
-        $this->assertStringContainsString("/groups/{$group->getKey()}/talk?m={$message->getKey()}", $text);
+        // priv8: メールのリンクも Flow のそのメッセージを開く（priv8-flow-notify-more）
+        $this->assertStringContainsString("/flow/{$group->getKey()}?m={$message->getKey()}", $text);
     }
 
     public function test_the_member_can_turn_the_mail_off_and_keep_the_feed_row(): void

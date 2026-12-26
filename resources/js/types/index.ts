@@ -1,3 +1,5 @@
+import type { GroupTagGroup } from '@/lib/group-tags';
+
 export interface AuthUser {
     id: number;
     name: string;
@@ -101,6 +103,31 @@ export interface PageProps {
     /** Whether the member is still to be told how a row's actions are reached; null for a guest. */
     rowActionsHint: 'shown' | 'dismissed' | null;
     imageUpload: ImageUploadPolicy;
+    /** priv8: the groups a body's `#group name` may link to, longest name first; empty for a guest. */
+    groupTags?: GroupTagGroup[];
+    /** priv8: members an `@name` links to (GroupTags::members) */
+    priv8MemberTags?: GroupTagGroup[];
+    priv8Forms?: boolean;
+    priv8Maps?: boolean;
+    /** priv8: ログインの画面に「Discord でログイン」を出すか（App\Features\Priv8DiscordLogin） */
+    priv8DiscordLogin?: boolean;
+    /** priv8: Discord から登録に来た人（登録の画面でパスワードを聞かず、名前を入れておく） */
+    /** priv8: Flow で開けるチャンネル（入っているグループ）の id */
+    priv8FlowGroupIds?: number[];
+    priv8DiscordSignup?: { email: string; name: string } | null;
+    /** priv8: Stock（/stock）をナビに出すか。ゲストには false。 */
+    priv8Stock?: boolean;
+    /** priv8: SNS とジェネリックアプリの融合（kit-fusion）。ゲストには false。 */
+    priv8KitFusion?: boolean;
+    /** priv8: ログインページの画像（manager-image）。ゲストだけ。無ければ null */
+    priv8LoginPicture?: string | null;
+    /** priv8: hide the timeline entry and the hub's topic/event tabs (config/priv8.php nav_trim) */
+    priv8NavTrim?: boolean;
+    /** priv8: サイドメニューから外す項目のリンク先（config/priv8.php nav_hidden） */
+    priv8NavHidden?: string[];
+    priv8BasicPages?: boolean;
+    /** priv8: the operator's own nav categories (App\\Features\\Priv8Nav\\NavMenu) */
+    priv8NavMenu?: import('@/lib/priv8-nav-menu').Priv8NavCategory[];
     unread: UnreadCounts | null;
     /** Raw HTML a package registered per shell position, non-empty entries only (docs/internals/layout-hooks.md). */
     layoutHooks: Record<string, string>;

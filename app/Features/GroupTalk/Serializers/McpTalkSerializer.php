@@ -8,6 +8,9 @@ use App\Features\GroupTalk\GroupTalkCursor;
 use App\Features\GroupTalk\GroupTalkPage;
 use App\Features\GroupTalk\TalkRoom;
 use App\Features\Polls\Serializers\McpPollSerializer;
+use App\Features\Priv8Flow\TalkChoices;
+use App\Features\Priv8MemberNames\MemberNames;
+use App\Features\Priv8PrivateChannel\Receipts;
 use App\Features\Reactions\Serializers\McpReactionSerializer;
 use App\Features\Stickers\StickerKind;
 use App\Files\PostAttachments;
@@ -47,6 +50,8 @@ class McpTalkSerializer
             'poll' => McpPollSerializer::of($message, $viewer),
             'authorId' => $message->author?->getKey(),
             'authorName' => $message->author?->name,
+            // priv8: バッジの絵文字を付けた名前（App\Features\Priv8MemberNames）
+            'authorDecoratedName' => MemberNames::decorated($message->author),
             'authorIsAi' => (bool) $message->author?->isAiAccount(),
             'createdAt' => CarbonImmutable::instance($message->created_at)->toIso8601String(),
             'editedAt' => $message->edited_at?->toIso8601String(),
@@ -61,6 +66,10 @@ class McpTalkSerializer
             'calendarEntry' => self::calendarEntry($message->calendarEntry),
             'inReplyTo' => self::inReplyTo($message, $parents),
             'reactions' => McpReactionSerializer::chips($reactions),
+            // priv8: 選択肢のボタンと、その答え（App\Features\Priv8Flow\TalkChoices）。付いていないメッセージには何も足さない
+            ...TalkChoices::forMcp($message),
+            // priv8: 通知の控え（App\Features\Priv8PrivateChannel\KeepReceipt）。控えでなければ何も足さない
+            ...Receipts::of($message),
         ];
     }
 
@@ -102,6 +111,10 @@ class McpTalkSerializer
      */
     public static function page(GroupTalkPage $page, array $parents, Member $viewer, array $reactions): array
     {
+        // priv8: 選択肢をまとめて読む（App\Features\Priv8Flow\TalkChoices）
+        TalkChoices::preload($page->messages);
+        Receipts::preload($page->messages);
+
         $messages = $page->messages
             ->map(fn (GroupMessage $message): array => self::message($message, $parents, $viewer, $reactions[(int) $message->getKey()] ?? []))
             ->values()
@@ -189,6 +202,9 @@ class McpTalkSerializer
             'poll' => McpPollSerializer::schema($schema)->nullable()->required(),
             'authorId' => $schema->integer()->nullable()->required(),
             'authorName' => $schema->string()->nullable()->required(),
+            // priv8: 下の2つは App\Features\Priv8MemberNames・Priv8Flow\TalkChoices が足す
+            'authorDecoratedName' => $schema->string()->nullable()->required(),
+            'choices' => TalkChoices::schema($schema),
             'authorIsAi' => $schema->boolean()->required(),
             'createdAt' => $schema->string()->required(),
             'editedAt' => $schema->string()->nullable()->required(),

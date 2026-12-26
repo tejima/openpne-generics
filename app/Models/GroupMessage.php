@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Features\Priv8PrivateChannel\PrivateChannels;
 use App\Files\PostAttachments;
 use App\Models\Concerns\HasLinkCard;
 use App\Models\Concerns\HasPoll;
@@ -36,7 +37,8 @@ class GroupMessage extends Model
     /** @return BelongsTo<Group, $this> */
     public function group(): BelongsTo
     {
-        return $this->belongsTo(Group::class);
+        // priv8: 書き込みからたどるときは、プライベートチャンネルも見つける（読めるかは GroupTalkAccess が確かめる）
+        return $this->belongsTo(Group::class)->withoutGlobalScope(PrivateChannels::SCOPE);
     }
 
     /** @return BelongsTo<Member, $this> The author, or null once they have withdrawn. */

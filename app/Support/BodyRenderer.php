@@ -11,7 +11,8 @@ final class BodyRenderer
     {
         return match ($format) {
             BodyFormat::Op3 => Op3Text::render($text),
-            BodyFormat::Markdown => MarkdownText::render($text),
+            // priv8: `#group name` links inside the sanitized Markdown output (GroupTags).
+            BodyFormat::Markdown => new HtmlString(GroupTags::linkHtml(MarkdownText::render($text)->toHtml())),
             BodyFormat::Plain => BodyText::render($text),
         };
     }

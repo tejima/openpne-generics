@@ -36,7 +36,7 @@ class GroupTalkMentionCandidates
                 ->where('group_id', $group->getKey())
                 ->select('member_id'))
             ->with('avatar.file')
-            ->whereKeyNot($viewer->getKey())
+            // priv8: 自分も候補に出す（ResolveMentions も自分を受け付ける。自分には通知しない。2026-12-19）
             ->where('members.is_login_rejected', false)
             ->tap(fn ($q) => SearchCollation::whereContains($q, 'members.name', $term))
             ->whereRaw("{$length}(members.name) <= ?", [self::MAX_NAME])

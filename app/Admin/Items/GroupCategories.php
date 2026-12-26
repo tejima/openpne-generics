@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin\Items;
 
 use App\Models\GroupCategory;
+use App\Support\Priv8Emoji;
 use Illuminate\Database\Eloquent\Model;
 
 /** @extends ItemsScreen<GroupCategory> */
@@ -55,7 +56,7 @@ final class GroupCategories extends ItemsScreen
     public function rules(Model $item, array $values): array
     {
         return [
-            'name' => ['required', 'string', 'max:64'],
+            'name' => ['required', 'string', 'max:64', Priv8Emoji::rule($item->name)],
             'is_allow_member_group' => ['required', 'boolean'],
         ];
     }

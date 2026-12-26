@@ -5,6 +5,7 @@ namespace App\Features\Notifications;
 use App\Features\GroupTalk\Queries\TalkNotifyExceptions;
 use App\Features\Member\MemberConfigCategory;
 use App\Features\Notifications\Serializers\NotificationSettingsSerializer;
+use App\Features\Priv8Flow\FlowAnnouncements;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Member\UpdateNotificationSettingsRequest;
 use App\Notifications\Push\WebPushConfig;
@@ -30,6 +31,8 @@ class NotificationSettingsController extends Controller
             // Deliberately not called `push`: Inertia merges page props over the shared ones, so a
             // top-level `push` here would replace the shared VAPID key this page needs to subscribe.
             'pushSettings' => ['enabled' => $this->viewer()->pushDelivery() === PushDelivery::Enabled],
+            // priv8: Flow のお知らせのメールの案内へ（flow-announcements-proto、設定でオンのときだけ）
+            'flowAnnouncements' => FlowAnnouncements::enabled(),
         ]);
     }
 

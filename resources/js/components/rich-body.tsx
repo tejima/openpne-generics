@@ -1,5 +1,8 @@
 import { type MouseEvent, useContext, useLayoutEffect, useMemo, useRef } from 'react';
 import { OWN_TAB_REL, OwnLinksOpen, visitInApp } from '@/components/body-link';
+import { useFormLinkCards } from '@/components/priv8-form-link-card';
+import { useKitLinkCards } from '@/components/priv8-kit-card';
+import { useMapLinkCards } from '@/components/priv8-map-link-card';
 import { UserText } from '@/components/user-text';
 import { useT } from '@/lib/i18n';
 import { inAppHref, isBytesHref, isPlainClick } from '@/lib/link-target';
@@ -48,6 +51,13 @@ export function RichBody({ body, bodyHtml }: { body: string; bodyHtml: string | 
             }
         };
     }, [bodyHtml, mode, t]);
+    // priv8: links to our forms, maps, stock and tickets show as one shared card; first, so
+    // that the two below skip the links it hid (useKitLinkCards, off by default).
+    const kitCards = useKitLinkCards(root, bodyHtml);
+    // priv8: links to our maps show as a small map card (useMapLinkCards).
+    const mapCards = useMapLinkCards(root, bodyHtml);
+    // priv8: links to our forms show as a form card (useFormLinkCards).
+    const formCards = useFormLinkCards(root, bodyHtml);
 
     if (innerHtml === null) {
         return (
@@ -75,5 +85,12 @@ export function RichBody({ body, bodyHtml }: { body: string; bodyHtml: string | 
         visitInApp(path);
     };
 
-    return <div ref={root} className="rich-body break-words" onClick={onClick} dangerouslySetInnerHTML={innerHtml} />;
+    return (
+        <>
+            <div ref={root} className="rich-body break-words" onClick={onClick} dangerouslySetInnerHTML={innerHtml} />
+            {kitCards}
+            {mapCards}
+            {formCards}
+        </>
+    );
 }

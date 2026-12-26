@@ -42,6 +42,9 @@ import { useOneTabStop } from '@/lib/use-one-tab-stop';
 import { cn } from '@/lib/utils';
 import { composeEditorAttributes, createComposeEditorOptions } from '@/components/compose/editor-extensions';
 import { composeEditorRowsStyle } from '@/components/compose/editor-rows';
+import { RichKitInsert } from '@/components/compose/priv8-kit-insert';
+import { RichHashPicker } from '@/components/compose/priv8-rich-hash-picker';
+import { RichMentionPicker } from '@/components/compose/priv8-rich-mention-picker';
 
 type RichTextEditorProps = {
     initialMarkdown: string;
@@ -664,6 +667,8 @@ function FormattingToolbar({ toolbar, editor, compact, attachmentsId }: { toolba
                     </ToolbarGroup>
                 </>
             )}
+            {/* priv8: a form, a map or a stock page, picked or made here (kit-insert, off by default). */}
+            <RichKitInsert editor={editor} />
             {attachmentsId !== undefined && (
                 <ToolbarGroup>
                     <AttachButton inputId={attachmentsId} />
@@ -757,6 +762,10 @@ export default function RichTextEditor({
         // The buttons stand over the text and come after it: Tab from the title goes to the text, and from the text to them.
         <div className="flex flex-col gap-2">
             {editor && <EditorContent editor={editor} className="min-w-0" onKeyDown={toButtons} />}
+            {/* priv8: `#` offers groups under the field. */}
+            {editor && <RichHashPicker editor={editor} />}
+            {/* priv8: `@` offers members; the name is written as text and linked on display (GroupTags). */}
+            {editor && <RichMentionPicker editor={editor} asLink={false} />}
             {editor && <FormattingToolbar toolbar={toolbar} editor={editor} compact={isCompact} attachmentsId={attachmentsId} />}
         </div>
     );

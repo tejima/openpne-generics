@@ -45,12 +45,13 @@ class MentionCandidatesTest extends TestCase
         );
     }
 
-    public function test_it_never_offers_the_viewer_themselves(): void
+    /** priv8: 自分も候補に出す（2026-12-19） */
+    public function test_it_offers_the_viewer_too(): void
     {
         $viewer = Member::factory()->create(['name' => 'Match Self']);
         $other = Member::factory()->create(['name' => 'Match Other']);
 
-        $this->assertSame([$other->getKey()], $this->candidateIds($viewer, 'Match'));
+        $this->assertSame([$other->getKey(), $viewer->getKey()], $this->candidateIds($viewer, 'Match'));
     }
 
     public function test_it_never_offers_a_name_too_long_to_ever_mention(): void
@@ -63,7 +64,8 @@ class MentionCandidatesTest extends TestCase
         $fitsWide = Member::factory()->create(['name' => str_repeat('あ', 139)]);
         Member::factory()->create(['name' => str_repeat('あ', 140)]);
 
-        $this->assertSame([$fits->getKey(), $fitsWide->getKey()], $this->candidateIds($viewer, ''));
+        // priv8: 自分も候補に出るので、自分を除いて比べる
+        $this->assertSame([$fits->getKey(), $fitsWide->getKey()], array_values(array_diff($this->candidateIds($viewer, ''), [$viewer->getKey()])));
     }
 
     public function test_it_never_offers_a_banned_member(): void
@@ -127,7 +129,8 @@ class MentionCandidatesTest extends TestCase
         $this->makeFriends($viewer, $yui);
         $this->makeFriends($viewer, $zen);
 
-        $this->assertSame([$yui->getKey(), $zen->getKey(), $abe->getKey()], $this->candidateIds($viewer, ''));
+        // priv8: 自分（Viewer）もフレンドの後に名前の順で出る
+        $this->assertSame([$yui->getKey(), $zen->getKey(), $abe->getKey(), $viewer->getKey()], $this->candidateIds($viewer, ''));
     }
 
     public function test_a_friend_is_not_repeated_by_the_second_query(): void

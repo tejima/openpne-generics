@@ -9,6 +9,7 @@ use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -113,8 +114,10 @@ class TalkMentionStorageTest extends TalkTestCase
         $this->assertDatabaseCount('group_message_mentions', 0);
     }
 
-    public function test_mentioning_yourself_is_dropped(): void
+    /** priv8: 自分へのメンションも残る（候補に自分を出すため）。通知は本人には行かない（2026-12-19） */
+    public function test_mentioning_yourself_is_kept_but_notifies_nobody(): void
     {
+        Notification::fake();
         $group = $this->group();
         $author = $this->memberOf($group);
         $author->forceFill(['name' => 'Bob'])->save();
@@ -123,7 +126,8 @@ class TalkMentionStorageTest extends TalkTestCase
             ['member_id' => $author->getKey(), 'offset' => 3, 'length' => 4],
         ])->assertCreated();
 
-        $this->assertDatabaseCount('group_message_mentions', 0);
+        $this->assertDatabaseHas('group_message_mentions', ['member_id' => $author->getKey()]);
+        Notification::assertNothingSentTo($author);
     }
 
     /** @return array<string, array{0: bool}> */

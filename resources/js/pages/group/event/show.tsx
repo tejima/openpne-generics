@@ -10,6 +10,7 @@ import { DetailReactionChips } from '@/components/reactions/reaction-bar';
 import { RowMenu } from '@/components/row/row-menu';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
 import { useState } from 'react';
+import { KitInsertGroupContext } from '@/components/compose/priv8-kit-insert';
 import { CommentForm } from '@/components/compose/comment-form';
 import { useConfirm } from '@/components/confirm-dialog';
 import { CivilDate } from '@/components/timestamp';
@@ -135,7 +136,9 @@ export default function GroupEventShow() {
 
             <BoardComments board="/events" postId={event.id} thread={thread} canComment={canComment} sending={commentSending} rows={rows} reactionEndpoints={eventCommentReactionEndpoints} reactionVocabulary={reactionVocabulary} renderGeneration={renderGeneration}>
                 {canComment ? (
-                    <CommentForm of={commentForm} title={t('Post a new event comment')} held={rsvpSending} />
+                    <KitInsertGroupContext value={group}>
+                        <CommentForm of={commentForm} title={t('Post a new event comment')} held={rsvpSending} />
+                    </KitInsertGroupContext>
                 ) : (
                     <Panel>
                         <MembersOnlyNotice groupId={group.id} joinPending={joinPending} message={t('To comment, join this %community% first.')} />

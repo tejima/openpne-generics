@@ -26,6 +26,8 @@ class FeatureRouteMiddlewarePinTest extends TestCase
         'member.config.diary' => 'diary',
         'notifications.center.friendAccept' => 'friend',
         'notifications.center.friendReject' => 'friend',
+        // priv8: the short group URL (/g{group}) shows the group page
+        'priv8.group.short' => 'group',
     ];
 
     /**

@@ -356,7 +356,8 @@ class DashboardTest extends TestCase
         $queries = $this->countApplicationQueries(fn () => $this->get('/dashboard')->assertOk());
 
         // Bounded by the feeds and their eager loads, never by the row count (steady state 33).
-        $this->assertLessThan(35, $queries, "dashboard ran {$queries} queries — a per-row avatar/count/image is likely lazy-loading");
+        // priv8: +2 は、どのページにも渡す一覧とナビの入口の分（件数によらない）
+        $this->assertLessThan(37, $queries, "dashboard ran {$queries} queries — a per-row avatar/count/image is likely lazy-loading");
     }
 
     public function test_announcements_are_zeroed_when_nothing_needs_attention(): void

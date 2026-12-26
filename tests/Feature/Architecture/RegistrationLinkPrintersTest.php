@@ -19,6 +19,9 @@ class RegistrationLinkPrintersTest extends TestCase
         'app/Console/Commands/InviteAdministratorCommand.php',
         'app/Console/Commands/InviteMemberCommand.php',
         'app/Features/Auth/Actions/IssueRegistrationToken.php',
+        // priv8: Discord ログインで、Discord のサーバーの参加者だと確かめた人だけを登録の画面へ送る。
+        // メールの確認の代わりに Discord の確認を使う（2026-12-20 例外と決めた）
+        'app/Features/Priv8DiscordLogin/DiscordLoginController.php',
     ];
 
     private const NAME = 'unmailedLink';

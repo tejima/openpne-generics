@@ -1,0 +1,36 @@
+{
+    "_comment": "priv8: GroupTags (PHP) と lib/group-tags.ts が同じ答えを出す例。groups は長い名前が先・同じ長さは id 順（GroupTags::groups() の並び）。ranges は code point。# は大文字・小文字と、空白・-・_ の違いを無視する（2026-12-18）。current の付いたものはそのグループの以前の名前。label は今の名前での見せ方（書いた字と違うときだけ）。",
+    "groups": [
+        { "id": 8, "name": "お知らせannouncements", "current": "Announcements" },
+        { "id": 3, "name": "campground 運営" },
+        { "id": 6, "name": "Road to 2027" },
+        { "id": 1, "name": "campground" },
+        { "id": 4, "name": "テスト" },
+        { "id": 5, "name": "テスト" },
+        { "id": 7, "name": "DBK" },
+        { "id": 2, "name": "ab" }
+    ],
+    "cases": [
+        { "text": "#campground で話そう", "ranges": [{ "groupId": 1, "offset": 0, "length": 11 }] },
+        { "text": "見て #campground 運営 の件", "ranges": [{ "groupId": 3, "offset": 3, "length": 14 }] },
+        { "text": "＃テストに書いた", "ranges": [{ "groupId": 4, "offset": 0, "length": 4 }] },
+        { "text": "メモ#テスト", "ranges": [] },
+        { "text": "#abc は別物", "ranges": [] },
+        { "text": "#ab_x も別物", "ranges": [] },
+        { "text": "#ab。", "ranges": [{ "groupId": 2, "offset": 0, "length": 3 }] },
+        { "text": "😀 #ab", "ranges": [{ "groupId": 2, "offset": 2, "length": 3 }] },
+        { "text": "#ab #テスト", "ranges": [{ "groupId": 2, "offset": 0, "length": 3 }, { "groupId": 4, "offset": 4, "length": 4 }] },
+        { "text": "改行の後\n#ab", "ranges": [{ "groupId": 2, "offset": 5, "length": 3 }] },
+        { "text": "全角空白　#ab", "ranges": [{ "groupId": 2, "offset": 5, "length": 3 }] },
+        { "text": "##ab", "ranges": [] },
+        { "text": "#AB", "ranges": [{ "groupId": 2, "offset": 0, "length": 3, "label": "#ab" }] },
+        { "text": "#Road to 2027 の会議", "ranges": [{ "groupId": 6, "offset": 0, "length": 13 }] },
+        { "text": "#road-to-2027 へ", "ranges": [{ "groupId": 6, "offset": 0, "length": 13, "label": "#Road to 2027" }] },
+        { "text": "#ROAD_TO_2027", "ranges": [{ "groupId": 6, "offset": 0, "length": 13, "label": "#Road to 2027" }] },
+        { "text": "#dbk と #Dbk", "ranges": [{ "groupId": 7, "offset": 0, "length": 4, "label": "#DBK" }, { "groupId": 7, "offset": 7, "length": 4, "label": "#DBK" }] },
+        { "text": "#dbkx", "ranges": [] },
+        { "text": "#お知らせannouncements を見て", "ranges": [{ "groupId": 8, "offset": 0, "length": 18, "label": "#Announcements" }] },
+        { "text": "#存在しない", "ranges": [] },
+        { "text": "https://example.com/#ab", "ranges": [] }
+    ]
+}

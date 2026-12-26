@@ -25,6 +25,7 @@ import { PeopleGrid } from '@/components/sections/people-grid';
 import { type HomePhoto, PhotoGrid } from '@/components/sections/photo-grid';
 import { ProfileHeader, type HeaderProfile } from '@/components/sections/profile-header';
 import { type VideoData, YoutubeVideos } from '@/components/youtube-videos';
+import { GroupBasicPage } from '../priv8/basic-page';
 
 interface GroupIdentity extends HeaderProfile {
     bioVideos: VideoData[];
@@ -56,8 +57,13 @@ interface GroupShowProps extends PageProps {
     upcoming: { entries: Entry[]; events: CalendarEvent[] } | null; // null → the viewer may not read the calendar
 }
 
-/** See docs/internals/modern-frame.md, "What the member and group pages may not do". */
+// priv8: 基本3ページの「立体化」の画面（共有の priv8Page があるとき、pages/priv8/basic-page.tsx）
 export default function GroupShow() {
+    return usePage<PageProps & { priv8Page?: unknown }>().props.priv8Page ? <GroupBasicPage /> : <UpstreamGroupShow />;
+}
+
+/** See docs/internals/modern-frame.md, "What the member and group pages may not do". */
+function UpstreamGroupShow() {
     const t = useT();
     const confirm = useConfirm();
     const today = useDateFormat().siteDay(new Date().toISOString())!;

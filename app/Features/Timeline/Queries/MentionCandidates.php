@@ -90,7 +90,7 @@ class MentionCandidates
         $query
             // The ref the endpoint serializes draws an avatar, so a tier costs one avatar query, not one per row.
             ->with('avatar.file')
-            ->whereKeyNot($viewer->getKey())
+            // priv8: 自分も候補に出す（ResolveMentions も自分を受け付ける。自分には通知しない。2026-12-19）
             ->where('members.is_login_rejected', false)
             ->tap(fn ($q) => SearchCollation::whereContains($q, 'members.name', $term))
             ->whereRaw("{$length}(members.name) <= ?", [self::MAX_NAME])

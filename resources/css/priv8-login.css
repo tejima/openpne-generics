@@ -1,0 +1,17 @@
+/* priv8: ログインページの画像（manager-image、components/priv8-login-picture.tsx）。画像があるときだけ効く */
+div:has(> .priv8-login-picture) {
+    position: relative;
+    isolation: isolate;
+}
+div:has(> .priv8-login-picture) > header {
+    width: auto;
+    padding: 0.75rem 1.5rem;
+}
+div:has(> .priv8-login-picture) > nav {
+    padding: 0.125rem 0.5rem;
+}
+div:has(> .priv8-login-picture) > header,
+div:has(> .priv8-login-picture) > nav {
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--card) 88%, transparent);
+}

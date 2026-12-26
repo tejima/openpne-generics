@@ -1,0 +1,4 @@
+/* priv8: 基本3ページ（resources/js/pages/priv8/basic-page.tsx）。キービジュアルの写真に、弧で食い込む白い面 */
+.priv8-kv-arc {
+    border-radius: 50% 50% 0 0 / 4rem 4rem 0 0;
+}

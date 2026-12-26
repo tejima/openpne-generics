@@ -6,6 +6,7 @@ import { useConfirm } from '@/components/confirm-dialog';
 import { Pagination } from '@/components/pagination';
 import { RequestNoteDialog } from '@/components/request-note-dialog';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
 import { List, ListRow, Panel } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
 import type { PageProps } from '@/types';
@@ -14,8 +15,9 @@ import type { CommunityMemberRow, CommunityRoleSlug, CommunitySummary, Paginated
 interface ManageProps extends PageProps {
     group: CommunitySummary;
     members: PaginatedCommunityMembers;
-    viewerRole: 'admin' | 'sub_admin'; // a plain member cannot reach this screen
+    viewerRole: 'admin' | 'sub_admin' | null; // a plain member cannot reach this screen; priv8: null for an SNS admin outside the group
     pendingAdminId: number | null; // a pending transfer nominee cannot be appointed sub-admin
+    priv8Addable?: { id: number; name: string }[];
 }
 
 function RoleBadge({ role }: { role: CommunityRoleSlug }) {
@@ -30,7 +32,13 @@ function RoleBadge({ role }: { role: CommunityRoleSlug }) {
 export default function CommunityManage() {
     const t = useT();
     const confirm = useConfirm();
-    const { members, group, viewerRole, pendingAdminId } = usePage<ManageProps>().props;
+    const { members, group, viewerRole, pendingAdminId, priv8Addable } = usePage<ManageProps>().props;
+    // priv8: SNS の管理者だけに届く、入れられるメンバー（App\\Features\\Priv8SiteAdminMembers）
+    const [adding, setAdding] = useState('');
+    const add = () => {
+        if (adding === '') return;
+        router.post(`/groups/${group.id}/members/priv8-add`, { member_id: Number(adding) }, { preserveScroll: true, onSuccess: () => setAdding('') });
+    };
 
     const post = (path: 'appoint' | 'demote' | 'drop' | 'transfer' | 'transfer/cancel', memberId: number) =>
         router.post(`/groups/${group.id}/members/${path}`, { member_id: memberId, page: members.meta.currentPage }, { preserveScroll: true });
@@ -56,6 +64,24 @@ export default function CommunityManage() {
     return (
         <>
             <Head title={`${t('Manage members')} - ${group.name}`} />
+            {priv8Addable && (
+                <Panel>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm">メンバーを入れる（SNS の管理者）</span>
+                        <Select aria-label="入れるメンバー" className="min-w-0 flex-1 basis-48" value={adding} onChange={(e) => setAdding(e.target.value)}>
+                            <option value="">選ぶ…</option>
+                            {priv8Addable.map((m) => (
+                                <option key={m.id} value={m.id}>
+                                    {m.name}
+                                </option>
+                            ))}
+                        </Select>
+                        <Button type="button" size="sm" disabled={adding === ''} onClick={add}>
+                            入れる
+                        </Button>
+                    </div>
+                </Panel>
+            )}
             <Panel flush>
                 <List>
                     {members.data.map((member) => {

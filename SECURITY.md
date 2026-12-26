@@ -1,29 +1,29 @@
-# Security policy
+# セキュリティ
 
-## Supported versions
+脆弱性は、公開の Issue や Pull request ではなく、このリポジトリの報告フォームから**非公開で**知らせてください。日本語でも英語でもかまいません。
 
-Security fixes go into the newest [release](https://github.com/openpne/openpne/releases) only. A fix
-is published as a new release; earlier ones are not patched, and `main` between releases is the
-development line.
+<https://github.com/tejima/openpne-generics/security/advisories/new>
 
-## Reporting a vulnerability
+*Please report vulnerabilities privately through the form above, in Japanese or English.*
 
-Report it privately through this repository's advisory form:
-<https://github.com/openpne/openpne/security/advisories/new>
+ここで足した機能の問題は、OpenPNE プロジェクトには送らないでください。
 
-Do not open a public issue or pull request for it. A report is easiest to act on when it says:
+## 書いてほしいこと
 
-- the release or commit you tested;
-- what an attacker gains, and what they need first (an account, a role, a setting);
-- the steps, or a request, that show it.
+- 試したコミット
+- 攻撃する人にできること。そのために先に要るもの（アカウント、役割、設定）
+- 再現の手順、または再現するリクエスト
 
-## What to expect
+## 対応
 
-Reports are read and answered on a best-effort basis; the project does not commit to a response
-time. Please keep a report private until a release that fixes it is published. There is no bug
-bounty.
+できる範囲で読み、返事をします。返事までの日数の約束と、報奨金はありません。直した版が出るまでは、公開しないでください。
 
-## Scope
+まだリリースが無いので、直したものは `main` に入ります。
 
-This policy covers the OpenPNE code in this repository. A problem with one site — its
-configuration, its hosting, or what its members have posted — goes to that site's operator.
+## わざと守りを弱くする設定
+
+`PRIV8_MANAGER_POWER` をオンにすると、AI の管理人は、頼んだ人の権限を確かめずに、サイトの何でも読み書きします。既定はオフで、`localhost` と、`config/priv8_sites.php` に名前を書いたサイトでしか動きません。メンバー全員を信頼できるサイトでなければ、オンにしないでください。
+
+## 対象
+
+このリポジトリのコードが対象です。特定のサイトの設定やサーバー、メンバーの投稿の問題は、そのサイトの運営者に知らせてください。

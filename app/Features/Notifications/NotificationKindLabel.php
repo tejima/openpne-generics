@@ -59,7 +59,10 @@ final class NotificationKindLabel
             'group_topic_posted' => __(':name posted a new %topic%.', ['name' => $name]),
             'group_event_posted' => __(':name posted a new event.', ['name' => $name]),
             EventPlaceGivenNotification::KIND => __('A place opened in an event you waited for, and you are taking part now.'),
-            'group_talk_mention' => __(':name mentioned you in a %community% talk message.', ['name' => $name]),
+            // priv8: 返信の通知（App\Features\Priv8Flow\FlowReplyNotification）は、メンションと同じ種類で文面だけ変える
+            'group_talk_mention' => $reason === 'reply'
+                ? __(':name replied to your %community% talk message.', ['name' => $name])
+                : __(':name mentioned you in a %community% talk message.', ['name' => $name]),
             'group_talk_new_message' => __(':name posted in %community% talk.', ['name' => $name]),
             'timeline_mentioned' => __(':name mentioned you in a %activity% post.', ['name' => $name]),
             'timeline_posted' => __(':name posted to the %activity%.', ['name' => $name]),

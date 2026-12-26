@@ -1,0 +1,57 @@
+/* priv8: Discord に近い見た目のフロー（resources/js/pages/priv8/flow.tsx）の色。 */
+@theme {
+    --color-dc-rail: #1e1f22;
+    --color-dc-side: #2b2d31;
+    --color-dc-main: #313338;
+    --color-dc-row: #2e3035;
+    /* 時間の枠の間の背景（巻物の紙。暗い画面に合わせた、くすんだ生成り色。flow-slot-scroll） */
+    --color-dc-scroll: #3b3427;
+    --color-dc-scroll-edge: #a88d55;
+    --color-dc-scroll-row: #463e2f;
+    --color-dc-hover: #35373c;
+    --color-dc-active: #404249;
+    --color-dc-input: #383a40;
+    --color-dc-line: #3f4147;
+    --color-dc-edge: #1f2023;
+    --color-dc-foot: #232428;
+    --color-dc-circle: #41434a;
+    --color-dc-text: #dbdee1;
+    --color-dc-soft: #b5bac1;
+    --color-dc-muted: #949ba4;
+    --color-dc-icon: #80848e;
+    --color-dc-faint: #6d6f78;
+    --color-dc-blurple: #5865f2;
+    --color-dc-blurple-soft: #373a6f;
+    --color-dc-link: #00a8fc;
+    --color-dc-green: #23a55a;
+    --color-dc-red: #f23f43;
+    --color-dc-bright: #ffffff;
+}
+
+/* /flow の中だけ、共有の部品（入力欄・候補の一覧）の色を Discord の色に読み替える */
+.priv8-flow-theme {
+    --field: #383a40;
+    --field-border: #383a40;
+    --foreground: #dbdee1;
+    --muted-foreground: #949ba4;
+    --card: #2b2d31;
+    --card-foreground: #dbdee1;
+    --popover: #2b2d31;
+    --popover-foreground: #dbdee1;
+    --border: #1f2023;
+    --accent: #404249;
+    --accent-foreground: #ffffff;
+    --muted: #41434a;
+    --ring: #5865f2;
+}
+
+html.priv8-flow-page {
+    scrollbar-gutter: auto;
+    overflow: hidden;
+}
+
+/* チャンネルの通知の設定（右クリック・長押し・上の帯のベルで開く小さなメニュー） */
+.priv8-flow-notify-menu {
+    left: var(--flow-menu-left, 8px);
+    top: var(--flow-menu-top, 8px);
+}

@@ -14,6 +14,8 @@ const textareaVariants = cva(
                 growing: 'max-h-56 resize-none rounded-field lg:max-h-96',
                 // The line-height and padding add up to the 44px the buttons beside a chat composer stand at.
                 chat: 'rounded-2xl py-2.25 leading-6 placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap',
+                // priv8: Flow's composer, a chat whose text stays 16px on wide screens like the messages above it.
+                flow: 'rounded-2xl py-2.25 leading-6 placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap md:text-base',
             },
         },
         defaultVariants: { variant: 'default' },

@@ -45,6 +45,8 @@ class I18nCountPhraseTest extends TestCase
         ':count years ago' => 'A year ago',
         // A possessive the singular rule cannot read through.
         ":count days' worth" => "1 day's worth",
+        // priv8: at one, the notice says who replied instead (Priv8NotificationRows).
+        'Your note on the map “:title” got :count new replies, the latest from :name.' => ':name replied to your note on the map “:title”.',
         // Never one: the card exists from TalkAbsenceDigest::THRESHOLD messages up.
         ':count messages while you were away' => null,
         // Never one: the count stopped at TimelineController::NEWER_COUNT_CAP.

@@ -19,6 +19,8 @@ final class InstantColumns
 {
     /** @var array<string, list<string>> */
     public const TABLES = [
+        // priv8: 足した機能の表
+        ...Priv8InstantColumns::TABLES,
         'admin_operations' => ['created_at'],
         'admin_role_invites' => ['created_at'],
         'ai_call_deliveries' => ['delivered_at', 'given_up_at'],

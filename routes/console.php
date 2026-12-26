@@ -36,4 +36,21 @@ if ($offset !== null) {
     // Foreground and unguarded against a double run: it costs seconds, and the unique on `issue_date`
     // makes an overlapping second run write nothing.
     Schedule::command('openpne:publish-home-issue')->cron(ScheduleOffset::daily(PublishHomeIssue::TIME, $offset));
+
+    // priv8: Flow の終わった時間の枠を1巻ずつ残す（Priv8FlowKeepVolumesCommand）
+    Schedule::command('priv8:flow-keep-volumes')->cron(ScheduleOffset::daily('05:45', $offset));
+
+    // priv8: アンケートの締め切り前の催促と、作った人への回答のまとめ（Priv8FormsNotifyCommand）。毎時 25 分（ずらしの分も足す）
+    Schedule::command('priv8:forms-notify')->cron(((25 + $offset) % 60 + 60) % 60 .' * * * *');
+
+    // priv8: 明日の当番の催促（Priv8FlowShiftsRemindCommand、flow-shifts）。毎時 35 分（ずらしの分も足す）
+    Schedule::command('priv8:flow-shifts-remind')->cron(((35 + $offset) % 60 + 60) % 60 .' * * * *');
+
+    // priv8: 決済待ちのまま残ったチケットの注文を片付け、押さえた在庫を戻す（Priv8TicketsReleaseStaleCommand）
+    Schedule::command('priv8:tickets-release-stale')->everyFiveMinutes()->withoutOverlapping();
+
+    // priv8: 「AI の家」の無料の AI を起こす（Priv8HouseWakeCommand、ai-house）。数分かかることがあるので、裏で 1 つだけ走らせる
+    if (config('priv8.house') && config('priv8.house_wake')) {
+        Schedule::command('priv8:house-wake')->everyMinute()->withoutOverlapping(10)->runInBackground();
+    }
 }

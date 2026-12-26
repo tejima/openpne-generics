@@ -27,7 +27,8 @@
         "minishlink/web-push": "^11.0",
         "symfony/html-sanitizer": "^8.2",
         "symfony/intl": "^8.2",
-        "twig/twig": "^3.27"
+        "twig/twig": "^3.27",
+        "wikimedia/parsoid": "^0.25@alpha"
     },
     "replace": {
         "phpseclib/phpseclib": "4.*"

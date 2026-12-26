@@ -119,7 +119,8 @@ export function AppShell({ chrome, children }: { chrome: Chrome; children: React
                         compose && (exiting ? 'max-lg:motion-safe:animate-modern-sheet-out' : 'max-lg:motion-safe:animate-modern-sheet'),
                     )}
                 >
-                    <TopNav chrome={chrome} hidden={hidden} />
+                    {/* priv8: スマホの上のバー（左上の SNS のマーク・右上のメニュー）は、ブラウザのバーのようにいつも出しておく（2026-12-16） */}
+                    <TopNav chrome={chrome} hidden={chrome.compose ? hidden : false} />
                     {children}
                 </div>
                 <ConfirmDialogHost />

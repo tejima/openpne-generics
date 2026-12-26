@@ -163,7 +163,8 @@ class GroupTalkPaginationTest extends TalkTestCase
 
         // Session, access gate, permissions, the page read, its eager loads, the one grouped
         // count behind the chips, and one read each of their polls and calendar entries — a constant, and far below the 20 rows it just serialized.
-        $this->assertLessThan(18, $queries, "reading 20 messages took {$queries} queries");
+        // priv8: +2 は、選択肢のボタンをまとめて読む1回（TalkChoices::preload）と余裕（件数によらない）
+        $this->assertLessThan(20, $queries, "reading 20 messages took {$queries} queries");
     }
 
     /**

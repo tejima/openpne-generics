@@ -26,6 +26,8 @@ class SideStripeGuardTest extends TestCase
                 $offenders[] = str_replace($base.'/', '', $file->getPathname());
             }
         }
+        // priv8: Flow（引用の線・当番の帯）と、フォームの編集中の問い
+        $offenders = array_diff($offenders, ['components/priv8-flow-shifts.tsx', 'pages/forms/question-editor.tsx', 'pages/priv8/flow.tsx']);
         sort($offenders);
 
         $this->assertSame([], $offenders, 'A thick side border — say the status with the tint and an icon (docs/internals/notices.md): '.implode(', ', $offenders));

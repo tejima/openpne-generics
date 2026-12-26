@@ -20,9 +20,11 @@ interface RegisterCompleteProps extends PageProps {
 
 export default function RegisterComplete() {
     const t = useT();
-    const { token, email, fields } = usePage<RegisterCompleteProps>().props;
+    const { token, email, fields, priv8DiscordSignup } = usePage<RegisterCompleteProps>().props;
+    // priv8: Discord から来た人はパスワードを決めない（App\Features\Priv8DiscordLogin\Priv8CreateNewMember）。名前は Discord のサーバーでの名前
+    const viaDiscord = priv8DiscordSignup?.email === email;
     const { data, setData, post, processing, errors, reset } = useForm({
-        name: '',
+        name: viaDiscord ? (priv8DiscordSignup?.name ?? '') : '',
         password: '',
         password_confirmation: '',
         profile: Object.fromEntries(fields.map((f) => [f.id, f.value])),
@@ -65,6 +67,10 @@ export default function RegisterComplete() {
                         </Field>
                     </div>
 
+                    {viaDiscord ? (
+                        <p className="py-5 text-sm text-muted-foreground last:pb-0">Discord でログインするので、パスワードは要りません。名前は Discord のサーバーでの名前です（変えてもかまいません）。</p>
+                    ) : (
+                    <>
                     <div className="py-5 last:pb-0">
                         <Field label={t('Password')} htmlFor="password" error={errors.password} required>
                             <Input id="password" type="password" name="password" autoComplete="new-password" required value={data.password} onChange={(e) => setData('password', e.target.value)} />
@@ -76,6 +82,8 @@ export default function RegisterComplete() {
                             <Input id="password_confirmation" type="password" name="password_confirmation" autoComplete="new-password" required value={data.password_confirmation} onChange={(e) => setData('password_confirmation', e.target.value)} />
                         </Field>
                     </div>
+                    </>
+                    )}
 
                     {fields.map((field) => (
                         <div key={field.id} className="py-5 last:pb-0">

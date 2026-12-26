@@ -1,0 +1,80 @@
+import { xsrfHeader } from '@/lib/csrf';
+
+/*
+ * priv8: SNS 全体の見た目の着替え（manager-look、App\Features\Priv8Look）。
+ * 最初の見た目はサーバーが <head> の <style id="priv8-look"> に書いてある。ここは、開いたままの画面を着替えさせ、試着の間だけ
+ * 下に「試着中」の帯を出す。設定がオフのサイトには <style> が無く、何もしない。
+ */
+type LookState = {
+    css: string;
+    scheme: 'dark' | 'light' | null;
+    trial: { title: string; group: number; message: number } | null;
+};
+
+let trying = false;
+
+const styleTag = () => document.getElementById('priv8-look');
+
+/** 着せる。明るさ（dark の印）は、見た目を着ている間だけ、その見た目に合わせる */
+export function wearLook(look: LookState): void {
+    const style = styleTag();
+    if (!style) return;
+    if (style.textContent !== look.css) style.textContent = look.css;
+    if (look.scheme) document.documentElement.dataset.look = look.scheme;
+    else delete document.documentElement.dataset.look;
+    window.dispatchEvent(new Event('priv8-look'));
+    trying = look.trial !== null;
+    drawBar(look.trial);
+}
+
+/** サーバーに聞いて着替える */
+export async function refreshLook(): Promise<void> {
+    if (!styleTag()) return;
+    const res = await fetch('/priv8/look', { headers: { Accept: 'application/json' }, credentials: 'same-origin' }).catch(() => null);
+    const look = res?.ok ? ((await res.json().catch(() => null)) as LookState | null) : null;
+    if (look) wearLook(look);
+}
+
+async function decide(trial: NonNullable<LookState['trial']>, index: number): Promise<void> {
+    await fetch(`/flow/${trial.group}/choices/${trial.message}`, {
+        method: 'POST',
+        headers: { ...xsrfHeader(), Accept: 'application/json', 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ index }),
+    }).catch(() => null);
+    await refreshLook();
+}
+
+function drawBar(trial: LookState['trial']): void {
+    document.getElementById('priv8-look-bar')?.remove();
+    // 頼んだ会話の中では、管理人の書き込みに同じボタンがある
+    if (!trial || window.location.pathname.startsWith('/flow')) return;
+    const bar = document.createElement('div');
+    bar.id = 'priv8-look-bar';
+    bar.setAttribute('role', 'status');
+    const label = document.createElement('span');
+    label.textContent = `試着中：${trial.title}`;
+    bar.append(label);
+    ['これにする', 'やめておく'].forEach((text, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = text;
+        button.addEventListener('click', () => {
+            bar.querySelectorAll('button').forEach((b) => (b.disabled = true));
+            void decide(trial, index);
+        });
+        bar.append(button);
+    });
+    document.body.append(bar);
+}
+
+/** 画面を移るたびに帯を合わせる。ほかの人が変えた見た目は、画面を移ったとき（1 分に 1 回まで）に届く */
+export function installLook(router: { on(event: 'navigate', callback: () => void): unknown }): void {
+    let asked = 0;
+    router.on('navigate', () => {
+        if (!styleTag()) return;
+        if (!trying && Date.now() - asked < 60_000) return;
+        asked = Date.now();
+        void refreshLook();
+    });
+}

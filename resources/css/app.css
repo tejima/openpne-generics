@@ -1,4 +1,10 @@
 @import 'tailwindcss';
+@import './priv8-flow.css';
+@import './priv8-pages.css';
+@import './priv8-forms.css';
+@import './priv8-maps.css';
+@import './priv8-stock.css';
+@import './priv8-login.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';

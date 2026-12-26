@@ -29,6 +29,7 @@ import { installSubmitKey } from '@/lib/submit-key';
 import { installReferrerPolicy } from '@/lib/referrer-policy';
 import { installRefreshOnReturn } from '@/lib/refresh-on-return';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
+import { installLook } from '@/lib/priv8-look';
 import { withUnreadPrefix } from '@/lib/unread-title';
 import { installTapPutsAway } from '@/lib/tap-puts-away';
 import { holdsUnsavedWriting, installUnsavedGuard } from '@/lib/unsaved-guard';
@@ -98,6 +99,8 @@ void createInertiaApp({
         // record already there when it arrives.
         installHistoryRestore();
         installRevalidateOnRestore(router);
+        // priv8: SNS 全体の見た目（manager-look）
+        installLook(router);
         installRefreshOnReturn(router, holdsUnsavedWriting);
         installLinkPreview(router);
         if (document.documentElement.hasAttribute('data-look-preview')) {

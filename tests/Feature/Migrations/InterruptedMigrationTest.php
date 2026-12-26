@@ -109,6 +109,9 @@ class InterruptedMigrationTest extends TestCase
         $migrations = [];
         foreach (glob(database_path('migrations/*.php')) ?: [] as $path) {
             $name = basename($path, '.php');
+            if (str_contains($name, 'priv8')) {
+                continue; // priv8: もう両方のサイトに流した
+            }
             if (strcmp($name, self::RELEASED) <= 0) {
                 continue;
             }

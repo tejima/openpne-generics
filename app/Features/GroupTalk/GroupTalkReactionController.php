@@ -26,7 +26,7 @@ class GroupTalkReactionController extends Controller
     public function store(Request $request, Group $group, GroupMessage $message, AddMessageReaction $action, ReactionAggregates $reactions): JsonResponse|RedirectResponse
     {
         $this->authorizeWrite($group, $message);
-        $emoji = ReactionResponse::emoji($request, (new StoreReactionRequest)->rules(), $message, $this->screen($group, $message));
+        $emoji = ReactionResponse::emoji($request, StoreReactionRequest::talkRules() /* priv8: Flow の全絵文字 */, $message, $this->screen($group, $message));
 
         try {
             $action($this->viewer(), $message, $emoji);

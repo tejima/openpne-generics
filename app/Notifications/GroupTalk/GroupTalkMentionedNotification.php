@@ -60,8 +60,14 @@ class GroupTalkMentionedNotification extends Notification implements FeatureNoti
         return $this->featureShouldSend($notifiable, $channel)
             && GroupTalkNotificationEligibility::canReceiveMention($notifiable, $this->group(), $this->author)
             // The author may have edited the mention out while this waited.
-            && $this->message->mentions()->where('member_id', $notifiable->getKey())->exists()
+            && $this->stillNames($notifiable)
             && ($channel !== 'database' || $this->stillUnread($notifiable));
+    }
+
+    /** priv8: 名前が本文に無い知らせ（Flow の返信）が、ここだけ言い直す */
+    protected function stillNames(Member $notifiable): bool
+    {
+        return $this->message->mentions()->where('member_id', $notifiable->getKey())->exists();
     }
 
     private function stillUnread(Member $notifiable): bool
@@ -93,7 +99,8 @@ class GroupTalkMentionedNotification extends Notification implements FeatureNoti
             'body' => $this->message->body,
             // Talk has no per-message screen, so the link is a place in the conversation; a message
             // deleted before the reader follows it lands them on the newest page.
-            'url' => route('group.talk.show', ['group' => $this->message->group_id, 'm' => $this->message->getKey()]),
+            // priv8: Flow のそのメッセージを開く（priv8-flow-notify-more、2026-12-23）
+            'url' => url('/flow/'.$this->message->group_id.'?m='.$this->message->getKey()),
         ]);
     }
 

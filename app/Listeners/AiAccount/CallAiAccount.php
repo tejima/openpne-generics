@@ -35,7 +35,8 @@ final class CallAiAccount
         $data = $row->data;
         $ofItsOwn = ($data['reason'] ?? null) === CommentReason::Reply->value;
         $call = match ($data['kind'] ?? null) {
-            'group_talk_mention' => [CallPlace::TalkMessage, $data['message_id'], $data['author_id'], $data['group_id']],
+            // priv8: Flow の返信の知らせ（reason = reply）は、handleTalkAnswer がもう呼んでいる
+            'group_talk_mention' => $ofItsOwn ? null : [CallPlace::TalkMessage, $data['message_id'], $data['author_id'], $data['group_id']],
             'direct_message_received' => [CallPlace::DirectMessage, $data['direct_message_id'], $data['sender_id']],
             'timeline_mentioned' => [CallPlace::TimelinePost, $data['post_id'], $data['author_id']],
             'timeline_replied' => $ofItsOwn ? [CallPlace::TimelinePost, $data['post_id'], $data['replier_id']] : null,

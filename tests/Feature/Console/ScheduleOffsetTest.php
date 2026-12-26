@@ -30,6 +30,15 @@ final class ScheduleOffsetTest extends TestCase
             'openpne:prune-notifications' => '50 23 * * *',
             'openpne:prune-link-cards' => '0 3 * * 1',
             'openpne:publish-home-issue' => '50 5 * * *',
+            // priv8: グループトークの議事録（05:30）
+            'priv8:docs-minutes' => '20 5 * * *',
+            'priv8:docs-prune-blank' => '30 5 * * *',
+            'priv8:flow-keep-volumes' => '35 5 * * *',
+            'priv8:docs-prune-trash' => '40 5 * * *',
+            'priv8:forms-notify' => '15 * * * *',
+            'priv8:flow-shifts-remind' => '25 * * * *',
+            // priv8: 決済待ちのまま残ったチケットの注文の後始末（5分おきなので、ずらしは効かない）
+            'priv8:tickets-release-stale' => '*/5 * * * *',
         ], $this->expressions());
     }
 

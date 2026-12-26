@@ -37,6 +37,18 @@ class ClassicLoginGadgetTest extends TestCase
             ->assertSee(route('register'), false); // registrationOpen flows through LoginFormData
     }
 
+    public function test_login_form_fills_the_address_a_link_names(): void
+    {
+        $this->makeGadget('contents', 'loginForm');
+
+        $this->get('/login?email=sns@example.com')
+            ->assertOk()
+            ->assertSee('value="sns@example.com"', false);
+        $this->get('/login?email[]=sns@example.com')
+            ->assertOk()
+            ->assertDontSee('value="sns@example.com"', false);
+    }
+
     public function test_free_area_gadget_is_public_on_the_login_page(): void
     {
         config(['openpne.security.operator_raw_html' => true]);

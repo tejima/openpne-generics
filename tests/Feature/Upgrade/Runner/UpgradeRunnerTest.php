@@ -328,7 +328,9 @@ class UpgradeRunnerTest extends TestCase
     {
         $targets = (new UpgradeRunner(new InsertSelectCompiler))->targetTables();
         // Holding an id nothing reads: an OAuth client's owner, which dynamic registration leaves empty.
-        $inert = ['oauth_clients'];
+        // priv8: priv8_discord_accounts.discord_user_id is Discord's own id, not a member's (its member_id is a foreign key).
+        // priv8: priv8_audit_logs.subject_id は当番の役目・枠などの番号で、人の番号ではない（人の 2 列は外部キー）
+        $inert = ['oauth_clients', 'priv8_discord_accounts', 'priv8_audit_logs'];
         $cleared = [(string) config('session.table'), 'registration_tokens', 'home_issue_items', ...UpgradeRunner::MEMBER_OWNED_TABLES, ...$inert];
         $missed = [];
 

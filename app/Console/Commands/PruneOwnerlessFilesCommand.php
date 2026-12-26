@@ -36,6 +36,7 @@ class PruneOwnerlessFilesCommand extends Command
         'group_topic_images' => 'file_id',
         'groups' => 'file_id',
         'link_cards' => 'image_file_id',
+        'priv8_wiki_files' => 'file_id', // priv8
         'member_covers' => 'file_id',
         'member_images' => 'file_id',
         'site_reactions' => 'file_id',

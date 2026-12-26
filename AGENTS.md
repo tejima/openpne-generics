@@ -4,6 +4,11 @@ OpenPNE is a community site built with Laravel. Members' pages come in two looks
 `resources/js`) and Classic (Blade, `resources/views`). The admin panel is React as well
 (`app/Admin`, `resources/js/admin`).
 
+- **Asked to install this** (「インストールして」「動かして」), without a server being named: follow
+  [.agents/skills/openpne-local/SKILL.md](.agents/skills/openpne-local/SKILL.md). It sets the site up on the
+  person's own computer with one command, and you stay on as its community manager. To change how the
+  site looks or works afterwards, follow
+  [.agents/skills/openpne-customize/SKILL.md](.agents/skills/openpne-customize/SKILL.md).
 - **Updating a site to a newer release**: follow
   [.agents/skills/updating-openpne/SKILL.md](.agents/skills/updating-openpne/SKILL.md).
 - **Changing the source of a site**: read [docs/changing-the-source.md](docs/changing-the-source.md)

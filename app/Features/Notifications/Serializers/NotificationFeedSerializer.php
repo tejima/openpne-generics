@@ -23,6 +23,7 @@ use App\Features\Notifications\NotificationTarget;
 use App\Features\Notifications\NotificationTargetType;
 use App\Features\Notifications\Queries\ListNotificationCenterRows;
 use App\Features\Notifications\ReactionRowActors;
+use App\Features\Priv8Notify\Priv8NotificationRows;
 use App\Features\Timeline\ReplyWindow;
 use App\Features\Timeline\TimelineAccess;
 use App\Models\Diary;
@@ -153,7 +154,8 @@ class NotificationFeedSerializer
             EventParticipationNotification::KIND => EventParticipationNews::fromRow($data)->newestId(),
             // About the reader's own accounts, so the row wears the reader's own face.
             OwnerDisclosure::NOTIFICATION => (int) $row->notifiable_id,
-            default => null,
+            // priv8 の種類（SNS ツールキットの @・アンケートの通知など）は App\Features\Priv8Notify\Priv8NotificationRows が答える
+            default => Priv8NotificationRows::handles($data['kind'] ?? null) ? Priv8NotificationRows::actorId($data) : null,
         };
     }
 
@@ -169,6 +171,10 @@ class NotificationFeedSerializer
      */
     public static function targetUrl(DatabaseNotification $row): ?string
     {
+        // priv8 の種類は、書いた時に決めた SNS の中のパスへ（読めるかは開いた先が確かめる。Priv8NotificationRows）
+        if (Priv8NotificationRows::handles($row->data['kind'] ?? null)) {
+            return Priv8NotificationRows::url($row->data);
+        }
         $target = NotificationTarget::of($row);
 
         // Which entity the row names is NotificationTarget's table; whether it still exists and the
@@ -258,6 +264,11 @@ class NotificationFeedSerializer
      */
     private static function label(DatabaseNotification $row, Collection $actors, array $reactions, NotificationPreview $preview): string
     {
+        // priv8 の種類（「〇〇さんが Stock『題』であなたを @ しました」「アンケート『…』が届きました」など）
+        if (Priv8NotificationRows::handles($row->data['kind'] ?? null)) {
+            return Priv8NotificationRows::label($row->data, MemberDisplayName::of($actors->get(self::actorId($row))));
+        }
+
         $reaction = $reactions[$row->getKey()] ?? null;
         if ($reaction !== null) {
             return NotificationKindLabel::reaction(
@@ -384,9 +395,14 @@ class NotificationFeedSerializer
         $viewer = Member::find($row->notifiable_id);
         $group = $message->group;
 
-        return $viewer !== null && $group !== null && GroupTalkAccess::canView($group, $viewer)
-            ? '/groups/'.$group->getKey().'/talk?m='.$message->getKey()
-            : null;
+        if ($viewer === null || $group === null || ! GroupTalkAccess::canView($group, $viewer)) {
+            return null;
+        }
+
+        // priv8: メンション・返信の通知（App\Features\Priv8Flow\FlowReplyNotification）は Flow のそのメッセージを開く（2026-12-23）
+        return ($row->data['kind'] ?? null) === 'group_talk_mention'
+            ? '/flow/'.$group->getKey().'?m='.$message->getKey()
+            : '/groups/'.$group->getKey().'/talk?m='.$message->getKey();
     }
 
     /**

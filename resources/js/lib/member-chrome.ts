@@ -301,7 +301,8 @@ const communityTabs = (active: 'browse' | 'joined' | 'topics' | 'events', units:
     ...(units.event ? [{ href: '/events', label: t('Events'), active: active === 'events' }] : []),
 ];
 
-const boardUnits = (props: Record<string, unknown>) => ({ topic: enabled(props, 'groupTopic'), event: enabled(props, 'groupEvent') });
+// priv8: with `priv8NavTrim` (config/priv8.php nav_trim) the group hub carries no topic or event tab; the boards stay reachable from each group.
+const boardUnits = (props: Record<string, unknown>) => ({ topic: enabled(props, 'groupTopic') && props.priv8NavTrim !== true, event: enabled(props, 'groupEvent') && props.priv8NavTrim !== true });
 
 export type SearchKind = 'diary' | 'timeline' | 'topic' | 'event' | 'group' | 'talk' | 'message';
 
@@ -652,6 +653,30 @@ const STATIC_CHROME: Record<string, Partial<Chrome>> = {
  * lands unclassified.
  */
 export const NO_CONTEXT_COMPONENTS: readonly string[] = [
+    // priv8: Discord 風のフローは、アプリの枠を使わず自分の左の列で場所を示す。
+    'priv8/flow',
+    // priv8: アンケート（/forms）は、アプリの枠を使わず自分の上のバーで場所を示す。
+    'forms/edit',
+    'forms/index',
+    'forms/show',
+    // priv8: マップ（/map）は、アプリの枠を使わず自分の上のバーで場所を示す。
+    'maps/index',
+    'maps/show',
+    // priv8: チケット（/tickets）も、アプリの枠を使わず自分の上のバーで場所を示す。
+    'tickets/index',
+    'tickets/manage',
+    'tickets/mine',
+    'tickets/show',
+    // priv8: SNS のトップページ（/）は、それ自体が出発点。
+    'priv8/top',
+    // priv8: AI 管理人の操作の記録は、メニューに出さず AI が URL を伝える単独のページ。
+    'priv8/ai-manager-log',
+    // priv8: お知らせのメールの案内は、通知の設定とメールから開く単独のページ（flow-announcements-proto）。
+    'priv8/flow-announcement-mail',
+    // priv8: 無料の AI の家は、部屋の並ぶ単独のページ。
+    'priv8/house',
+    // priv8: リンク集を書く画面は、トップのリンク集から開く管理者だけのページ。
+    'priv8/link-page',
     'dashboard',
     // The issue pages, a day or a month, are reached from their neighbours through their own band and foot.
     'home/issue',

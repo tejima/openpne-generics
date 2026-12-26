@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>基本3ページ レイアウト案</title>
+<!--
+  priv8-basic-pages-3d のレイアウト案（静的なモック。実装ではない）。
+  priv8 では /mockups/basic-pages で見られる（ログインしたメンバーだけ、routes/priv8.php）。
+  ?page=me | member | group で切り替える。
+  2ペイン（左にナビ、右に1列）。上から キービジュアル → 立体化（写真と人） → アクション（2026-12-03）。
+  スマホではナビを隠し、上と下のバーにする。
+-->
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Noto Sans JP", "Hiragino Sans", sans-serif; background: #f4f5f7; color: #1f2328; font-size: 14px; }
+  a { color: inherit; text-decoration: none; }
+  .frame { display: flex; max-width: 1040px; margin: 0 auto; }
+  .nav { width: 232px; flex-shrink: 0; padding: 20px 12px; border-right: 1px solid #e3e5e8; min-height: 100vh; position: sticky; top: 0; align-self: flex-start; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; padding: 0 8px 18px; }
+  .brand b { background: #2563eb; color: #fff; border-radius: 8px; width: 36px; height: 36px; display: grid; place-items: center; font-size: 15px; }
+  .nav a { display: flex; gap: 12px; padding: 10px 12px; border-radius: 10px; color: #4b5058; font-size: 15px; }
+  .nav a.on { background: #e8eaee; color: #111; font-weight: 600; }
+  .main { flex: 1; min-width: 0; padding: 24px 32px 60px; }
+  .col { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .card { background: #fff; border-radius: 18px; box-shadow: 0 1px 2px rgba(0,0,0,.05); overflow: hidden; }
+  /* スマホの上下のバー */
+  .topbar, .bottombar { display: none; }
+
+  /* 1. キービジュアル: 大きな写真に、弧で切り抜いた白い面と名前 */
+  .kv-photo { height: 300px; background-size: cover; background-position: center; position: relative; }
+  .kv-photo .ph { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.75); font-size: 13px; letter-spacing: .1em; }
+  .kv-body { position: relative; margin-top: -64px; background: #fff; border-radius: 50% 50% 0 0 / 64px 64px 0 0; padding: 22px 20px 18px; text-align: center; }
+  .kv-body h1 { font-size: 22px; display: inline-flex; align-items: center; gap: 8px; }
+  .kv-body h1 .on { width: 9px; height: 9px; border-radius: 50%; background: #22c55e; }
+  .kv-body .handle { color: #8a9099; font-size: 12px; margin-top: 2px; }
+  .kv-body .bio { margin-top: 10px; color: #3d434b; line-height: 1.7; }
+  .kv-body .sub { margin-top: 6px; color: #6b7280; font-size: 12px; }
+  .chips { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+  .chip { background: #f3f4f6; border-radius: 999px; padding: 3px 11px; font-size: 12px; color: #3d434b; }
+  .chip.accent { background: #eef2ff; color: #3730a3; }
+
+  /* 2. 立体化: 写真のタイルと、人の顔 */
+  .sec { padding: 16px 18px 18px; }
+  .sec h2 { font-size: 14px; display: flex; align-items: center; margin-bottom: 12px; }
+  .sec h2 .more { margin-left: auto; font-size: 12px; font-weight: 400; color: #8a9099; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tile { aspect-ratio: 16 / 9; border-radius: 8px; position: relative; overflow: hidden; color: #fff; font-size: 12px; font-weight: 600; }
+  .tile span { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 8px 6px; background: linear-gradient(transparent, rgba(0,0,0,.6)); }
+  .tile em { position: absolute; top: 6px; right: 6px; font-style: normal; font-size: 10px; background: #ef4444; border-radius: 999px; padding: 0 6px; }
+  .tile.photo span { display: none; }
+  .faces { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px 8px; justify-items: center; }
+  .face { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 22px; position: relative; }
+  .face.mutual { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #6366f1; }
+  .face em { position: absolute; bottom: -4px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 10px; white-space: nowrap; background: #1f2328; color: #fff; border-radius: 6px; padding: 0 5px; }
+  .legend { margin-top: 12px; font-size: 11px; color: #8a9099; }
+  .legend::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 2px #6366f1; margin-right: 6px; vertical-align: -1px; }
+
+  /* 3. アクション: 2列のタイル */
+  .actions h2 { gap: 8px; }
+  .actions h2 .mark { width: 20px; height: 20px; border-radius: 50%; background: #fde2e4; display: grid; place-items: center; font-size: 11px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .act { display: flex; align-items: center; gap: 12px; border: 1px solid #eceef1; border-radius: 12px; padding: 12px 14px; background: #fff; position: relative; }
+  .act .i { font-size: 20px; width: 26px; text-align: center; }
+  .act b { display: block; font-size: 14px; }
+  .act small { display: block; color: #8a9099; font-size: 11px; margin-top: 1px; }
+  .act .n { position: absolute; top: 10px; right: 10px; background: #ef4444; color: #fff; font-size: 10px; font-weight: 700; border-radius: 999px; padding: 0 6px; }
+  .act.main { background: #1f2328; border-color: #1f2328; color: #fff; }
+  .act.main small { color: #c9ccd1; }
+  .act.warn b { color: #b42318; }
+  .act.admin { border-style: dashed; }
+  .group-label { grid-column: 1 / -1; font-size: 11px; color: #8a9099; margin: 6px 2px 0; }
+
+  .switch { position: fixed; top: 12px; right: 16px; z-index: 20; display: flex; gap: 4px; background: #1f2328; border-radius: 999px; padding: 4px; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+  .switch a { color: #c9ccd1; padding: 5px 12px; border-radius: 999px; font-size: 13px; }
+  .switch a.on { background: #fff; color: #111; font-weight: 600; }
+
+  @media (max-width: 767px) {
+    .nav { display: none; }
+    .main { padding: 0 0 72px; }
+    .col { gap: 8px; }
+    .card { border-radius: 0; }
+    .kv-photo { height: 260px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 14px; background: #fff; position: sticky; top: 0; z-index: 10; font-size: 14px; }
+    .topbar .tabs { display: flex; gap: 22px; } .topbar .tabs b { position: relative; } .topbar .tabs b::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 4px; height: 4px; border-radius: 50%; background: #ef4444; }
+    .bottombar { display: flex; justify-content: space-around; align-items: center; position: fixed; left: 0; right: 0; bottom: 0; height: 56px; background: #fff; border-top: 1px solid #eceef1; font-size: 12px; z-index: 10; }
+    .switch { top: auto; bottom: 66px; right: 50%; transform: translateX(50%); }
+    .faces { gap: 12px 4px; }
+    .face { width: 56px; height: 56px; font-size: 19px; }
+    .act { padding: 10px 12px; gap: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="switch" id="switch"><a href="?page=me">マイページ</a><a href="?page=member">メンバー</a><a href="?page=group">グループ</a></div>
+<div class="frame">
+  <nav class="nav">
+    <div class="brand"><b>OP</b>priv8</div>
+    <a id="nav-me">🏠 マイページ</a>
+    <a>📰 新着</a>
+    <a>📖 日記</a>
+    <a id="nav-group">👥 グループ</a>
+    <a>📄 ストック</a>
+    <a>💬 チャット</a>
+    <a id="nav-member">🙂 フレンド</a>
+    <a>✉️ メッセージ</a>
+    <a>🔔 通知</a>
+  </nav>
+  <main class="main">
+    <div class="topbar"><span>☰</span><span class="tabs"><b>ホーム</b><span>グループ</span></span><span>🔔</span></div>
+    <div class="col" id="col"></div>
+    <div class="bottombar"><span>🔍 検索</span><span>🏠</span><span>🔔 通知</span></div>
+  </main>
+</div>
+<script>
+const C = ['#e0677a','#e08a4c','#d9a531','#5aa86b','#3f9bb5','#5b7ee5','#8a64d6','#c95fae','#6b7d8f','#3aa597','#d46a4f','#7c8f3a'];
+const ph = (i) => `linear-gradient(135deg, ${C[i % C.length]}, ${C[(i + 4) % C.length]})`;
+const kv = ({ seed, label, name, handle, bio, sub = '', chips }) => `
+  <section class="card">
+    <div class="kv-photo" style="background:${ph(seed)}"><span class="ph">${label}</span></div>
+    <div class="kv-body">
+      <h1>${name}${handle ? '<span class="on"></span>' : ''}</h1>
+      ${handle ? `<p class="handle">${handle}</p>` : ''}
+      <p class="bio">${bio}</p>
+      ${sub ? `<p class="sub">${sub}</p>` : ''}
+      <div class="chips">${chips.map((c) => `<span class="chip${c.startsWith('!') ? ' accent' : ''}">${c.replace(/^!/, '')}</span>`).join('')}</div>
+    </div>
+  </section>`;
+const tiles = (title, more, list, cls = '') => `
+  <section class="card sec"><h2>${title}<a class="more">${more} ›</a></h2>
+    <div class="tiles">${list.map(([n, i, badge]) => `<div class="tile ${cls}" style="background:${ph(i)}">${badge ? `<em>${badge}</em>` : ''}<span>${n}</span></div>`).join('')}</div>
+  </section>`;
+const faces = (title, more, list, legend) => `
+  <section class="card sec"><h2>${title}<a class="more">${more} ›</a></h2>
+    <div class="faces">${list.map(([n, i, mutual, badge]) => `<div class="face${mutual ? ' mutual' : ''}" style="background:${C[i % C.length]}" title="${n}">${n[0]}${badge ? `<em>${badge}</em>` : ''}</div>`).join('')}</div>
+    ${legend ? `<p class="legend">${legend}</p>` : ''}
+  </section>`;
+const actions = (items) => `
+  <section class="card sec actions"><h2><span class="mark">✦</span>アクション</h2>
+    <div class="grid">${items.map((a) => typeof a === 'string'
+      ? `<p class="group-label">${a}</p>`
+      : `<a class="act ${a.cls ?? ''}">${a.n ? `<span class="n">${a.n}</span>` : ''}<span class="i">${a.i}</span><span><b>${a.t}</b><small>${a.s}</small></span></a>`).join('')}</div>
+  </section>`;
+const people = ['山田花子','鈴木一郎','高橋さくら','田中健','伊藤みどり','渡辺誠','中村あや','小林大地','加藤ゆい','吉田翔'];
+
+const pages = {
+  me: () => [
+    kv({ seed: 3, label: 'キービジュアル（自分で選んだ写真）', name: '佐藤太郎', handle: '@taro', bio: '週末は釣りとキャンプ。本は SF が多めです。', chips: ['🎣 釣り', '🏕️ キャンプ', '📚 SF', '🔥 焚き火'] }),
+    tiles('所属しているグループ', 'すべて見る', [['週末釣りクラブ', 0, '3'], ['読書会', 4], ['キャンプと山歩き', 7, '1'], ['自己紹介', 2], ['おうちごはん', 9], ['お知らせ', 5]]),
+    faces('関わりのある人たち', 'すべて見る', people.map((n, i) => [n, i])),
+    tiles('写真', 'すべて見る', [['', 1], ['', 6], ['', 10]], 'photo'),
+    actions([
+      { i: '✏️', t: '日記を書く', s: 'いまのことを残す', cls: 'main' }, { i: '📄', t: 'ストック', s: '自分のページ 12', },
+      { i: '💬', t: 'チャット', s: 'グループで話す', n: 4 }, { i: '✉️', t: 'DM', s: '個別のメッセージ', n: 1 },
+      { i: '📰', t: '新着', s: 'きのうのできごと' }, { i: '📖', t: '日記', s: '自分の日記 24' },
+      { i: '👤', t: 'プロフ', s: 'プロフィールを編集' }, { i: '⚙️', t: '設定', s: 'メール・通知など' },
+    ]),
+  ].join(''),
+
+  member: () => [
+    kv({ seed: 0, label: 'キービジュアル（その人の写真）', name: '山田花子', handle: '@hanako', bio: '釣りクラブの道具係。おいしいおにぎりの研究をしています。', sub: 'あなたとフレンド ・ 共通のフレンド 5人 ・ 同じグループ 3', chips: ['🎣 フライ', '🍙 おにぎり', '📷 写真'] }),
+    tiles('所属しているグループ', 'すべて見る', [['週末釣りクラブ', 0], ['おうちごはん', 9], ['自己紹介', 2], ['カメラ部', 6], ['朝ラン', 3]]),
+    faces('関わりのある人たち', 'すべて見る', people.slice(1).map((n, i) => [n, i + 1, i < 5]), 'あなたのフレンドでもある人'),
+    tiles('写真', 'すべて見る', [['', 2], ['', 8], ['', 11]], 'photo'),
+    actions([
+      { i: '✉️', t: 'DM', s: '個別にメッセージ', cls: 'main' }, { i: '💬', t: 'チャット', s: '1対1で話す' },
+      { i: '📖', t: '日記', s: '日記を読む 38' }, { i: '🕒', t: 'タイムライン', s: '投稿を見る 112' },
+      { i: '📄', t: 'ストック', s: '見られるページ 2' }, { i: '👤', t: 'プロフ', s: 'プロフィールを見る' },
+      { i: '👥', t: 'グループ', s: '所属グループを見る' }, { i: '🖼️', t: '写真', s: '写真を見る' },
+    ]),
+  ].join(''),
+
+  group: () => [
+    kv({ seed: 4, label: 'キービジュアル（グループの写真）', name: '週末釣りクラブ', bio: '週末に近場の川や海へ。初心者も道具なしで歓迎です。釣った魚はみんなで食べます。', sub: 'メンバー 12人 ・ あなたのフレンド 4人が参加 ・ アウトドア', chips: ['🎣 釣り', '🐟 料理', '🚗 相乗り'] }),
+    faces('メンバー', '12人すべて', people.map((n, i) => [n, i, [0, 2, 5, 8].includes(i), i === 0 ? '管理者' : i === 1 ? '副' : '']), 'あなたのフレンド'),
+    tiles('写真', 'すべて見る', [['', 0], ['', 5], ['', 9], ['', 3], ['', 7], ['', 1]], 'photo'),
+    tiles('同じカテゴリーのグループ', 'すべて見る', [['キャンプと山歩き', 7], ['朝ラン', 3], ['カメラ部', 6]]),
+    actions([
+      { i: '#', t: 'フロー', s: 'みんなで話す', n: 3, cls: 'main' }, { i: '📄', t: 'ストック', s: 'グループのページ 8' },
+      { i: '📌', t: 'トピック', s: '話題ごとに 5' }, { i: '📅', t: 'イベント', s: '次は 12/14' },
+      { i: '👥', t: 'メンバー', s: '一覧を見る 12' }, { i: 'ℹ️', t: 'このグループ', s: '紹介・参加のしかた' },
+      'メンバーとして',
+      { i: '🚪', t: '退会する', s: 'このグループを抜ける', cls: 'warn' }, { i: '🔕', t: '通知', s: 'フローをミュート' },
+      '管理（管理者だけに出る）',
+      { i: '✏️', t: '編集', s: '名前・写真・紹介', cls: 'admin' }, { i: '🛡️', t: 'メンバー管理', s: '承認待ち 1', cls: 'admin', n: 1 },
+    ]),
+  ].join(''),
+};
+
+const params = new URLSearchParams(location.search);
+const page = pages[params.get('page')] ? params.get('page') : 'me';
+document.getElementById('col').innerHTML = pages[page]();
+document.getElementById(`nav-${page}`).classList.add('on');
+document.querySelector(`#switch a[href="?page=${page}"]`).classList.add('on');
+// PNG の書き出しでは切り替えを隠す
+if (params.has('shot')) {
+    document.getElementById('switch').remove();
+    document.querySelector('.bottombar').style.position = 'static';
+}
+</script>
+</body>
+</html>

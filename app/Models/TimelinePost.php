@@ -112,6 +112,11 @@ class TimelinePost extends Model
      */
     public function linkableTags(): Collection
     {
+        // priv8: `#` names a group there, so tag links are off unless config('priv8.hashtags').
+        if (! config('priv8.hashtags')) {
+            return $this->tags->take(0);
+        }
+
         return $this->tags;
     }
 }

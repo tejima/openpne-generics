@@ -16,13 +16,15 @@ use App\Support\Database\SearchCollation;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 /** @extends AdminList<Group> */
 final class GroupList extends AdminList
 {
     protected function query(): Builder
     {
-        return Group::query()->with(['category:id,name', 'managers.member:id,name'])->withCount('members');
+        // priv8: 管理者自身のものも含めて、プライベートチャンネルは出さない（App\Features\Priv8PrivateChannel）
+        return Group::query()->whereNotIn('groups.id', DB::table('priv8_private_channels')->select('group_id'))->with(['category:id,name', 'managers.member:id,name'])->withCount('members');
     }
 
     protected function searches(): array

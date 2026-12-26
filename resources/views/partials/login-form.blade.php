@@ -12,7 +12,7 @@
             <table>
                 <tr>
                     <th><label for="authMailAddress_mail_address">{{ __('Mail Address') }}</label></th>
-                    <td><input type="email" id="authMailAddress_mail_address" name="email" value="{{ old('email') }}"
+                    <td><input type="email" id="authMailAddress_mail_address" name="email" value="{{ old('email', is_string(request()->query('email')) ? request()->query('email') : '') }}"
                                autocomplete="email" autofocus required></td>
                 </tr>
                 <tr>

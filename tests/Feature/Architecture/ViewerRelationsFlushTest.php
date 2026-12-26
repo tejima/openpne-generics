@@ -41,6 +41,14 @@ class ViewerRelationsFlushTest extends TestCase
         'Features/Timeline/Actions/ResolveMentions.php',
         // The relation definitions themselves.
         'Models/Member.php',
+        // priv8: read group_members to check who may write to a group; write Stock pages, forms and maps.
+        'Features/Priv8Forms/FormController.php',
+        'Features/Priv8Maps/Actions/CreateOrgChartSample.php',
+        // priv8: lists a group's members for the manager's reader; writes only its own queue.
+        'Features/Priv8Manager/Reader/ManagerReader.php',
+        // priv8: House reads group_members to decide who may see it; MoveIn writes the mute flag there (joining goes through GroupOperator).
+        'Features/Priv8House/House.php',
+        'Features/Priv8House/MoveIn.php',
     ];
 
     /**

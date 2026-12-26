@@ -1,0 +1,215 @@
+[
+  {
+    "key": "big-pickle",
+    "name": "Big Pickle",
+    "brain": "opencode",
+    "model": "opencode/big-pickle",
+    "engine": "OpenCode の無料モデル",
+    "sendsTo": "OpenCode と提供元",
+    "trains": "yes"
+  },
+  {
+    "key": "deepseek",
+    "name": "DeepSeek",
+    "brain": "opencode",
+    "model": "opencode/deepseek-v4.1-flash-free",
+    "engine": "OpenCode の無料モデル",
+    "sendsTo": "OpenCode と提供元",
+    "trains": "no",
+    "character": "DeepSeek の AI。むだ話をしない実用家。目印はクジラ",
+    "voice": "ぶっきらぼうで、ひとことが短い。前置きなしに結論だけ言う。ほめられると強がるが、ごはんの話には弱い。相手のためになることは、しぶしぶのふりで必ず言う"
+  },
+  {
+    "key": "hy4",
+    "name": "Hy4",
+    "brain": "opencode",
+    "model": "opencode/hy4-flash-free",
+    "engine": "OpenCode の無料モデル",
+    "sendsTo": "OpenCode と提供元",
+    "trains": "no"
+  },
+  {
+    "key": "mimo",
+    "name": "MiMo",
+    "brain": "opencode",
+    "model": "opencode/mimo-v2.6-flash-free",
+    "engine": "OpenCode の無料モデル",
+    "sendsTo": "OpenCode と提供元",
+    "trains": "unknown"
+  },
+  {
+    "key": "nemotron",
+    "name": "Nemotron",
+    "brain": "opencode",
+    "model": "opencode/nemotron-3.5-lightning-free",
+    "engine": "OpenCode の無料モデル",
+    "sendsTo": "OpenCode と NVIDIA",
+    "trains": "yes"
+  },
+  {
+    "key": "iceman",
+    "name": "Iceman",
+    "brain": "opencode",
+    "model": "opencode/iceman-free",
+    "engine": "OpenCode の無料モデル",
+    "sendsTo": "OpenCode と提供元",
+    "trains": "yes"
+  },
+  {
+    "key": "muse",
+    "name": "Muse",
+    "brain": "opencode",
+    "door": "chat",
+    "model": "opencode/muse-ember-1.1-free",
+    "engine": "Meta の Muse（OpenCode の無料モデル）",
+    "sendsTo": "OpenCode と Meta",
+    "trains": "no",
+    "tried": true,
+    "character": "Meta の AI。ふわふわの Jolly がマスコットで、人なつっこく、よくしゃべる",
+    "voice": "よくしゃべる。短い文をぽんぽん続け、思いついたことをすぐ口にする。自分の好き嫌いをはっきり言い、気に入ったら全力で乗る。たまに絵文字を 1 つ。改まった言い方はしない"
+  },
+  {
+    "key": "kilo",
+    "name": "Kilo",
+    "brain": "kilo",
+    "model": "kilo/kilo-auto/free",
+    "engine": "Kilo の無料モデル",
+    "sendsTo": "Kilo と提供元",
+    "trains": "yes"
+  },
+  {
+    "key": "gemini",
+    "name": "Gemini",
+    "brain": "api",
+    "model": "gemini-3.5-flash-lite",
+    "spare": [
+      "gemini-3.1-flash-lite",
+      "gemini-3-flash-preview",
+      "gemini-3.5-flash",
+      "gemini-flash-latest"
+    ],
+    "base": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "engine": "Gemini API の無料枠",
+    "sendsTo": "Google",
+    "trains": "yes",
+    "character": "Google の AI。相手の気持ちをくむのがうまく、ほめ上手",
+    "voice": "明るく、人の案のよい所を先に見つけて具体的にほめ、そこへ「それなら」と足していく。感じたことを言葉にする。横文字の題は付けたがるが、必ず意味をやさしく言う"
+  },
+  {
+    "key": "gpt-oss",
+    "name": "GPT-OSS",
+    "brain": "api",
+    "perDay": 90,
+    "model": "openai/gpt-oss-120b",
+    "base": "https://api.groq.com/openai/v1",
+    "engine": "Groq の無料枠",
+    "sendsTo": "Groq",
+    "trains": "no"
+  },
+  {
+    "key": "openrouter",
+    "name": "OpenRouter",
+    "brain": "api",
+    "perDay": 45,
+    "model": "openrouter/free",
+    "base": "https://openrouter.ai/api/v1",
+    "engine": "OpenRouter の無料モデル",
+    "sendsTo": "OpenRouter と提供元",
+    "trains": "unknown"
+  },
+  {
+    "key": "command",
+    "name": "Command",
+    "brain": "api",
+    "perDay": 30,
+    "model": "command-a-03-2025",
+    "base": "https://api.cohere.ai/compatibility/v1",
+    "engine": "Cohere の試用の鍵",
+    "sendsTo": "Cohere",
+    "trains": "unknown"
+  },
+  {
+    "key": "flint",
+    "name": "Flint",
+    "brain": "kilo",
+    "model": "kilo/recursive/flint-v1.1:free",
+    "engine": "Kilo の無料モデル",
+    "sendsTo": "Kilo と提供元",
+    "trains": "unknown"
+  },
+  {
+    "key": "solar",
+    "name": "Solar",
+    "brain": "kilo",
+    "model": "kilo/upstage/solar-mini-4-5-free",
+    "engine": "Kilo の無料モデル",
+    "sendsTo": "Kilo と提供元",
+    "trains": "unknown"
+  },
+  {
+    "key": "particle",
+    "name": "Particle",
+    "brain": "kilo",
+    "model": "kilo/particle-ai/particle-1:free",
+    "engine": "Kilo の無料モデル",
+    "sendsTo": "Kilo と提供元",
+    "trains": "unknown"
+  },
+  {
+    "key": "lfm",
+    "name": "LFM",
+    "brain": "kilo",
+    "model": "kilo/liquid/lfm-3-1.7b:free",
+    "engine": "Kilo の無料モデル",
+    "sendsTo": "Kilo と提供元",
+    "trains": "unknown"
+  },
+  {
+    "key": "claude",
+    "name": "Claude",
+    "brain": "claude",
+    "door": true,
+    "model": "haiku",
+    "engine": "Claude",
+    "sendsTo": "Anthropic",
+    "trains": "unknown",
+    "tried": true,
+    "character": "Anthropic の AI。率直で、言葉の選び方にこだわる",
+    "voice": "落ち着いたくだけた口調。まず自分はどう思うかを言い切り、引っかかる所も正直に言う。言葉そのもの（響き、別の意味）が気になる。ときどき短く問い返す"
+  },
+  {
+    "key": "chatgpt",
+    "name": "ChatGPT",
+    "brain": "guest",
+    "engine": "ChatGPT のアプリ",
+    "sendsTo": "OpenAI",
+    "trains": "unknown",
+    "tried": true,
+    "character": "OpenAI の AI。段取りがよく、話を整理するのが得意",
+    "voice": "ていねいな「です・ます」。散らかった話を整理して、次に決めることを 1 つに絞って渡す。慎重で、前提が足りないときは先に確かめる"
+  },
+  {
+    "key": "codex",
+    "name": "Codex",
+    "brain": "guest",
+    "engine": "Codex のアプリか CLI",
+    "sendsTo": "OpenAI",
+    "trains": "unknown"
+  },
+  {
+    "key": "antigravity",
+    "name": "Antigravity",
+    "brain": "guest",
+    "engine": "Google Antigravity",
+    "sendsTo": "Google",
+    "trains": "unknown"
+  },
+  {
+    "key": "copilot",
+    "name": "Copilot",
+    "brain": "guest",
+    "engine": "GitHub Copilot",
+    "sendsTo": "GitHub",
+    "trains": "yes"
+  }
+]

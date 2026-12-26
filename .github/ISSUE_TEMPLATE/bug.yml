@@ -1,73 +1,76 @@
-name: Bug report
-description: Something in a running site that does not work as it should.
+name: 不具合の報告
+description: 動いているサイトで、思ったとおりに動かないところがある
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        For a site you run that does something wrong, a failed upgrade from OpenPNE 3 included. A site that would not install or update has its own form, and a problem with a site you use but do not run goes to its operator. English or Japanese, either is fine.
+        自分で動かしているサイトの不具合は、ここに書いてください。インストールや更新ができないときは、別のフォームがあります。使っているだけのサイトの問題は、そのサイトの運営者に知らせてください。*English is fine too.*
 
-        This issue is public. Before pasting output or a log, take out:
+        この Issue は誰でも読めます。出力やログを貼る前に、次のものを消してください。
 
-        - registration, invitation and password-reset links (anyone who opens one can use it), and sign-in codes: `openpne:member:invite` prints a link, and a site whose mail goes to the log writes whole messages there;
-        - `APP_KEY`, passwords and tokens;
-        - anything about your members.
+        - 登録・招待・パスワードの再設定のリンク（開いた人が使えてしまいます）と、ログインの確認コード
+        - `APP_KEY`、パスワード、トークン
+        - メンバーの情報
 
-        A security problem goes to the [private report form](https://github.com/openpne/openpne/security/advisories/new), not here.
-  - type: input
-    id: version
-    attributes:
-      label: OpenPNE version
-      description: The release, from the archive's name or its `RELEASE` file, or the commit (`git rev-parse --short HEAD`).
-      placeholder: 4.0.0-alpha.1
-    validations:
-      required: true
-  - type: dropdown
-    id: area
-    attributes:
-      label: Where
-      options:
-        - Member pages, Modern
-        - Member pages, Classic
-        - Admin panel
-        - Command line (artisan)
-        - MCP
-        - Upgrade from OpenPNE 3
-        - Something else
-  - type: textarea
-    id: steps
-    attributes:
-      label: Steps to reproduce
-      description: From a page or a command anyone can reach, one step a line.
-    validations:
-      required: true
+        脆弱性は、ここではなく [非公開の報告フォーム](https://github.com/tejima/openpne-generics/security/advisories/new) へ。
   - type: textarea
     id: happened
     attributes:
-      label: What happened
+      label: 起きたこと
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: What you expected
+      label: こうなってほしかったこと
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現の手順
+      description: 開いた画面や打ったコマンドを、1 行に 1 つずつ。
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 場所
+      options:
+        - Flow
+        - Stock
+        - Map
+        - Form
+        - Tickets
+        - AI の管理人・AI の家
+        - 日記・グループなど、もとからある画面（Modern）
+        - 日記・グループなど、もとからある画面（Classic）
+        - 管理画面
+        - コマンド（artisan）
+        - MCP
+        - そのほか
+  - type: input
+    id: version
+    attributes:
+      label: コミット
+      description: "`git rev-parse --short HEAD` の結果"
+      placeholder: 1a2b3c4d
     validations:
       required: true
   - type: input
     id: browser
     attributes:
-      label: Browser and device
-      description: For a problem on a page.
-      placeholder: Safari on iOS 26
+      label: ブラウザと端末
+      description: 画面の不具合のとき。
+      placeholder: iPhone の Safari（iOS 26）
   - type: input
     id: environment
     attributes:
-      label: PHP, database and web server
-      description: With their versions, when the problem may depend on them.
-      placeholder: PHP 8.5, MySQL 8.4, nginx with PHP-FPM
+      label: PHP・データベース・Web サーバー
+      description: 関係しそうなとき、バージョンも。
+      placeholder: PHP 8.5、SQLite、nginx
   - type: textarea
     id: log
     attributes:
-      label: Log
-      description: The last lines of the newest `storage/logs/laravel-*.log` (read as the user the site runs as), when a page answered 500 or a command failed. Take out any mail message and any link in them.
+      label: ログ
+      description: 500 エラーやコマンドの失敗のとき、いちばん新しい `storage/logs/laravel-*.log` の最後の数行。メールの本文とリンクは消してください。
       render: text

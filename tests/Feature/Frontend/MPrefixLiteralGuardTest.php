@@ -24,6 +24,9 @@ class MPrefixLiteralGuardTest extends TestCase
     private const ALLOWLIST = [
         'routes/web.php',
         'tests/Feature/Compat/MPrefixRedirectTest.php',
+        // priv8: 短い URL（/m{id}・/g{id}）は Discord・QR コードに貼るための priv8 の決まり（2026-12-20 例外と決めた）
+        'app/Features/Priv8Nav/NavMenu.php',
+        'app/Support/GroupTags.php',
     ];
 
     public function test_no_m_prefix_literal_outside_the_allowlist(): void

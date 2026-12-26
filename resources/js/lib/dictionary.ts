@@ -1,5 +1,8 @@
+import { withPriv8Wording } from '@/lib/priv8-wording';
+
 /** Eager, so the first paint has the text: a lazy glob would show the English keys and then swap. */
-const dictionaries = import.meta.glob<Record<string, string>>('/lang/*.json', { eager: true, import: 'default' });
+// priv8: 呼び名の試し（lib/priv8-wording）
+const dictionaries = withPriv8Wording(import.meta.glob<Record<string, string>>('/lang/*.json', { eager: true, import: 'default' }));
 
 /**
  * A key without an entry is said in English and never in the site's default locale: `en` is the fallback, and

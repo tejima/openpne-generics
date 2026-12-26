@@ -2,6 +2,7 @@
 
 namespace App\Features\Reactions;
 
+use App\Features\Priv8Flow\ReactionEmoji;
 use App\Models\SiteReaction;
 use App\Support\Feature;
 use Illuminate\Database\Eloquent\Collection;
@@ -96,5 +97,15 @@ final class ReactionVocabulary
     private static function enabled(): Collection
     {
         return SiteReaction::query()->where('is_enabled', true)->orderBy('sort_order')->orderBy('id')->get();
+    }
+
+    /**
+     * priv8: 付けてよい絵文字。上の8個に、Flow の絵文字の一覧（検索つき）の全部を足す（priv8-flow-emoji-picker）。
+     *
+     * @return list<string>
+     */
+    public static function accepted(): array
+    {
+        return array_values(array_unique([...self::all(), ...ReactionEmoji::all()]));
     }
 }

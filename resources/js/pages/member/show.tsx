@@ -12,6 +12,7 @@ import { MemberActions, type MemberActionsProfile } from './member-actions';
 import { PeopleGrid } from '@/components/sections/people-grid';
 import { type HomePhoto, PhotoGrid } from '@/components/sections/photo-grid';
 import { ProfileHeader, type HeaderProfile } from '@/components/sections/profile-header';
+import { MemberBasicPage } from '../priv8/basic-page';
 
 export interface MemberPageProfile extends HeaderProfile, MemberActionsProfile {
     age: number | null;
@@ -28,8 +29,13 @@ interface MemberShowProps extends PageProps {
     recentDiaries: DiarySummary[];
 }
 
-/** Every deep link carries the owner's id, since these lists are theirs and not the viewer's. */
+// priv8: 基本3ページの「立体化」の画面（共有の priv8Page があるとき、pages/priv8/basic-page.tsx）
 export default function MemberShow() {
+    return usePage<PageProps & { priv8Page?: unknown }>().props.priv8Page ? <MemberBasicPage /> : <UpstreamMemberShow />;
+}
+
+/** Every deep link carries the owner's id, since these lists are theirs and not the viewer's. */
+function UpstreamMemberShow() {
     const t = useT();
     const { profile, fields, groups, friends, recentPhotos, recentDiaries, enabledFeatures } = usePage<MemberShowProps>().props;
 

@@ -195,6 +195,8 @@ class OpenPneServer extends Server
         $this->addMethod('events/poll', PollEvents::class);
         $this->addMethod('events/subscribe', SubscribeToEvents::class);
         $this->addMethod('events/unsubscribe', UnsubscribeFromEvents::class);
+        // priv8: 上の一覧（TOOLS）は上流のまま。足す道具と差し替えは App\Mcp\Servers\Priv8Tools にまとめる
+        $this->tools = Priv8Tools::added($this->tools);
     }
 
     protected function resolvedCapabilities(): array

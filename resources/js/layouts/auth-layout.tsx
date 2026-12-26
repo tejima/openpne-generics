@@ -2,6 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { BrandLockup } from '@/components/brand-lockup';
 import { LayoutHook } from '@/components/layout-hook';
+import { Priv8LoginPicture } from '@/components/priv8-login-picture';
 import { Heading } from '@/components/ui/heading';
 import { useT } from '@/lib/i18n';
 import { STANDARD_COLUMN } from '@/lib/member-column';
@@ -44,6 +45,7 @@ export function AuthLayout({ title, intro, width = 'standard', children }: AuthL
     // card below the fold.
     return (
         <div className="flex min-h-dvh flex-col items-center justify-center bg-(--look-page,var(--muted)) pt-safe-6 pr-safe-4 pb-safe-6 pl-safe-4 sm:pt-safe-12 sm:pb-safe-12">
+            <Priv8LoginPicture />
             <LayoutHook name="modern.auth_start" landmark />
             <header data-look="logo" className={cn('mb-6 flex w-full flex-col items-center gap-3', column)}>
                 <BrandLockup size="lg" nameClassName="max-w-full text-center break-words" />

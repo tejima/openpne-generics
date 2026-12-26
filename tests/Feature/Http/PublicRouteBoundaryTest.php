@@ -30,6 +30,8 @@ class PublicRouteBoundaryTest extends TestCase
         return [
             'home' => ['home'],
             'profile' => ['member.profile.show'],
+            // priv8: the short profile URL (/m{member}) is the same page
+            'profile short' => ['priv8.member.short'],
             'profile raw alias' => ['member.profile.raw_compat'],
             'file bytes' => ['file.show'],
             'thumbnail' => ['image.show'],

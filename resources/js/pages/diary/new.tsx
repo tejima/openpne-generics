@@ -13,6 +13,7 @@ import { Select } from '@/components/ui/select';
 import { Panel } from '@/components/ui/surface';
 import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
+import { prefillFromQuery } from '@/lib/priv8-prefill';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import type { PollDraft } from '@/lib/polls/types';
@@ -30,8 +31,9 @@ export default function DiaryNew({
     const t = useT();
     const format = initialComposeFormat(composeEditor, undefined);
     const { data, setData, post, errors, processing } = useForm({
-        title: '',
-        body: '',
+        // priv8: ?title= ・?body= で書きかけから始める（マップの「この場所の日記を書く」）
+        title: prefillFromQuery('title'),
+        body: prefillFromQuery('body'),
         visibility: defaultVisibility,
         images: [] as File[],
         poll: null as PollDraft | null,

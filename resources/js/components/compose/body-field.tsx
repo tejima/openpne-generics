@@ -4,6 +4,8 @@ import { MarkdownPreview } from '@/components/markdown-preview';
 import { Field } from '@/components/ui/field';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { FieldKitInsert } from '@/components/compose/priv8-kit-insert';
+import { HashTextarea } from '@/components/compose/priv8-hash-picker';
 import { useT } from '@/lib/i18n';
 import { composeEditorRowsMinHeight } from './editor-rows';
 import {
@@ -225,17 +227,10 @@ export function BodyField({
     return (
         <div className={FIELD_LAYOUT}>
             {labelNode}
-            <Textarea
-                ref={takeOver}
-                id={id}
-                required={required}
-                rows={rows}
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-                aria-invalid={error ? true : undefined}
-                aria-describedby={errorId}
-                className="col-span-full row-start-2"
-            />
+            {/* priv8: `#` offers groups and documents (HashTextarea). */}
+            <div className="col-span-full row-start-2">
+                <HashTextarea ref={takeOver} id={id} required={required} rows={rows} value={value} onChange={onChange} aria-invalid={error ? true : undefined} aria-describedby={errorId} />
+            </div>
             {methodNode}
             {errorNode}
             {missing && (
@@ -243,6 +238,10 @@ export function BodyField({
                     {t('The formatting buttons could not be loaded. Your text is kept, and you can go on with Markdown.')}
                 </p>
             )}
+            {/* priv8: a form, a map or a stock page, picked or made here (kit-insert, off by default). */}
+            <div className="col-span-full empty:hidden">
+                <FieldKitInsert fieldId={id} value={value} onChange={onChange} />
+            </div>
             <div className="col-span-full min-w-0 empty:hidden">
                 <MarkdownPreview body={value} enabled={format === 'markdown'} />
             </div>

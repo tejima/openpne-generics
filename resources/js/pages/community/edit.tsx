@@ -39,6 +39,10 @@ interface Choice {
 }
 
 interface EditProps extends PageProps {
+    /** priv8: アイコンの絵文字（1文字） */
+    priv8Icon?: string | null;
+    /** priv8: 表示の属性（App\\Features\\Priv8GroupFlags） */
+    priv8Flags?: { unlisted: boolean; on_top: boolean; on_profile: boolean; as_badge: boolean };
     group: EditCommunity | null; // null = create mode
     categories: { id: number; name: string }[];
     policies: Choice[];
@@ -50,7 +54,7 @@ interface EditProps extends PageProps {
 export default function CommunityEdit() {
     const t = useT();
     const confirm = useConfirm();
-    const { group, categories, policies, topicReadChoices, topicPostChoices, canDelete, enabledFeatures } = usePage<EditProps>().props;
+    const { group, categories, policies, topicReadChoices, topicPostChoices, canDelete, enabledFeatures, priv8Icon, priv8Flags } = usePage<EditProps>().props;
     const isEdit = group !== null;
 
     const form = useForm({
@@ -63,6 +67,13 @@ export default function CommunityEdit() {
         topic_post_authority: group?.topicPostAuthority ?? topicPostChoices[0]?.slug ?? 'members',
         image: null as File | null,
         remove_image: false,
+        // priv8: アイコンの絵文字（App\\Features\\Priv8GroupIcon）
+        priv8_icon: priv8Icon ?? '',
+        // priv8: 表示の属性（App\\Features\\Priv8GroupFlags）。新しいグループは一覧に出し、トップには出さない
+        priv8_unlisted: priv8Flags?.unlisted ?? false,
+        priv8_on_top: priv8Flags?.on_top ?? false,
+        priv8_on_profile: priv8Flags?.on_profile ?? true,
+        priv8_as_badge: priv8Flags?.as_badge ?? false,
     });
     useUnsavedGuard(form.isDirty);
     const image = useCroppedPick(form.data.image, (file) => form.setData('image', file), GROUP_PICTURE_CROP);
@@ -109,6 +120,11 @@ export default function CommunityEdit() {
                             value={form.data.name}
                             onChange={(e) => form.setData('name', e.target.value)}
                         />
+                    </Field>
+
+                    {/* priv8: Flow でチャンネル名の前の「#」の代わりに出る */}
+                    <Field label="アイコンの絵文字（1文字）" htmlFor="priv8_icon" error={(form.errors as Record<string, string | undefined>).priv8_icon}>
+                        <Input id="priv8_icon" type="text" maxLength={16} className="w-24 text-center" placeholder="🔥" value={form.data.priv8_icon} onChange={(e) => form.setData('priv8_icon', e.target.value)} />
                     </Field>
 
                     <Field label={t('Description (optional)')} htmlFor="description" error={form.errors.description}>
@@ -173,6 +189,24 @@ export default function CommunityEdit() {
                         />
                         {t('Notify admins when a member joins.')}
                     </label>
+
+                    {/* priv8: 表示の属性（App\\Features\\Priv8GroupFlags） */}
+                    <fieldset className="flex flex-col gap-2 text-sm text-foreground">
+                        <legend className="mb-1 text-sm">表示</legend>
+                        {(
+                            [
+                                ['priv8_unlisted', 'SNS のグループの一覧（検索・トップ）に出さない'],
+                                ['priv8_on_top', 'SNS のトップに出す'],
+                                ['priv8_on_profile', 'メンバーのプロフィールのグループの一覧に出す'],
+                                ['priv8_as_badge', 'メンバーのプロフィールに、アイコンの絵文字をバッジとして出す'],
+                            ] as const
+                        ).map(([key, label]) => (
+                            <label key={key} className="flex items-center gap-2">
+                                <Checkbox checked={form.data[key]} onChange={(e) => form.setData(key, e.target.checked)} />
+                                {label}
+                            </label>
+                        ))}
+                    </fieldset>
 
                     <Field label={t('Category')} htmlFor="group_category_id" error={form.errors.group_category_id}>
                         <Select

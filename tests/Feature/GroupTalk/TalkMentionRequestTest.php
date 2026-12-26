@@ -123,7 +123,8 @@ class TalkMentionRequestTest extends TalkTestCase
 
         $url = NotificationFeedSerializer::targetUrl($this->feedRow($target, $group, $message, $author));
 
-        $this->assertSame("/groups/{$group->getKey()}/talk?m={$message->getKey()}", $url);
+        // priv8: メンションの通知は Flow のそのメッセージを開く（priv8-flow-notify-more）
+        $this->assertSame("/flow/{$group->getKey()}?m={$message->getKey()}", $url);
     }
 
     public function test_a_deleted_message_resolves_to_no_target(): void

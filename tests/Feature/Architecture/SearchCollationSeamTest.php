@@ -19,6 +19,10 @@ class SearchCollationSeamTest extends TestCase
 {
     /** @var array<string, array<string, string>> file => a piece of the literal => why it may say "like" */
     private const ALLOWED = [
+        // priv8: 日記の本文に貼られたマップの URL を拾い直す（決まった文字列）
+        'app/Features/Priv8Maps/MapDiaryLinks.php' => [
+            "'like'" => 'a constant URL path (/map/), never member input',
+        ],
         'app/Features/Notifications/ConsumeNotificationRows.php' => [
             "'like'" => 'digits in a JSON text the application wrote',
         ],

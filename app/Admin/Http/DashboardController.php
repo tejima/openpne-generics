@@ -12,6 +12,7 @@ use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Group\Actions\CreateDefaultGroup;
 use App\Http\Controllers\Controller;
 use App\Models\Member;
+use App\Support\Priv8Emoji;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -34,7 +35,7 @@ final class DashboardController extends Controller
         }
 
         $name = $request->validate(
-            ['name' => ['required', 'string', 'max:64', Rule::unique('groups', 'name')]],
+            ['name' => ['required', 'string', 'max:64', Rule::unique('groups', 'name'), Priv8Emoji::rule()]],
             attributes: ['name' => __('Name')],
         )['name'];
         $group = $create($actor, $name);

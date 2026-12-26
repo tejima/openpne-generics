@@ -3,12 +3,15 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import '@/altcha';
 import { FlashMessage } from '@/components/flash-message';
 import { PasskeySignIn } from '@/components/passkey-sign-in';
+import { Priv8DiscordSignIn } from '@/components/priv8-discord-sign-in';
+import { Priv8InstallHint } from '@/components/priv8-install-hint';
 import { RichBody } from '@/components/rich-body';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { AuthLayout } from '@/layouts/auth-layout';
 import { useT } from '@/lib/i18n';
+import { loginEmailFromQuery } from '@/lib/login-email';
 import { passkeyOptionsAnswered } from '@/lib/passkeys';
 import type { PageProps } from '@/types';
 
@@ -26,7 +29,7 @@ export default function Login({ registrationOpen = false, captchaRequired = fals
     // sign-in screen ends silently on Modern.
     const { status, error } = usePage<PageProps>().props.flash;
     const { data, setData, post, processing, errors, reset } = useForm({
-        email: '',
+        email: typeof window === 'undefined' ? '' : loginEmailFromQuery(window.location.search),
         password: '',
         altcha: '',
     });
@@ -122,6 +125,10 @@ export default function Login({ registrationOpen = false, captchaRequired = fals
                 </Button>
 
                 <PasskeySignIn disabled={processing || waiting} />
+
+                {/* priv8: Discord でログイン（App\Features\Priv8DiscordLogin） */}
+                <Priv8DiscordSignIn />
+                <Priv8InstallHint />
 
                 {registrationOpen && (
                     <p className="text-center text-sm text-muted-foreground">

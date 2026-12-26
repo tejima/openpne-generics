@@ -32,7 +32,12 @@ class RawPaletteGuardTest extends TestCase
     }
 
     /** Screens still on raw palette; empty is the finished state, and an entry only exempts a new screen until it is tokenized. */
-    private const ALLOWLIST = [];
+    private const ALLOWLIST = [
+        // priv8: Discord のボタンは Discord の決まった色（白い字）を使う（2026-12-20 例外と決めた）
+        'components/priv8-discord-sign-in.tsx',
+        // priv8: AI の家は、部屋ごとに床の色を変えて見分ける（6 部屋ぶんの色の印は、共通の色に無い）
+        'pages/priv8/house.tsx',
+    ];
 
     /** @return list<string> */
     private function tsxFiles(): array

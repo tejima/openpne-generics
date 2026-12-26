@@ -91,6 +91,13 @@ test('the category is submitted under the key the server validates', () => {
             'image',
             'is_join_notification_enabled',
             'name',
+            // priv8: アイコンの絵文字（App\\Features\\Priv8GroupIcon）
+            'priv8_icon',
+            // priv8: 表示の属性（App\\Features\\Priv8GroupFlags）
+            'priv8_as_badge',
+            'priv8_on_profile',
+            'priv8_on_top',
+            'priv8_unlisted',
             'register_policy',
             'remove_image',
             'topic_post_authority',

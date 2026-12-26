@@ -1381,6 +1381,9 @@ Route::any('/m/{path?}', function (Request $request, string $path = '') {
     return redirect()->to($target.($query === null ? '' : '?'.$query), 308);
 })->where('path', '.*')->name('compat.m_prefix');
 
+// priv8: priv8 で足したルート（ドキュメント共有など）。
+require __DIR__.'/priv8.php';
+
 // A router-level 404 has no session, locale or Classic shell; routing it here makes it an ordinary
 // request. An OpenPNE 3 address in a spelling no route above takes is sent on from here.
 Route::fallback(fn (Request $request) => ($target = Openpne3Address::target($request)) !== null

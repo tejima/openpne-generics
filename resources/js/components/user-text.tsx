@@ -1,5 +1,5 @@
-import { Fragment } from 'react';
-import { BodyLink } from '@/components/body-link';
+import { GroupTagText } from '@/components/group-tag-text';
+import { BodyUrlLink } from '@/components/priv8-body-url-link';
 import { linkify } from '@/lib/linkify';
 
 /**
@@ -13,11 +13,13 @@ export function UserText({ text }: { text: string | null | undefined }) {
                 segment.type === 'url' ? (
                     // Always underlined, not hover-only: these sit inline in body prose, where a
                     // color-only link fails WCAG 1.4.1 (axe link-in-text-block).
-                    <BodyLink key={i} href={segment.href} className="break-all text-link underline">
+                    // priv8: a link to one of our forms, maps or pages shows as a card (BodyUrlLink).
+                    <BodyUrlLink key={i} href={segment.href} className="break-all text-link underline">
                         {segment.visible}
-                    </BodyLink>
+                    </BodyUrlLink>
                 ) : (
-                    <Fragment key={i}>{segment.value}</Fragment>
+                    // priv8: the text between URLs may carry `#group name` links.
+                    <GroupTagText key={i} text={segment.value} />
                 ),
             )}
         </>

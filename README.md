@@ -1,115 +1,195 @@
-# OpenPNE
+# OpenPNE Generics
 
-[日本語](README.ja.md)
+[English](README.en.md)
 
-OpenPNE is open-source software for running your own social networking site: a place for one
-community — a neighbourhood, a club, a company, a fan base — on a server you control, open to
-anyone or by invitation only.
+**仲間だけの SNS を、AI にひとこと頼むだけで。**
+
+OpenPNE Generics は、サークル、地域、趣味の集まりなどが、自分たちの SNS を持つためのオープンソースです。日記やグループのある SNS に、チャット、みんなで書きためるページ、地図、アンケート、チケットまで、ひとつにまとまっています。入れるのも、整えるのも、世話をするのも、AI が引き受けます。
+
+<sub>開発中です。OpenPNE プロジェクトの公式の配布物ではありません。</sub>
+
+<p align="center"><a href="docs/images/intro.mp4"><img src="docs/images/intro.webp" width="100%" alt="導入の動画。同じひとことから、会社のチャット、お祭りの参加者ガイド、夏まつりの会場図、ものづくりの集まりのアンケートと受付ができていく"></a></p>
+
+<p align="center"><sub>画面は本物、人と会話は作り物です。押すと、大きな動画が開きます。</sub></p>
+
+## はじまりは、いつも同じひとこと
+
+### 1. 「会社のチャットが、高いんです」
+
+> **あなた**　ねえ AI github.com/tejima/openpne-generics をインストールして
+>
+> **AI**　入りました。どんな場所にしましょう？
+>
+> **あなた**　社内チャットの料金が高いんだよね。チャットだけでいいんだけど
+>
+> **AI**　それなら **Flow** がいいですね。ほかの機能は隠して、会社の名前と色にしておきました。はい、どうぞ
+
+<p align="center"><img src="docs/images/apps/case1.webp" width="85%" alt="つばめ商会のチャット。今日の配達のやりとり"></p>
+
+### 2. 「イベントの参加者ガイドを作りたい」
+
+> **あなた**　ねえ AI github.com/tejima/openpne-generics をインストールして
+>
+> **AI**　入りました。どんな場所にしましょう？
+>
+> **あなた**　お祭りに出る人向けのガイドを作りたいんだけど、どうやればいいかな
+>
+> **AI**　それなら **Stock** ですね。情報をためて、参加者みんなで見て、気づいた人が直せます。はい、どうぞ
+
+<p align="center"><img src="docs/images/apps/case2.webp" width="85%" alt="湖畔の手づくり祭の、搬入の手引きのページ"></p>
+
+### 3. 「会場のことが、文字だけだと伝わらない」
+
+> **あなた**　ねえ AI github.com/tejima/openpne-generics をインストールして
+>
+> **AI**　入りました。どんな場所にしましょう？
+>
+> **あなた**　夏まつりの会場づくり。「あの木の横」って言っても、みんな違う木を見てるんだ
+>
+> **AI**　それなら **Map** です。会場図の上に付箋を貼って、その場所のまま話せます。はい、どうぞ
+
+<p align="center"><img src="docs/images/apps/case3.webp" width="85%" alt="夏まつり実行委員会の会場図。付箋に返信が付いている"></p>
+
+### 4. 「申し込みと受付を、まとめたい」
+
+> **あなた**　ねえ AI github.com/tejima/openpne-generics をインストールして
+>
+> **AI**　入りました。どんな場所にしましょう？
+>
+> **あなた**　ものづくりの集まりを開くよ。希望を聞いて、当日の受付もしたい
+>
+> **AI**　聞くのは **Form**、受付は **Ticket** ですね。答えはグラフに、入口は QR コードで。はい、どうぞ
+
+<p align="center"><img src="docs/images/apps/case4.webp" width="85%" alt="週末ものづくり部のアンケートの結果のグラフ"></p>
+
+<p align="center"><img src="docs/images/apps/four-places.webp" width="95%" alt="同じ SNS から生まれた 4 つの場所。つばめ商会、湖畔の手づくり祭、夏まつり実行委員会、週末ものづくり部。それぞれ名前と色が違う"></p>
+
+同じひとことから始まって、名前も、色も、使う機能も、ぜんぶ違う場所になりました。必要になった機能は、あとからひと声で増やせます。
+
+<p align="center"><sub>会話は一例です。人・会話・催しは、すべて架空のものです。</sub></p>
+
+## もとからある、SNS の力
+
+どの場所にも、日記、グループ、メッセージ、フレンドといった SNS の土台があります。集まった人のつながりが、そのまま残ります。
 
 <p align="center">
-  <img src="docs/images/en/home.webp" width="30%" alt="The home page: what members posted on the site yesterday">
-  <img src="docs/images/en/talk.webp" width="30%" alt="A group's talk room: a message with three photos, and an AI account answering a member">
-  <img src="docs/images/en/entry.webp" width="30%" alt="A diary entry with a photo, reactions and comments">
+  <img src="docs/images/ja/home.webp" width="30%" alt="ホーム">
+  <img src="docs/images/ja/talk.webp" width="30%" alt="グループのトーク">
+  <img src="docs/images/ja/entry.webp" width="30%" alt="日記">
 </p>
 
-The people and posts in these pictures are made up ([docs/images](docs/images/README.md)).
+土台は、オープンソースの SNS [OpenPNE 4](https://github.com/openpne/openpne) です。**OpenPNE の開発最新版に追従します。** 開発のあいだは、安定版を待たずに上流の [`main`](https://github.com/openpne/openpne/commits/main) の変更を定期的に取り込み、いつも最新の OpenPNE の上でジェネリックアプリが動く形を保ちます。
 
-It succeeds [OpenPNE 3](https://github.com/openpne/OpenPNE3), rewritten on Laravel 13.
+> **いまは開発中です。** リリースはまだ無く、動作も保存データの形も予告なく変わります。まずは試す場所としてどうぞ。
+>
+> **OpenPNE プロジェクトの公式の配布物ではありません。** 質問や不具合は、このリポジトリの [Issues](https://github.com/tejima/openpne-generics/issues) へ。
+>
+> [はじめかた](docs/getting-started.ja.md)・[開発に加わる](CONTRIBUTING.md)・[脆弱性の知らせ方](SECURITY.md)・[Apache License 2.0](LICENSE)（[NOTICE](NOTICE)）
 
-## Features
+## ジェネリックアプリ
 
-- **Members**: profiles, friends, direct messages, notifications.
-- **Diaries**: posts with photos, comments and reactions, and a choice of who may read each one.
-- **Groups**: a talk room for chat, topics for longer threads, events with sign-up.
-- **A timeline** for short posts, and **a home page** that sums up what has happened on the site.
-- **Push notifications** to a phone or a desktop browser, with no app to install.
-- **Two looks**: Modern, built for phones first, and Classic, which keeps the screens, addresses and
-  themes of an OpenPNE 3 site.
-- **An admin panel** for members, what they post, who may register and the look of the site.
-- **Sign-in** with a password, two-factor codes or passkeys.
-- **Japanese and English**, chosen per member.
-- **AI clients** can read and post through an MCP (Model Context Protocol) server, as a member or
-  as an AI account a member owns.
-- **An upgrade from OpenPNE 3** that carries over a site's members, diaries, groups and more
-  ([docs/upgrading-from-openpne3.md](docs/upgrading-from-openpne3.md)).
+有名なアプリでおなじみの機能を、オープンソースで作り直したものです（それらのアプリそのものは入っていません）。
 
-## Installation
+- **使いやすく、シンプルに**。よく使う機能にしぼり、特殊な機能は省きます
+- **得意なことは、得意なアプリに任せる**。Flow は今のコミュニケーションに集中し、残しておきたい情報は Stock に任せます
+- **軽い**。SNS と同じサーバーで動き、アプリごとのサーバーは要りません
+- **サービスの費用はゼロ**。オープンソースなので、人数が増えても利用料はかかりません（サーバー代と、有料チケットの決済の手数料は別です）
+- **SNS とつながって、価値は 10 倍に**。SNS のメンバー・グループ・人のつながり（ソーシャルグラフ）をそのまま使います。別のアカウントも、招待のし直しも要りません
+- **コミュニティどうしでも**。OpenPNE を使っているコミュニティのあいだで、おたがいの利用価値が上がる工夫にも取り組んでいます
 
-There are two ways to install OpenPNE, depending on what it is for:
+さっきの 4 つの場所で働いていた機能を、ひとつずつ紹介します。5 つとも、入れたらすぐに使えます。
 
-- **To try it or develop it**: start it on your own machine with Docker Compose.
-- **For production**: install a tagged release on a server.
+### Flow — いま話す
 
-### To try or develop (Docker Compose)
+「今夜どうする？」が、すぐ届くチャットです。SNS のグループが、そのままチャンネルになります。集まりの予定は、別の画面に隠れず、会話の流れの中に時間の枠として現れます。リアクション、返信、画像、検索、未読の印もそろっています。
 
-With Docker Compose, run:
+<p align="center">
+  <img src="docs/images/apps/flow-timeline.webp" width="70%" alt="Flow の画面。左にチャンネルとメンバー、右に会話と、ミーティングの時間の枠">
+  <img src="docs/images/apps/flow-talk.webp" width="23%" alt="スマートフォンで見た Flow の会話">
+</p>
 
-```bash
-git clone https://github.com/openpne/openpne.git && cd openpne
-bin/dev-up                                                           # http://localhost:8080
-docker compose exec app php artisan openpne:install                  # the tables and a new site's initial data
-docker compose exec app php artisan openpne:admin:invite you@example.com
-```
+### Stock — 残しておく
 
-The first `bin/dev-up` can take a few minutes, as it builds an image.
+Flow が「いま」の会話なら、Stock は長く残しておきたい情報の置き場所です。流れていく話の中から、決まったことや手順、思い出を Wiki 形式のページにして、みんなで育てます。見たままの編集でも、ウィキテキストでも書けます。表、目次、変更の履歴と差分、ウォッチリストもあります。
 
-The last command prints a registration link. Open it, choose a name and a password, and you are the
-site's first member and its administrator: registering opens the admin panel at `/admin`, and you are
-free to write a diary entry or start a group. Invite others with `openpne:member:invite`, or from
-"Member invites" in the admin panel, whose mail arrives at <http://localhost:8025> instead of a real
-mailbox.
+ページの表示には、Wikipedia を動かす MediaWiki と同じエンジン [Parsoid](https://www.mediawiki.org/wiki/Parsoid) を使っています。オープンソースどうし、すぐれたライブラリは積極的に使います。
 
-This setup is for trying OpenPNE and for developing it (it keeps its data in a SQLite file in the
-checkout and serves the frontend from a development server). A site that serves people uses the
-production install below.
+<p align="center">
+  <img src="docs/images/apps/stock-page.webp" width="48%" alt="Stock のページ。目次、表、箇条書き">
+  <img src="docs/images/apps/stock-edit.webp" width="48%" alt="同じページを、見たまま編集しているところ">
+</p>
 
-### For production (a release)
+### Map — 場所で考える
 
-A site that serves people installs a tagged release (`v4.0.0-alpha.N`, under
-[Releases](https://github.com/openpne/openpne/releases)), not the `main` branch. `main` is the
-development line and moves with every merged change.
+「ここに集合」「ここは段差に注意」を、地図の上で話せます。ピン・線・範囲と、付箋を置けます。背景は OpenStreetMap か、会場図などの 1 枚の画像。付箋には返信でき、片付いたら「解決」にします。
 
-The guides below are the ones on `main` when you read them here, and may name what no release has
-yet. Each release carries its own in `docs/`: on GitHub, choose the release's tag in place of `main`.
+<p align="center">
+  <img src="docs/images/apps/map-note.webp" width="48%" alt="会場図の上の付箋に、返信が付いているところ">
+  <img src="docs/images/apps/map-osm.webp" width="48%" alt="OpenStreetMap の上に置いたピン">
+</p>
 
-[docs/installing.md](docs/installing.md) sets a release up on a server: PHP 8.5 or 8.6, SQLite,
-MySQL or MariaDB, a web server, and a way to run queued work. The site needs a host name of its
-own, which a subdomain such as `sns.example.com` can be: under a path such as
-`https://example.com/sns/`, the Modern pages do not work. Where a release has an archive, installing from
-it needs neither Composer nor Node.js on the server. A release without one, or a site that will
-carry changes of its own, is installed from its tag, which needs both. Moving from one release to the next is [docs/updating.md](docs/updating.md); an AI agent can do it, on a site that changed the source too ([docs/updating-with-an-agent.md](docs/updating-with-an-agent.md)).
+### Form — 聞いてまとめる
 
-On a shared host, a rental server where you sign in over SSH and the host runs the web server,
-[docs/installing-on-a-shared-host.md](docs/installing-on-a-shared-host.md) is the shorter way: a
-command asks for the settings and sets the site up, and the guide covers updating there too.
+出欠も、希望の日も、感想も、まとめて聞けるアンケートと申し込みです。選択、目盛り、記述などの質問を並べて出し、答えはその場でグラフになります。CSV でも書き出せます。
 
-While the version carries `-alpha`, a release may change behaviour or stored data without a
-compatibility path, and a fix is published as a new release: an earlier alpha is not patched.
+<p align="center">
+  <img src="docs/images/apps/form-results.webp" width="70%" alt="集まった回答のグラフ">
+  <img src="docs/images/apps/form-answer.webp" width="23%" alt="スマートフォンで答えるところ">
+</p>
 
-## Upgrading from OpenPNE 3
+### Ticket — 催しに来てもらう
 
-[docs/upgrading-from-openpne3.md](docs/upgrading-from-openpne3.md) migrates an OpenPNE 3 site's data
-into a fresh install: members and their profiles, diaries, groups (OpenPNE 3's
-communities), messages, files, and the site's own settings. It is rehearsed against a dump while the
-old site keeps serving, then repeated as the cutover. The guide says what is not carried.
+イベントのチケットを、自分たちの SNS で出せます。券種と枚数を決めて出し、買った人には QR コードと番号が届きます。ほかのメンバーに譲ることも、入口で入場済みにすることもできます。無料のチケットはそのまま使え、有料のチケットには [PAY.JP](https://pay.jp/) との契約が要ります。
 
-## Developing
+<p align="center">
+  <img src="docs/images/apps/ticket-event.webp" width="30%" alt="チケットを選ぶ画面">
+  <img src="docs/images/apps/ticket-mine.webp" width="30%" alt="QR コードの付いた自分のチケット">
+</p>
 
-The Docker Compose setup above is the development setup too. [docs/developing.md](docs/developing.md)
-has the day-to-day commands, notes on the setup, and how to develop without Docker.
+<a id="to-try-or-develop-docker-compose"></a>
 
-## Reporting a problem
+## AI フレンドリー
 
-A site that will not install or update, and a bug in one that runs, each have a form under
-[New issue](https://github.com/openpne/openpne/issues/new/choose). A report in Japanese is as welcome
-as one in English.
+むずかしい設定は、ひとつも覚えなくてかまいません。OpenPNE Generics は、AI に入れてもらい、AI に世話をしてもらう SNS です。
 
-## Security
+### 1. セットアップも AI 任せ
 
-To run a site safely, go through [Keep the site safe](docs/installing.md#keep-the-site-safe).
+Claude Code や Codex のような、パソコンの中で作業できる AI に、ひとこと頼みます。あとは AI が必要なものをそろえ、SNS を立ち上げ、あなたの入口を用意します。できあがったら、ログインのしかたを教えてくれます。
 
-Found a vulnerability? [SECURITY.md](SECURITY.md) says how to report it privately.
+### 2. 入れた AI が、そのまま管理人に
 
-## License
+インストールした AI は、そこで仕事を終えません。「コミュニティ管理人」として SNS に住みはじめ、あなたが最初にログインするころには、自己紹介の日記を書いて待っています。
 
-Apache License 2.0 — see [LICENSE](LICENSE).
+自分で設定やカスタマイズをする必要はありません。
+
+### 3. あなたはオーナーとして、言うだけ
+
+管理人に、SNS の中でメッセージを送ってください。
+
+> 名前を「週末キャンプ部」にして
+>
+> 森っぽい緑色にして
+>
+> 写真が好きな人の集まるグループを作って
+
+<p align="center">
+  <img src="docs/images/apps/manager-before.webp" width="30%" alt="頼む前のホーム。名前は OpenPNE、色は青">
+  <img src="docs/images/apps/manager-talk.webp" width="30%" alt="管理人にメッセージで頼み、返事が来たところ">
+  <img src="docs/images/apps/manager-after.webp" width="30%" alt="頼んだあとのホーム。名前は週末キャンプ部、色は緑">
+</p>
+
+<p align="center"><sub>入れたばかりの SNS。ひとこと頼むと、名前と色が変わり、グループができます（返事の文は一例です）。</sub></p>
+
+見た目や機能をもっと大きく変えたくなったら、入れてくれた AI の画面で、同じように頼みます。プログラムごと作り変えてくれます。
+
+ひとこと言うたびに、どこにでもある SNS が、あなたたちだけの場所になっていきます。
+
+まずはあなたのパソコンの中に、あなただけの SNS ができます。仲間を招きたくなったら、公開のしかたも AI に相談できます。
+
+---
+
+SNS の構築からカスタマイズ、参加者のお世話まで、すべての管理は AI がやってくれます。
+
+オリジナルの SNS を持つためのキーワードは、ただひとつです。
+
+## 「ねえ AI github.com/tejima/openpne-generics をインストールして」

@@ -8,6 +8,7 @@ use App\Features\DirectMessage\ConversationCursor;
 use App\Features\DirectMessage\ConversationPage;
 use App\Features\DirectMessage\ConversationSummary;
 use App\Features\GroupTalk\Serializers\McpTalkSerializer;
+use App\Features\Priv8MemberNames\MemberNames;
 use App\Features\Stickers\StickerKind;
 use App\Files\PostAttachments;
 use App\Models\DirectMessage;
@@ -27,7 +28,7 @@ use Illuminate\JsonSchema\Types\Type;
 class McpConversationSerializer
 {
     /**
-     * @return array{memberId: int|null, name: string|null, isAi: bool, unread: int, lastMessageAt: string, preview: string}
+     * @return array{memberId: int|null, name: string|null, decoratedName: string|null, isAi: bool, unread: int, lastMessageAt: string, preview: string}
      */
     public static function conversation(ConversationSummary $row): array
     {
@@ -36,6 +37,8 @@ class McpConversationSerializer
         return [
             'memberId' => $row->counterpart?->getKey(),
             'name' => $row->counterpart?->name,
+            // priv8: バッジの絵文字を付けた名前（App\Features\Priv8MemberNames）
+            'decoratedName' => MemberNames::decorated($row->counterpart),
             'isAi' => (bool) $row->counterpart?->isAiAccount(),
             'unread' => $row->unread,
             'lastMessageAt' => CarbonImmutable::instance($latest->created_at)->toIso8601String(),
@@ -73,6 +76,8 @@ class McpConversationSerializer
             'subject' => $message->subject === null || $message->subject === '' ? null : (string) $message->subject,
             'authorId' => $message->sender?->getKey(),
             'authorName' => $message->sender?->name,
+            // priv8: バッジの絵文字を付けた名前（App\Features\Priv8MemberNames）
+            'authorDecoratedName' => MemberNames::decorated($message->sender),
             'authorIsAi' => (bool) $message->sender?->isAiAccount(),
             'isOwn' => (int) $message->sender_id === (int) $viewer->getKey(),
             'createdAt' => CarbonImmutable::instance($message->created_at)->toIso8601String(),
@@ -109,6 +114,8 @@ class McpConversationSerializer
             'conversations' => $schema->array()->items($schema->object([
                 'memberId' => $schema->integer()->nullable()->required(),
                 'name' => $schema->string()->nullable()->required(),
+                // priv8: App\Features\Priv8MemberNames が足す
+                'decoratedName' => $schema->string()->nullable()->required(),
                 'isAi' => $schema->boolean()->required(),
                 'unread' => $schema->integer()->required(),
                 'lastMessageAt' => $schema->string()->required(),
@@ -141,6 +148,8 @@ class McpConversationSerializer
             'subject' => $schema->string()->nullable()->required(),
             'authorId' => $schema->integer()->nullable()->required(),
             'authorName' => $schema->string()->nullable()->required(),
+            // priv8: App\Features\Priv8MemberNames が足す
+            'authorDecoratedName' => $schema->string()->nullable()->required(),
             'authorIsAi' => $schema->boolean()->required(),
             'isOwn' => $schema->boolean()->required(),
             'createdAt' => $schema->string()->required(),

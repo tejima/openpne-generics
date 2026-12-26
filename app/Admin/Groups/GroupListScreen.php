@@ -13,6 +13,7 @@ use App\Features\GroupTopic\TopicReadAccess;
 use App\Models\Group;
 use App\Models\GroupCategory;
 use App\Rules\MaxBytes;
+use App\Support\Priv8Emoji;
 use BackedEnum;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -99,7 +100,7 @@ final class GroupListScreen extends Screen
     public static function rules(Group $group): array
     {
         return [
-            'name' => ['sometimes', 'required', 'string', 'max:64', Rule::unique('groups', 'name')->ignore($group)],
+            'name' => ['sometimes', 'required', 'string', 'max:64', Rule::unique('groups', 'name')->ignore($group), Priv8Emoji::rule($group->name)],
             'description' => ['sometimes', 'nullable', 'string', new MaxBytes(65535)],
             'group_category_id' => ['sometimes', 'nullable', 'integer', Rule::exists('group_categories', 'id')],
             'register_policy' => ['sometimes', 'required', Rule::enum(JoinPolicy::class)],

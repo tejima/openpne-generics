@@ -48,7 +48,7 @@ final class BodyText
     {
         $html = '';
         foreach (self::segments($text) as [$segment, $isUrl]) {
-            $html .= $isUrl ? self::link($segment) : nl2br(e($segment));
+            $html .= $isUrl ? self::link($segment) : GroupTags::render($segment, fn (string $plain): string => nl2br(e($plain))); // priv8: `#グループ名` のリンク
         }
 
         return new HtmlString($html);

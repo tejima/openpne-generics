@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 200" preserveAspectRatio="xMidYMid slice">
+  <rect width="600" height="200" fill="#f6e3c5"/>
+  <g fill="#ecd0a8"><rect x="0" y="0" width="600" height="20"/><rect x="0" y="40" width="600" height="20"/><rect x="0" y="80" width="600" height="20"/><rect x="0" y="120" width="600" height="20"/><rect x="0" y="160" width="600" height="20"/></g>
+  <circle cx="300" cy="104" r="78" fill="#fff"/><circle cx="300" cy="104" r="60" fill="#f7f2ea"/>
+  <path d="M252 104 q48 -60 96 0 q-48 40 -96 0z" fill="#f2c14e"/>
+  <g fill="#e85d75"><circle cx="282" cy="96" r="9"/><circle cx="312" cy="88" r="9"/><circle cx="324" cy="110" r="9"/></g>
+  <g fill="#5aa469"><path d="M270 116 q10 -14 20 0z"/><path d="M300 120 q10 -14 20 0z"/></g>
+  <g fill="#c9c9c9"><rect x="196" y="40" width="8" height="130" rx="4"/><rect x="186" y="40" width="4" height="40" rx="2"/><rect x="210" y="40" width="4" height="40" rx="2"/>
+    <rect x="398" y="40" width="8" height="130" rx="4"/><path d="M398 40 q24 10 8 60z"/></g>
+  <g transform="translate(470 60)"><path d="M0 0 h60 l-8 90 h-44z" fill="#bfe3f0" opacity=".9"/><rect x="6" y="30" width="48" height="56" fill="#f49c5b" opacity=".8"/></g>
+  <g transform="translate(70 70)"><ellipse cx="30" cy="70" rx="40" ry="10" fill="#d9b98c"/><path d="M-6 66 q36 -90 72 0z" fill="#8b5a3c"/><circle cx="30" cy="10" r="6" fill="#5aa469"/></g>
+</svg>

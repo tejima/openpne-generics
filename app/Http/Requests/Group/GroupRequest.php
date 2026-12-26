@@ -7,7 +7,9 @@ use App\Features\Group\JoinPolicy;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Http\Requests\Concerns\PostImageRules;
+use App\Models\Group;
 use App\Rules\MaxBytes;
+use App\Support\Priv8Emoji;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -30,7 +32,8 @@ class GroupRequest extends FormRequest
 
         return [
             // OpenPNE 3 community.name is varchar(64) UNIQUE.
-            'name' => ['required', 'string', 'max:64', Rule::unique('groups', 'name')->ignore($id)],
+            // priv8: 名前に絵文字は使わない。絵文字はアイコンの欄で付ける（App\Support\Priv8Emoji、2026-12-19）
+            'name' => ['required', 'string', 'max:64', Rule::unique('groups', 'name')->ignore($id), Priv8Emoji::rule($id === null ? null : Group::query()->whereKey($id)->value('name'))],
             'description' => ['nullable', 'string', new MaxBytes(self::TEXT_MAX_BYTES)],
             // Enum fields travel as slugs (the enums' own rule: never the raw int) and are
             // REQUIRED: an absent-means-default here would let a partial payload silently reopen

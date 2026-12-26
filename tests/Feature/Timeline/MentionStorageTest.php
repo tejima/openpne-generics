@@ -123,7 +123,8 @@ class MentionStorageTest extends TestCase
         $this->assertMentions([['member_id' => $alice->getKey(), 'offset' => 3, 'length' => 6]], $post);
     }
 
-    public function test_drops_a_mention_of_the_author_themselves(): void
+    /** priv8: 自分へのメンションも残す（候補に自分を出すため。通知は本人に行かない。2026-12-19） */
+    public function test_keeps_a_mention_of_the_author_themselves(): void
     {
         $author = Member::factory()->create(['name' => 'Author']);
         $alice = Member::factory()->create(['name' => 'Alice']);
@@ -131,7 +132,10 @@ class MentionStorageTest extends TestCase
 
         $post = $this->createPost($author, $body, [$this->at($alice, $body), $this->at($author, $body)]);
 
-        $this->assertMentions([['member_id' => $alice->getKey(), 'offset' => 3, 'length' => 6]], $post);
+        $this->assertMentions([
+            ['member_id' => $alice->getKey(), 'offset' => 3, 'length' => 6],
+            ['member_id' => $author->getKey(), 'offset' => 14, 'length' => 7],
+        ], $post);
     }
 
     public function test_drops_a_mention_of_someone_the_author_blocked(): void
@@ -163,9 +167,11 @@ class MentionStorageTest extends TestCase
     public function test_a_post_whose_every_mention_drops_is_still_stored(): void
     {
         $author = Member::factory()->create(['name' => 'Author']);
-        $body = 'hi @Author';
+        // priv8: 自分へのメンションは残るので、落ちるメンション（ログインを止めたメンバー）で確かめる
+        $gone = Member::factory()->create(['name' => 'Gone', 'is_login_rejected' => true]);
+        $body = 'hi @Gone';
 
-        $post = $this->createPost($author, $body, [$this->at($author, $body)]);
+        $post = $this->createPost($author, $body, [$this->at($gone, $body)]);
 
         $this->assertDatabaseHas('timeline_posts', ['id' => $post->getKey(), 'body' => $body]);
         $this->assertMentions([], $post);

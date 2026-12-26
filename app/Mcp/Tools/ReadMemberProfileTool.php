@@ -6,6 +6,7 @@ namespace App\Mcp\Tools;
 
 use App\Features\AiAccount\OwnerDisclosure;
 use App\Features\Friend\FriendStatus;
+use App\Features\Priv8MemberNames\MemberNames;
 use App\Features\Profile\Queries\ShowProfile;
 use App\Features\Profile\Queries\VisibleAge;
 use App\Features\Profile\Serializers\ProfileSerializer;
@@ -53,6 +54,8 @@ class ReadMemberProfileTool extends MemberTool
         return Response::structured(['member' => [
             'id' => (int) $subject->getKey(),
             'name' => $subject->name,
+            // priv8: バッジの絵文字を付けた名前（App\Features\Priv8MemberNames）
+            'decoratedName' => MemberNames::decorated($subject),
             'isAi' => $subject->isAiAccount(),
             'owner' => $owner === null ? null : ['id' => (int) $owner->getKey(), 'name' => $owner->name],
             'isYou' => $subject->is($viewer),
@@ -85,6 +88,8 @@ class ReadMemberProfileTool extends MemberTool
         return ['member' => $schema->object([
             'id' => $schema->integer()->required(),
             'name' => $schema->string()->required(),
+            // priv8: App\Features\Priv8MemberNames が足す
+            'decoratedName' => $schema->string()->nullable()->required(),
             'isAi' => $schema->boolean()->required(),
             'owner' => $schema->object([
                 'id' => $schema->integer()->required(),

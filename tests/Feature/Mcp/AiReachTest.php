@@ -196,7 +196,9 @@ class AiReachTest extends McpTestCase
     {
         return collect(Route::getRoutes()->getRoutesByName())
             // Kept under an empty name once the routes are compiled, as they are from the second test of a process on.
-            ->reject(fn (RoutingRoute $route, string $name): bool => $name === '' || self::ofThePanel($route) || self::redirects($route) || Str::startsWith($name, 'storage.'))
+            ->reject(fn (RoutingRoute $route, string $name): bool => $name === '' || self::ofThePanel($route) || self::redirects($route) || Str::startsWith($name, 'storage.')
+                // priv8: priv8 の道具は App\Mcp\Servers\Priv8Tools が足す（できることは、その一覧から道具ごとに分かる）
+                || Str::startsWith($name, 'priv8.') || $name === 'group.members.priv8_add')
             ->all();
     }
 

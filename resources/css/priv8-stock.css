@@ -1,0 +1,1466 @@
+/*
+ * priv8: Stock（/stock、resources/js/pages/stock）。見た目は Wikipedia の Vector 2022 を手本にする
+ * （2026-12-12）。SNS の色・部品は使わない。.priv8-stock の中だけに効かせる。
+ */
+
+html.priv8-stock-root,
+html.priv8-stock-root body {
+    background: #fff;
+    color-scheme: light;
+}
+
+.priv8-stock {
+    --stock-link: #36c;
+    --stock-link-visited: #6b4ba1;
+    --stock-link-new: #d73333;
+    --stock-link-new-visited: #a55858;
+    --stock-border: #a2a9b1;
+    --stock-border-subtle: #c8ccd1;
+    --stock-bg-subtle: #f8f9fa;
+    --stock-text: #202122;
+    --stock-text-subtle: #54595d;
+    --stock-serif: 'Linux Libertine', 'Georgia', 'Times', 'Source Serif Pro', 'Hiragino Mincho ProN', 'Yu Mincho', serif;
+    --stock-sans: sans-serif;
+
+    min-height: 100dvh;
+    background: #fff;
+    color: var(--stock-text);
+    font-family: var(--stock-sans);
+    font-size: 16px;
+    line-height: 1.6;
+}
+
+.priv8-stock a {
+    color: var(--stock-link);
+    text-decoration: none;
+}
+.priv8-stock a:hover {
+    text-decoration: underline;
+}
+.priv8-stock a.new,
+.priv8-stock .stock-tabs a.new {
+    color: var(--stock-link-new);
+}
+.priv8-stock a.new:visited {
+    color: var(--stock-link-new-visited);
+}
+
+/* ── ヘッダー ─────────────────────────────────────── */
+.stock-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: 1596px;
+    margin: 0 auto;
+    padding: 8px 16px;
+    min-height: 56px;
+}
+.stock-header-start {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+.stock-header-menu {
+    position: relative;
+    flex-shrink: 0;
+}
+.stock-menu-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 2px;
+    color: var(--stock-text);
+}
+.stock-menu-button:hover {
+    background: rgba(0, 24, 73, 0.03);
+}
+.stock-main-menu {
+    position: absolute;
+    top: 40px;
+    left: 0;
+    z-index: 30;
+    min-width: 200px;
+    padding: 12px 16px;
+    background: #fff;
+    border: 1px solid var(--stock-border);
+    border-radius: 2px;
+    box-shadow: 0 2px 2px rgba(0, 0, 0, 0.2);
+    font-size: 14px;
+}
+.stock-main-menu-heading {
+    color: var(--stock-text-subtle);
+    font-weight: bold;
+    border-bottom: 1px solid var(--stock-border-subtle);
+    padding-bottom: 4px;
+    margin-bottom: 6px;
+}
+.stock-main-menu li {
+    padding: 4px 0;
+}
+.stock-logo {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+    color: var(--stock-text) !important;
+    text-decoration: none !important;
+}
+.stock-wordmark {
+    font-family: var(--stock-serif);
+    font-size: 22px;
+    letter-spacing: 0.02em;
+}
+.stock-tagline {
+    font-size: 11px;
+    color: var(--stock-text-subtle);
+}
+.stock-search {
+    display: flex;
+    flex: 1;
+    max-width: 500px;
+    margin-left: 12px;
+}
+.stock-search input,
+.stock-search-page input[type='search'] {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    padding: 4px 8px;
+    border: 1px solid var(--stock-border);
+    border-radius: 2px 0 0 2px;
+    font-size: 14px;
+    background: #fff;
+}
+.stock-search input:focus,
+.stock-search-page input:focus,
+.stock-summary input:focus {
+    outline: none;
+    border-color: var(--stock-link);
+    box-shadow: inset 0 0 0 1px var(--stock-link);
+}
+.stock-search button {
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--stock-border);
+    border-left: 0;
+    border-radius: 0 2px 2px 0;
+    background: var(--stock-bg-subtle);
+    font-size: 14px;
+    font-weight: bold;
+}
+.stock-user-links {
+    margin-left: auto;
+    font-size: 14px;
+}
+.stock-user {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* ── 本文の枠（左に目次） ─────────────────────────────── */
+.stock-page-container {
+    max-width: 1596px;
+    margin: 0 auto;
+    padding: 0 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+.stock-main {
+    min-width: 0;
+    padding-bottom: 32px;
+}
+@media (min-width: 1000px) {
+    .stock-page-container {
+        padding: 0 24px;
+    }
+    .stock-page-container.has-toc {
+        grid-template-columns: 196px minmax(0, 1fr);
+        column-gap: 24px;
+    }
+    .stock-toc-inline {
+        display: none;
+    }
+}
+@media (max-width: 999px) {
+    .stock-toc {
+        display: none;
+    }
+    .stock-search {
+        margin-left: 0;
+    }
+    .stock-tagline {
+        display: none;
+    }
+}
+/* priv8: スマホ・タブレットでは、上のバーをブラウザのバーのように上にとどめ、左上は SNS のマーク、右上はメニュー（2026-12-16） */
+@media (max-width: 1023px) {
+    .stock-header {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        max-width: none;
+        padding-top: calc(8px + env(safe-area-inset-top));
+        background: #fff;
+        border-bottom: 1px solid var(--stock-border-subtle);
+    }
+    .stock-header-menu {
+        order: 2;
+    }
+    .stock-user-links {
+        order: 1;
+        margin-left: auto;
+    }
+    .stock-main-menu {
+        left: auto;
+        right: 0;
+    }
+}
+@media (max-width: 640px) {
+    .stock-header {
+        flex-wrap: wrap;
+    }
+    .stock-search {
+        order: 3;
+        flex-basis: 100%;
+        max-width: none;
+    }
+}
+
+/* 目次（Vector 2022 の左の目次） */
+.stock-toc {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-height: 100vh;
+    overflow-y: auto;
+    padding: 20px 0 16px;
+    font-size: 14px;
+}
+.stock-toc-heading {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--stock-border-subtle);
+    margin-bottom: 6px;
+}
+.stock-toc-heading h2 {
+    font-size: 14px;
+    font-weight: bold;
+    font-family: var(--stock-sans);
+    margin: 0;
+    border: 0;
+}
+.stock-toc-heading button {
+    font-size: 12px;
+    color: var(--stock-link);
+    padding: 0 4px;
+    border: 1px solid var(--stock-border-subtle);
+    border-radius: 2px;
+    background: #fff;
+}
+.stock-toc-top {
+    font-weight: normal;
+}
+.stock-toc li {
+    padding: 3px 0;
+    line-height: 1.3;
+}
+.stock-toc li a {
+    color: var(--stock-link);
+}
+.stock-toc li.active > a {
+    color: var(--stock-text);
+    font-weight: bold;
+}
+.stock-toc li.level-3 {
+    padding-left: 12px;
+}
+.stock-toc li.level-4 {
+    padding-left: 24px;
+}
+.stock-toc-inline {
+    margin: 8px 0;
+    padding: 6px 10px;
+    border: 1px solid var(--stock-border-subtle);
+    background: var(--stock-bg-subtle);
+    font-size: 14px;
+}
+.stock-toc-inline summary {
+    cursor: pointer;
+    font-weight: bold;
+}
+.stock-toc-inline li.level-3 {
+    padding-left: 12px;
+}
+.stock-toc-inline li.level-4 {
+    padding-left: 24px;
+}
+
+/* 題とタブ */
+.stock-title-bar {
+    padding-top: 20px;
+}
+.stock-firstHeading {
+    font-family: var(--stock-serif);
+    font-size: 1.8em;
+    font-weight: normal;
+    line-height: 1.375;
+    margin: 0;
+    padding-bottom: 2px;
+    border-bottom: 1px solid var(--stock-border);
+    word-wrap: break-word;
+}
+.stock-tabs {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 14px;
+    border-bottom: 1px solid var(--stock-border);
+}
+.stock-tabs-left,
+.stock-tabs-right,
+.stock-tabs ul {
+    display: flex;
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+}
+.stock-tabs li {
+    padding: 8px 0 6px;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+}
+.stock-tabs li.selected {
+    border-bottom-color: var(--stock-text);
+}
+.stock-tabs li.selected a {
+    color: var(--stock-text);
+}
+.stock-site-sub {
+    margin-top: 8px;
+    color: var(--stock-text-subtle);
+    font-size: 14px;
+}
+.stock-content-sub {
+    margin: 8px 0;
+    color: var(--stock-text-subtle);
+    font-size: 14px;
+}
+.stock-revision-nav {
+    padding: 6px 10px;
+    border: 1px solid var(--stock-border-subtle);
+    background: var(--stock-bg-subtle);
+}
+.stock-body {
+    padding-top: 4px;
+}
+
+/* ── 本文（Parsoid の HTML） ─────────────────────────── */
+.mw-parser-output {
+    margin-top: 12px;
+    font-size: 16px;
+    line-height: 1.6;
+    overflow-wrap: break-word;
+}
+.mw-parser-output p {
+    margin: 0.5em 0 1em;
+}
+.mw-parser-output h2,
+.mw-parser-output h1 {
+    font-family: var(--stock-serif);
+    font-size: 1.5em;
+    font-weight: normal;
+    line-height: 1.375;
+    margin: 1em 0 0.25em;
+    padding: 0;
+    border-bottom: 1px solid var(--stock-border);
+}
+.mw-parser-output h3 {
+    font-size: 1.2em;
+    font-weight: bold;
+    line-height: 1.6;
+    margin: 0.3em 0 0;
+    padding-top: 0.5em;
+}
+.mw-parser-output h4,
+.mw-parser-output h5,
+.mw-parser-output h6 {
+    font-size: 100%;
+    font-weight: bold;
+    margin: 0.3em 0 0;
+    padding-top: 0.5em;
+}
+.mw-parser-output ul {
+    list-style: disc;
+    margin: 0.3em 0 0 1.6em;
+}
+.mw-parser-output ol {
+    list-style: decimal;
+    margin: 0.3em 0 0 3.2em;
+}
+.mw-parser-output li {
+    margin-bottom: 0.1em;
+}
+.mw-parser-output dl {
+    margin: 0.2em 0 0.5em;
+}
+.mw-parser-output dt {
+    font-weight: bold;
+}
+.mw-parser-output dd {
+    margin-left: 1.6em;
+}
+.mw-parser-output pre,
+.mw-parser-output code {
+    font-variant-ligatures: none;
+    font-family: monospace, monospace;
+    background: var(--stock-bg-subtle);
+    border: 1px solid #eaecf0;
+    border-radius: 2px;
+}
+.mw-parser-output code {
+    padding: 1px 4px;
+}
+.mw-parser-output pre {
+    padding: 14px;
+    white-space: pre-wrap;
+    line-height: 1.3;
+}
+.mw-parser-output blockquote {
+    margin: 1em 0;
+    padding: 0 1.6em;
+    border-left: 4px solid #eaecf0;
+}
+.mw-parser-output hr {
+    height: 1px;
+    background: var(--stock-border);
+    border: 0;
+    margin: 0.2em 0;
+}
+.mw-parser-output img {
+    display: inline;
+}
+.mw-parser-output table.wikitable {
+    margin: 1em 0;
+    background: var(--stock-bg-subtle);
+    border: 1px solid var(--stock-border);
+    border-collapse: collapse;
+    color: var(--stock-text);
+}
+.mw-parser-output table.wikitable > * > tr > th,
+.mw-parser-output table.wikitable > * > tr > td {
+    border: 1px solid var(--stock-border);
+    padding: 0.2em 0.4em;
+}
+.mw-parser-output table.wikitable > * > tr > th {
+    background: #eaecf0;
+    text-align: center;
+}
+.mw-parser-output table.wikitable > caption {
+    font-weight: bold;
+}
+.mw-parser-output sup.reference {
+    font-size: 80%;
+    line-height: 1;
+    white-space: nowrap;
+}
+.mw-parser-output ol.references {
+    font-size: 90%;
+    margin-top: 1em;
+    margin-left: 3.2em;
+}
+.mw-parser-output ol.references li:target {
+    background: #eaf3ff;
+}
+.mw-parser-output .mw-cite-backlink {
+    margin-right: 0.3em;
+}
+.mw-parser-output a.external {
+    padding-right: 13px;
+    background: no-repeat right center / 10px
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'%3E%3Cpath fill='%2336c' d='M8 6v2H2V2h2V1H1v8h8V6zM5 1l1.5 1.5L4 5l1 1 2.5-2.5L9 5V1z'/%3E%3C/svg%3E");
+}
+.mw-parser-output a.mw-selflink {
+    color: var(--stock-text);
+    font-weight: bold;
+}
+.mw-parser-output .stock-error {
+    color: #d33;
+}
+
+/* グループと同じ名前のページの印（priv8-stock-group-pages） */
+.stock-group-note {
+    margin: 4px 0 8px;
+    padding: 6px 10px;
+    font-size: 14px;
+    border: 1px solid var(--stock-border-subtle);
+    background: var(--stock-bg-subtle);
+}
+.stock-group-pages {
+    list-style: disc;
+    margin: 0.3em 0 0 1.6em;
+}
+.stock-group-pages li.is-invalid {
+    color: var(--stock-text-subtle, #54595d);
+}
+/* ウォッチリスト（タブの ☆、特別:ウォッチリスト。priv8-stock-features の (2)） */
+.stock-tabs li.stock-watch button {
+    padding: 0 2px;
+    font-size: 18px;
+    line-height: 1;
+    color: var(--stock-link, #36c);
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+.stock-tabs li.stock-watch button.is-watched {
+    color: #e0a100;
+}
+.stock-user-links .stock-watchlist-link {
+    margin-left: 12px;
+    font-size: 14px;
+}
+.stock-watchlist-pages {
+    list-style: disc;
+    margin: 0.3em 0 0 1.6em;
+}
+.stock-link-button {
+    padding: 0;
+    font-size: 13px;
+    color: var(--stock-link, #36c);
+    background: none;
+    border: 0;
+    cursor: pointer;
+}
+
+/* 退会したメンバー */
+.priv8-stock .stock-user-deleted {
+    color: var(--stock-text-subtle);
+}
+
+/* SNS とのつなぎ（@ のメンバー・# のグループ） */
+.priv8-stock .stock-mention,
+.priv8-stock .stock-group {
+    white-space: nowrap;
+}
+.priv8-stock .stock-mention.new,
+.priv8-stock .stock-group.new {
+    color: var(--stock-link-new);
+}
+.priv8-stock .stock-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25em;
+    height: 1.25em;
+    margin-right: 0.2em;
+    vertical-align: -0.25em;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--stock-avatar-color, #a2a9b1);
+    color: #fff;
+    font-size: 0.8em;
+    line-height: 1;
+}
+
+/* ── 知らせ・ボタン ─────────────────────────────────── */
+.stock-notice {
+    margin: 12px 0;
+    padding: 10px 14px;
+    border: 1px solid var(--stock-border);
+    background: var(--stock-bg-subtle);
+    font-size: 14px;
+}
+.stock-notice ul {
+    list-style: disc;
+    margin: 6px 0 0 1.6em;
+}
+.stock-notice.warning {
+    background: #fef6e7;
+    border-color: #fc3;
+}
+.stock-notice.error {
+    background: #fee7e6;
+    border-color: #d33;
+}
+.stock-button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 4px 12px;
+    border: 1px solid var(--stock-border);
+    border-radius: 2px;
+    background: var(--stock-bg-subtle);
+    color: var(--stock-text);
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+}
+.stock-button:hover:not(:disabled) {
+    background: #fff;
+}
+.stock-button.primary {
+    background: var(--stock-link);
+    border-color: var(--stock-link);
+    color: #fff;
+}
+.stock-button.primary:hover:not(:disabled) {
+    background: #447ff5;
+}
+.stock-button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+.stock-comment {
+    color: var(--stock-text-subtle);
+    font-style: italic;
+    margin-left: 0.4em;
+}
+
+/* ── 編集 ─────────────────────────────────────────── */
+.stock-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    margin-top: 12px;
+    padding: 4px;
+    border: 1px solid var(--stock-border-subtle);
+    border-bottom: 0;
+    background: var(--stock-bg-subtle);
+    font-size: 13px;
+}
+.stock-toolbar button {
+    min-width: 30px;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 2px;
+}
+.stock-toolbar button:hover {
+    border-color: var(--stock-border);
+    background: #fff;
+}
+.stock-toolbar-hint {
+    margin-left: auto;
+    color: var(--stock-text-subtle);
+    font-size: 12px;
+    padding-right: 4px;
+}
+.stock-editor {
+    border: 1px solid var(--stock-border-subtle);
+    background: #fff;
+}
+.stock-editor .cm-editor {
+    min-height: 420px;
+    font-variant-ligatures: none;
+    font-family: monospace, monospace;
+    font-size: 14px;
+    line-height: 1.5;
+}
+.stock-editor .cm-editor.cm-focused {
+    outline: 1px solid var(--stock-link);
+}
+.stock-editor .cm-scroller {
+    min-height: 420px;
+}
+.stock-editor .cm-content {
+    padding: 6px 8px;
+}
+.stock-editor .cm-tooltip-autocomplete {
+    font-family: var(--stock-sans);
+    font-size: 14px;
+}
+.stock-edit-options {
+    margin-top: 8px;
+    padding: 10px 12px;
+    background: #eaecf0;
+    border: 1px solid var(--stock-border-subtle);
+    border-top: 0;
+    font-size: 14px;
+}
+.stock-summary {
+    display: block;
+}
+.stock-summary span {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 4px;
+}
+.stock-summary input {
+    width: 100%;
+    height: 32px;
+    padding: 4px 8px;
+    border: 1px solid var(--stock-border);
+    border-radius: 2px;
+    background: #fff;
+}
+.stock-scope {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin: 10px 0 0;
+}
+.stock-scope legend {
+    float: left;
+    font-weight: bold;
+    margin-right: 8px;
+}
+.stock-scope label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.stock-edit-license {
+    margin: 10px 0;
+    color: var(--stock-text-subtle);
+    font-size: 13px;
+}
+.stock-edit-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.stock-cancel {
+    margin-left: 8px;
+}
+.stock-preview {
+    margin-top: 12px;
+}
+.stock-preview-note {
+    padding: 8px 12px;
+    background: #fef6e7;
+    border: 1px solid #fc3;
+    font-size: 14px;
+}
+
+/* ── 履歴 ─────────────────────────────────────────── */
+.stock-history-legend {
+    margin: 12px 0;
+    font-size: 14px;
+    color: var(--stock-text-subtle);
+}
+.stock-history {
+    margin: 10px 0;
+    font-size: 14px;
+}
+.stock-history li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+    padding: 3px 0;
+    border-bottom: 1px solid #eaecf0;
+}
+.stock-history-links {
+    color: var(--stock-text-subtle);
+}
+.stock-history-date {
+    font-weight: normal;
+}
+.stock-history li.is-latest .stock-history-date {
+    font-weight: bold;
+}
+.stock-history-size {
+    color: var(--stock-text-subtle);
+}
+.stock-size-diff.pos {
+    color: #006400;
+}
+.stock-size-diff.neg {
+    color: #8b0000;
+}
+.stock-size-diff.null {
+    color: #a2a9b1;
+}
+.stock-size-diff.strong {
+    font-weight: bold;
+}
+
+/* ── 差分（MediaWiki の diff の表） ─────────────────────── */
+.stock-diff {
+    width: 100%;
+    margin: 12px 0;
+    border-spacing: 4px;
+    table-layout: fixed;
+    font-size: 14px;
+}
+.stock-diff col.diff-marker {
+    width: 2%;
+}
+.stock-diff col.diff-content {
+    width: 48%;
+}
+.stock-diff .diff-otitle,
+.stock-diff .diff-ntitle {
+    text-align: center;
+    vertical-align: top;
+    padding-bottom: 8px;
+}
+.stock-diff .diff-lineno {
+    font-weight: bold;
+    padding-top: 8px;
+}
+.stock-diff .diff-marker {
+    text-align: right;
+    font-weight: bold;
+}
+.stock-diff .diff-marker::before {
+    content: attr(data-marker);
+}
+.stock-diff .diff-context,
+.stock-diff .diff-deletedline,
+.stock-diff .diff-addedline {
+    padding: 2px 6px;
+    border: 1px solid #eaecf0;
+    border-left-width: 4px;
+    border-radius: 0.33em;
+    font-family: monospace, monospace;
+    font-variant-ligatures: none;
+    font-size: 13px;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    vertical-align: top;
+}
+.stock-diff .diff-context {
+    background: var(--stock-bg-subtle);
+    color: var(--stock-text);
+}
+.stock-diff .diff-deletedline {
+    border-color: #ffe49c;
+}
+.stock-diff .diff-addedline {
+    border-color: #a3d3ff;
+}
+.stock-diff del,
+.stock-diff ins {
+    font-weight: bold;
+    text-decoration: none;
+    padding: 0.25em 0;
+}
+.stock-diff del {
+    background: #feeec8;
+}
+.stock-diff ins {
+    background: #d8ecff;
+}
+.stock-diff .diff-empty {
+    background: transparent;
+}
+.stock-diff .diff-notice {
+    text-align: center;
+    color: var(--stock-text-subtle);
+}
+.stock-diff-current-version {
+    font-family: var(--stock-serif);
+    font-size: 1.5em;
+    font-weight: normal;
+    text-align: center;
+    border-bottom: 1px solid var(--stock-border);
+    margin-top: 24px;
+}
+
+/* ── 検索 ─────────────────────────────────────────── */
+.stock-search-page {
+    display: flex;
+    gap: 8px;
+    max-width: 600px;
+    margin: 16px 0;
+}
+.stock-search-page input[type='search'] {
+    border-radius: 2px;
+}
+.stock-search-create {
+    font-size: 15px;
+}
+.stock-search-info,
+.stock-search-none {
+    color: var(--stock-text-subtle);
+    font-size: 14px;
+}
+.stock-search-results li {
+    margin: 0 0 16px;
+}
+.stock-search-title {
+    font-size: 16px;
+}
+.stock-search-snippet {
+    font-size: 14px;
+}
+.stock-search-snippet .searchmatch {
+    font-weight: bold;
+}
+.stock-search-meta {
+    font-size: 13px;
+    color: #14866d;
+}
+
+/* ── フッター ─────────────────────────────────────── */
+.stock-footer {
+    margin-top: 32px;
+    padding-top: 12px;
+    border-top: 1px solid var(--stock-border-subtle);
+    font-size: 12px;
+    color: var(--stock-text);
+}
+.stock-footer p {
+    margin: 4px 0;
+}
+
+/* ── 画像（Parsoid の figure。MediaWiki の thumb と同じ並べ方） ───────── */
+.mw-parser-output figure.mw-file {
+    margin: 0.5em 0 1.3em 1.4em;
+    float: right;
+    clear: right;
+    display: table;
+}
+.mw-parser-output figure.mw-file.mw-file-thumb,
+.mw-parser-output figure.mw-file.mw-file-frame {
+    border: 1px solid var(--stock-border-subtle);
+    background: var(--stock-bg-subtle);
+    padding: 3px;
+}
+.mw-parser-output figure.mw-file > a,
+.mw-parser-output figure.mw-file > span {
+    display: block;
+}
+.mw-parser-output figure.mw-file img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--stock-border-subtle);
+    background: #fff;
+}
+.mw-parser-output figure.mw-file figcaption {
+    display: table-caption;
+    caption-side: bottom;
+    padding: 3px 6px 6px;
+    font-size: 88%;
+    line-height: 1.4;
+    background: var(--stock-bg-subtle);
+    border: 1px solid var(--stock-border-subtle);
+    border-top: 0;
+}
+.mw-parser-output figure.mw-file.mw-halign-left {
+    float: left;
+    clear: left;
+    margin: 0.5em 1.4em 1.3em 0;
+}
+.mw-parser-output figure.mw-file.mw-halign-center {
+    float: none;
+    margin: 0.5em auto 1.3em;
+}
+.mw-parser-output figure.mw-file.mw-halign-none {
+    float: none;
+    margin-left: 0;
+}
+.mw-parser-output .mw-file-inline img {
+    display: inline;
+    vertical-align: middle;
+    max-width: 100%;
+    height: auto;
+}
+.mw-parser-output .mw-file-missing a {
+    color: var(--stock-link-new);
+}
+@media (max-width: 640px) {
+    .mw-parser-output figure.mw-file {
+        float: none;
+        margin: 0.5em auto 1em;
+    }
+}
+
+/* カテゴリの帯（ページの下） */
+.stock-catlinks {
+    clear: both;
+    margin-top: 1.5em;
+    padding: 6px 10px;
+    border: 1px solid var(--stock-border);
+    background: var(--stock-bg-subtle);
+    font-size: 14px;
+}
+.stock-catlinks ul {
+    display: inline;
+    margin-left: 0.4em;
+}
+.stock-catlinks li {
+    display: inline;
+    padding: 0 0.5em;
+    border-left: 1px solid var(--stock-border-subtle);
+}
+.stock-catlinks li:first-child {
+    border-left: 0;
+}
+
+/* 転送のページ・画像のページ */
+.stock-redirect {
+    margin: 12px 0;
+    font-size: 18px;
+}
+.stock-redirect-label {
+    margin-right: 0.4em;
+    color: var(--stock-text-subtle);
+}
+.stock-file-page img {
+    max-width: 100%;
+    height: auto;
+}
+.stock-file-info {
+    font-size: 14px;
+    color: var(--stock-text-subtle);
+}
+
+/* カテゴリのページの一覧 */
+.stock-category-members {
+    clear: both;
+    margin-top: 1.5em;
+}
+.stock-category-members ul {
+    column-width: 18em;
+    margin-left: 1.6em;
+    list-style: disc;
+}
+.stock-category-members h2 {
+    margin: 0 0 0.4em;
+    padding-bottom: 2px;
+    border-bottom: 1px solid var(--stock-border);
+    font-family: 'Linux Libertine', 'Georgia', 'Times', 'Source Serif Pro', serif;
+    font-size: 1.5em;
+    font-weight: normal;
+}
+.stock-category-members p {
+    margin: 0.4em 0;
+}
+
+/* ── 見たまま編集（priv8-stock-visual-edit）。閲覧と同じ見た目のまま書けるようにする ─────────── */
+/* 道具の帯: タブの段と同じ高さで、同じ場所に出す（本文を押し下げない）。下に送っても上にとどまる */
+.stock-visual-toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--stock-tabs-height, 38px);
+    box-sizing: border-box;
+    border-bottom: 1px solid var(--stock-border);
+    background: #fff;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow-x: auto;
+    animation: stock-fade-in 120ms ease-out;
+}
+@keyframes stock-fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+.stock-visual-tools,
+.stock-visual-link,
+.stock-visual-save {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+.stock-visual-save {
+    margin-left: auto;
+    gap: 6px;
+}
+.stock-visual-toolbar button,
+.stock-visual-toolbar select {
+    height: 28px;
+    min-width: 28px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    background: transparent;
+    color: var(--stock-text);
+    font: inherit;
+    cursor: pointer;
+}
+.stock-visual-toolbar select {
+    border-color: var(--stock-border-subtle);
+    padding: 0 4px;
+}
+.stock-visual-toolbar button:hover {
+    background: var(--stock-bg-subtle);
+}
+.stock-visual-toolbar button.is-active {
+    background: #eaecf0;
+    border-color: var(--stock-border-subtle);
+}
+.stock-visual-toolbar .stock-visual-source {
+    margin-left: 8px;
+    color: var(--stock-link);
+}
+.stock-visual-toolbar input {
+    height: 28px;
+    box-sizing: border-box;
+    padding: 0 6px;
+    border: 1px solid var(--stock-border-subtle);
+    border-radius: 2px;
+    font: inherit;
+}
+.stock-visual-link input {
+    width: 18em;
+    margin-right: 4px;
+}
+.stock-visual-summary {
+    width: 16em;
+}
+.stock-visual-status {
+    color: var(--stock-text-subtle);
+    font-size: 13px;
+}
+.priv8-stock .stock-button-primary,
+.stock-visual-toolbar button.stock-button-primary {
+    background: #36c;
+    border-color: #36c;
+    color: #fff;
+    font-weight: bold;
+}
+.stock-visual-toolbar button.stock-button-primary:hover {
+    background: #447ff5;
+}
+.stock-visual-toolbar button:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+@media (max-width: 720px) {
+    .stock-visual-summary,
+    .stock-visual-status {
+        display: none;
+    }
+}
+
+/* 編集欄そのもの: 閲覧の本文（.mw-parser-output）と同じ。違いはカーソルと、箱を選んだときの枠だけ */
+.stock-visual-editor:focus {
+    outline: none;
+}
+/* 見たまま書ける表（2026-12-19）。セルの中の段落は閲覧と同じく余白なし。選んだセルに色を付ける */
+.stock-visual-tools .stock-visual-table-tools {
+    display: inline-flex;
+    gap: 2px;
+    margin-left: 6px;
+    padding-left: 6px;
+    border-left: 1px solid var(--stock-border-subtle);
+}
+.stock-visual-toolbar .stock-visual-table-caption {
+    height: 28px;
+    width: 10em;
+    padding: 0 6px;
+    border: 1px solid var(--stock-border-subtle);
+    border-radius: 2px;
+    font: inherit;
+}
+.stock-visual-editor table td > p,
+.stock-visual-editor table th > p {
+    margin: 0;
+}
+.stock-visual-editor table .selectedCell {
+    background: rgba(51, 102, 204, 0.12);
+}
+.stock-visual-editor .tableWrapper {
+    overflow-x: auto;
+}
+.stock-visual-editor li > p,
+.stock-visual-editor dd > p {
+    margin: 0;
+}
+.stock-visual-editor .stock-raw {
+    position: relative;
+}
+.stock-visual-editor .stock-raw-empty {
+    min-height: 0;
+}
+.stock-visual-editor .stock-raw.is-selected > .stock-raw-content > *,
+.stock-visual-editor .stock-atom.is-selected,
+.stock-visual-editor .stock-image.is-selected img {
+    outline: 2px solid #36c;
+    outline-offset: 1px;
+}
+.stock-raw-tools {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    z-index: 5;
+    display: none;
+}
+.stock-visual-editor[contenteditable='true'] .stock-raw:not(.stock-raw-empty):hover > .stock-raw-tools,
+.stock-visual-editor .stock-raw.is-selected > .stock-raw-tools {
+    display: block;
+}
+.stock-raw-tools button,
+.stock-raw-source button,
+.stock-image-bar button {
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid var(--stock-border);
+    border-radius: 2px;
+    background: #fff;
+    color: var(--stock-text);
+    font-size: 13px;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 10%);
+}
+.stock-raw.is-editing > .stock-raw-tools {
+    display: none;
+}
+.stock-raw-source {
+    clear: both;
+    margin: 6px 0 12px;
+    padding: 8px;
+    border: 1px solid var(--stock-border);
+    background: var(--stock-bg-subtle);
+}
+.stock-raw-source textarea {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px;
+    border: 1px solid var(--stock-border-subtle);
+    font-family: monospace;
+    font-size: 13px;
+    font-variant-ligatures: none;
+    line-height: 1.5;
+}
+.stock-raw-source div {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+/* 見たまま編集で入れた画像（大きさと位置の帯、説明の欄） */
+.mw-parser-output figure.stock-image {
+    position: relative;
+}
+.stock-image-bar {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    display: none;
+    gap: 2px;
+}
+.stock-image.is-selected .stock-image-bar {
+    display: flex;
+}
+.stock-image-bar button.is-active {
+    background: #eaecf0;
+    font-weight: bold;
+}
+.mw-parser-output figure.stock-image figcaption.is-empty {
+    display: none;
+}
+.mw-parser-output figure.stock-image.is-selected figcaption.is-empty {
+    display: table-caption;
+}
+.stock-image-caption {
+    width: 100%;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    font: inherit;
+    color: inherit;
+}
+.stock-image-caption:focus {
+    outline: none;
+}
+
+/* 「@」「#」「[[」の候補 */
+.stock-picker {
+    position: fixed;
+    left: var(--stock-picker-x);
+    top: var(--stock-picker-y);
+    z-index: 50;
+    min-width: 14em;
+    max-width: 24em;
+    margin: 0;
+    padding: 4px 0;
+    list-style: none;
+    border: 1px solid var(--stock-border);
+    border-radius: 2px;
+    background: #fff;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 15%);
+    font-size: 14px;
+}
+.stock-picker li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 10px;
+    cursor: pointer;
+}
+.stock-picker li.is-active {
+    background: #eaf3ff;
+}
+.stock-picker small {
+    color: var(--stock-text-subtle);
+}
+
+/* 狭い画面: タブは1行のまま横に送る。道具の帯の「保存」「やめる」は右端にとどめる */
+.stock-tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.stock-tabs li {
+    white-space: nowrap;
+}
+.stock-visual-save {
+    position: sticky;
+    right: 0;
+    padding-left: 6px;
+    background: #fff;
+}
+@media (max-width: 640px) {
+    .stock-tabs,
+    .stock-tabs ul {
+        gap: 12px;
+    }
+    /* 右に回り込む情報欄（style で幅や負の余白を決めたもの）は、狭い画面では本文の幅で上から順に並べる */
+    .mw-parser-output table[style*='float'],
+    .mw-parser-output div[style*='float'],
+    .mw-parser-output .infobox-bjpn {
+        float: none !important;
+        width: auto !important;
+        max-width: 100% !important;
+        margin: 1em 0 !important;
+    }
+}
+
+/* 編集中の目印: 画面の右上の角に浮かぶ、青い三角の「保存」（2026-12-16） */
+.stock-corner-save {
+    position: fixed;
+    top: var(--stock-vv-top, 0px);
+    right: var(--stock-vv-right, 0px);
+    transform: scale(var(--stock-vv-scale, 1));
+    transform-origin: top right;
+    z-index: 60;
+    width: 88px;
+    height: 88px;
+    padding: 0;
+    border: 0;
+    background: #36c;
+    color: #fff;
+    clip-path: polygon(0 0, 100% 0, 100% 100%);
+    cursor: pointer;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.25));
+    animation: stock-corner-in 160ms ease-out;
+}
+.stock-corner-save span {
+    position: absolute;
+    top: 22px;
+    right: -4px;
+    width: 72px;
+    transform: rotate(45deg);
+    font-size: 14px;
+    font-weight: bold;
+    letter-spacing: 0.1em;
+    text-align: center;
+}
+.stock-corner-save:hover {
+    background: #447ff5;
+}
+.stock-corner-save:focus-visible {
+    outline: none;
+    background: #2a4b8d;
+}
+.stock-corner-save:disabled {
+    background: #72777d;
+    cursor: default;
+}
+@keyframes stock-corner-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+@media (max-width: 720px) {
+    .stock-corner-save {
+        width: 72px;
+        height: 72px;
+    }
+    .stock-corner-save span {
+        top: 17px;
+        right: -5px;
+        width: 60px;
+        font-size: 13px;
+    }
+}
+
+/* スマートフォン: Wikipedia のモバイル版と同じく、見出し（h2）ごとに節を畳む */
+.mw-parser-output h2.stock-section-heading {
+    position: relative;
+    padding-left: 22px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.mw-parser-output h2.stock-section-heading::before {
+    content: '';
+    position: absolute;
+    left: 4px;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    margin-top: -6px;
+    border-right: 2px solid #54595d;
+    border-bottom: 2px solid #54595d;
+    transform: rotate(-45deg);
+    transition: transform 120ms;
+}
+.mw-parser-output h2.stock-section-heading.is-open::before {
+    margin-top: -7px;
+    transform: rotate(45deg);
+}
+.mw-parser-output .stock-section-hidden {
+    display: none !important;
+}
+@media (max-width: 720px) {
+    .mw-parser-output {
+        font-size: 16px;
+        overflow-wrap: anywhere;
+    }
+    /* 広い表は横に送って読む（画面からはみ出さない） */
+    .mw-parser-output table.wikitable {
+        display: block;
+        max-width: 100%;
+        overflow-x: auto;
+        /* block にすると幅が画面いっぱいになり、細い表でも背景と枠だけ右まで伸びる。中身の幅に留める（generic-bughunt） */
+        width: max-content;
+    }
+    /* 表の中は単語の途中で折らない（「D/B/K」「¥15,0/00」と細切れにせず、広ければ表ごと横に送る） */
+    .mw-parser-output table th,
+    .mw-parser-output table td {
+        overflow-wrap: normal;
+        word-break: normal;
+    }
+    .mw-parser-output img {
+        max-width: 100%;
+        height: auto;
+    }
+    .mw-parser-output figure[typeof~='mw:File/Thumb'],
+    .mw-parser-output figure.mw-default-size,
+    .mw-parser-output .thumb {
+        float: none !important;
+        margin: 1em auto !important;
+        max-width: 100%;
+    }
+}
+/* 読む画面の本文（編集を始めると隠し、Tiptap の編集欄と差し替える） */
+.stock-reading {
+    display: block;
+}
+.stock-reading[hidden] {
+    display: none;
+}

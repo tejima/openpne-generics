@@ -71,7 +71,8 @@ class GroupTopicAccessTest extends TestCase
         $this->assertFalse(GroupTopicAccess::canPostTopic($group, $member));
     }
 
-    public function test_admins_only_board_still_lets_members_comment(): void
+    /** priv8: 書き込みを管理者だけにしたグループは、コメントも管理者だけ（2026-12-17） */
+    public function test_admins_only_board_takes_comments_from_its_admins_only(): void
     {
         $group = Group::factory()->create(['topic_post_authority' => TopicPostAuthority::AdminsOnly]);
         $admin = $this->joined($group, GroupRole::Admin);
@@ -79,7 +80,8 @@ class GroupTopicAccessTest extends TestCase
         $stranger = Member::factory()->create();
         $topic = GroupTopic::factory()->create(['group_id' => $group->getKey(), 'member_id' => $admin->getKey()]);
 
-        $this->assertTrue(GroupTopicAccess::canComment($topic, $member));
+        $this->assertTrue(GroupTopicAccess::canComment($topic, $admin));
+        $this->assertFalse(GroupTopicAccess::canComment($topic, $member));
         $this->assertFalse(GroupTopicAccess::canComment($topic, $stranger));
     }
 

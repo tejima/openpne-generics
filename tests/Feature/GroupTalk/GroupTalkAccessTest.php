@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\GroupTalk;
 
+use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Models\GroupMessage;
@@ -66,7 +67,8 @@ class GroupTalkAccessTest extends TalkTestCase
         $this->assertDatabaseCount('group_messages', 0);
     }
 
-    public function test_an_admins_only_board_does_not_silence_the_conversation(): void
+    /** priv8: 書き込みを管理者だけにしたグループ（「SNS全員」など）は、トークも管理者だけ（2026-12-17） */
+    public function test_an_admins_only_group_takes_chat_from_its_admins_only(): void
     {
         $group = $this->group();
         $group->forceFill(['topic_post_authority' => TopicPostAuthority::AdminsOnly])->save();
@@ -74,7 +76,8 @@ class GroupTalkAccessTest extends TalkTestCase
 
         $this->actingAs($member)
             ->postJson("/groups/{$group->getKey()}/talk", ['body' => 'still talking'])
-            ->assertCreated();
+            ->assertNotFound();
+        $this->assertFalse(GroupTalkAccess::canPost($group, $member));
     }
 
     /** The community timeline this replaces hid a row whose author had left the group. */

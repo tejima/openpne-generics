@@ -1,11 +1,12 @@
 import { useRef } from 'react';
+import { HashTextarea } from '@/components/compose/priv8-hash-picker';
+import { FieldKitInsert } from '@/components/compose/priv8-kit-insert';
 import { CommentTools } from '@/components/compose/comment-tools';
 import { ImagesField } from '@/components/images-field';
 import { Button } from '@/components/ui/button';
 import { SubmitKeyTip } from '@/components/ui/submit-key-tip';
 import { Field } from '@/components/ui/field';
 import { Panel } from '@/components/ui/surface';
-import { Textarea } from '@/components/ui/textarea';
 import { useAutoGrow } from '@/lib/auto-grow';
 import { useT } from '@/lib/i18n';
 import { MAX_POST_IMAGES } from '@/lib/image-picks';
@@ -28,8 +29,11 @@ export function CommentForm({ of, title, note, held = false }: { of: CommentForm
             <form onSubmit={submit} className="space-y-2">
                 {note !== undefined && <p className="text-sm text-muted-foreground">{note}</p>}
                 <Field htmlFor="comment_body" error={form.errors.body}>
-                    <Textarea ref={field} aria-label={t('Comment')} placeholder={t('Comment')} required={poll === null} rows={3} variant="growing" value={body} onChange={(e) => form.setData('body', e.target.value)} />
+                    {/* priv8: `#` offers groups and documents (HashTextarea). */}
+                    <HashTextarea ref={field} aria-label={t('Comment')} placeholder={t('Comment')} required={poll === null} rows={3} variant="growing" value={body} onChange={(next) => form.setData('body', next)} />
                 </Field>
+                {/* priv8: kit-insert */}
+                <FieldKitInsert fieldId="comment_body" value={body} onChange={(next) => form.setData('body', next)} />
                 <ImagesField bare id={FILES_ID} label={t('Attachments')} files={images} onChange={(files) => form.setData('images', files)} errors={form.errors} onBusy={setShrinking} />
                 <CommentTools attach={{ inputId: FILES_ID, errorId: `${FILES_ID}-error`, disabled: sending || images.length >= MAX_POST_IMAGES }} poll={poll} onPoll={(next) => form.setData('poll', next)} errors={form.errors} stickers={stickers} held={held || sending}>
                     <SubmitKeyTip>

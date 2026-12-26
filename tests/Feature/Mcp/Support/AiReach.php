@@ -193,7 +193,7 @@ final class AiReach
      *
      * @var list<string>
      */
-    public const UNNAMED = ['mcp', 'up', '_inertia/*'];
+    public const UNNAMED = ['mcp', 'up', '_inertia/*', 'house/mcp', 'house/door/{secret}']; // priv8: house/* は AI の家の MCP の口
 
     /**
      * Where each field of a form is given to a tool of the same route; `poll.question` and the like by their whole name. A

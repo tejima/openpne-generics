@@ -11,6 +11,7 @@ use App\Features\GroupEvent\EventArrangements;
 use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Priv8Notify\Priv8NotificationRows;
 use App\Features\Timeline\TimelineAccess;
 use App\Models\Diary;
 use App\Models\DiaryComment;
@@ -53,12 +54,15 @@ final readonly class NotificationPreview
         private ?Model $content,
         /** Set on a row about when or where the event is held, which quotes that in place of its text. */
         private ?EventArrangementChange $change,
+        /** priv8: priv8 の種類（SNS ツールキットの @ など）は、行に控えた文を使う（Priv8NotificationRows） */
+        private ?string $priv8 = null,
     ) {}
 
     /** One line, or a title and a line below it. Drawn on demand: a Markdown body is parsed for it. */
     public function excerpt(): ?string
     {
         return match (true) {
+            $this->priv8 !== null => $this->priv8,
             $this->content === null => null,
             $this->change !== null && $this->content instanceof GroupEvent => self::arrangementsOf($this->content, $this->change),
             default => self::excerptOf($this->content),
@@ -122,6 +126,7 @@ final readonly class NotificationPreview
                 groupName: $group?->name,
                 content: $record !== null && self::canView($record, $recipient) ? $record : null,
                 change: self::changeOf($data),
+                priv8: Priv8NotificationRows::handles($data['kind'] ?? null) ? Priv8NotificationRows::preview($data) : null,
             );
         }
 

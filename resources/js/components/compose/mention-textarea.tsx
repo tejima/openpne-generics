@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, type ComponentProps, type KeyboardEvent } from 'react';
 import { AiChip } from '@/components/ai-chip';
+import { useGroupTagGroups } from '@/components/group-tag-text';
 import { Avatar } from '@/components/avatar';
 import { Textarea } from '@/components/ui/textarea';
 import { useAutoGrow } from '@/lib/auto-grow';
+import { applyGroupTagPick, detectGroupTagTrigger, groupTagCandidates, type GroupTagGroup, type GroupTagTrigger } from '@/lib/group-tags';
 import { useT } from '@/lib/i18n';
 import { candidatesUrlFor } from '@/lib/mention-candidates-url';
 import {
@@ -85,6 +87,11 @@ export function MentionTextarea({
     const caret = useRef<number | null>(null);
 
     const [trigger, setTrigger] = useState<MentionTrigger | null>(null);
+    // priv8: a `#` trigger offers groups instead, from the shared list (lib/group-tags); only one of
+    // the two triggers is ever set.
+    const groups = useGroupTagGroups();
+    const [groupTrigger, setGroupTrigger] = useState<GroupTagTrigger | null>(null);
+    const groupQuery = useRef<string | null>(null);
     // Kept with the query it answers, so a search the field has already typed past shows nothing and
     // confirms nothing while the next one is still out (offeredCandidates).
     const [results, setResults] = useState<MentionResults<Candidate> | null>(null);
@@ -95,7 +102,9 @@ export function MentionTextarea({
 
     const query = trigger !== null && !dismissed && mentions.length < MAX_MENTIONS ? trigger.query : null;
     const candidates = offeredCandidates(query, results);
-    const open = candidates.length > 0;
+    const groupCandidates: GroupTagGroup[] = groupTrigger !== null && !dismissed ? groupTagCandidates(groups, groupTrigger.query) : [];
+    const count = candidates.length > 0 ? candidates.length : groupCandidates.length;
+    const open = count > 0;
 
     useEffect(() => {
         if (query === null) {
@@ -160,6 +169,7 @@ export function MentionTextarea({
 
     const close = useCallback(() => {
         setTrigger(null);
+        setGroupTrigger(null);
         setDismissed(false);
     }, []);
 
@@ -168,8 +178,15 @@ export function MentionTextarea({
             return;
         }
         const next = detectTrigger(element.value, element.selectionStart);
+        const nextGroup = next === null ? detectGroupTagTrigger(element.value, element.selectionStart) : null;
         setTrigger(next);
-        if (next === null) {
+        setGroupTrigger(nextGroup);
+        // A new `#` query starts the list at its top, as a new search result does for `@`.
+        if (nextGroup !== null && nextGroup.query !== groupQuery.current) {
+            setActive(0);
+        }
+        groupQuery.current = nextGroup?.query ?? null;
+        if (next === null && nextGroup === null) {
             setDismissed(false);
         }
     }, []);
@@ -202,6 +219,20 @@ export function MentionTextarea({
         close();
     };
 
+    const pickGroup = (group: GroupTagGroup | undefined) => {
+        if (group === undefined || groupTrigger === null) {
+            return;
+        }
+        const result = applyGroupTagPick(value, groupTrigger, group);
+        const carried = applyEdit(mentions, value, result.value);
+        if (carried !== mentions) {
+            onMentionsChange(carried);
+        }
+        onChange(result.value);
+        caret.current = result.caret;
+        close();
+    };
+
     const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
         // Both flags: `isComposing` is unset on the keydown that follows a commit in some browsers,
         // while the ref spans the whole compositionstart–end window.
@@ -211,10 +242,14 @@ export function MentionTextarea({
         }
         event.preventDefault();
         if (action === 'next' || action === 'previous') {
-            const step = action === 'next' ? 1 : candidates.length - 1;
-            setActive((index) => (index + step) % candidates.length);
+            const step = action === 'next' ? 1 : count - 1;
+            setActive((index) => (index + step) % count);
         } else if (action === 'confirm') {
-            pick(candidates[active]);
+            if (candidates.length > 0) {
+                pick(candidates[active]);
+            } else {
+                pickGroup(groupCandidates[active]);
+            }
         } else {
             setDismissed(true);
         }
@@ -277,6 +312,26 @@ export function MentionTextarea({
                         <AiChip isAi={candidate.isAi} />
                     </li>
                 ))}
+                {candidates.length === 0 &&
+                    groupCandidates.map((group, index) => (
+                        <li
+                            key={`group-${group.id}`}
+                            id={`${listId}-${index}`}
+                            role="option"
+                            aria-selected={index === active}
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => pickGroup(group)}
+                            className={cn(
+                                'flex min-h-11 cursor-pointer select-none items-center gap-3 px-3 text-sm text-foreground',
+                                index === active && 'bg-accent text-accent-foreground',
+                            )}
+                        >
+                            <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-xs text-muted-foreground">
+                                #
+                            </span>
+                            <span className="truncate">{group.name}</span>
+                        </li>
+                    ))}
             </ul>
         </div>
     );

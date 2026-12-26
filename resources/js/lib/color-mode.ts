@@ -18,7 +18,9 @@ function readStored(): ColorMode {
 
 function applyColorMode(mode: ColorMode): void {
     if (typeof document === 'undefined') return;
-    const isDark = mode === 'dark' || (mode === 'system' && systemPrefersDark());
+    // priv8: a site-wide look (lib/priv8-look.ts) is one palette, so while worn it decides the scheme.
+    const look = document.documentElement.dataset.look;
+    const isDark = look ? look === 'dark' : mode === 'dark' || (mode === 'system' && systemPrefersDark());
     document.documentElement.classList.toggle('dark', isDark);
 
     // Light follows the per-site brand color (app.blade.php stamps it on <html>); dark keeps the
@@ -43,6 +45,7 @@ function init(): void {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
         if (readStored() === 'system') applyColorMode('system');
     });
+    window.addEventListener('priv8-look', () => applyColorMode(readStored()));
 }
 init();
 

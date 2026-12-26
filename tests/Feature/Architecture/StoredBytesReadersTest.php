@@ -17,6 +17,7 @@ class StoredBytesReadersTest extends TestCase
     public function test_the_stored_bytes_are_read_only_where_a_picture_is_drawn_again_or_an_administrator_asks(): void
     {
         $this->assertSame([
+            'app/Features/Priv8Manager/Site/PictureChanges.php', // priv8: 管理人が、頼まれた画像を描き直す
             'app/Files/CopiedUpload.php',
             'app/Files/DbBlobFileStorage.php',
             'app/Files/FileResponse.php',

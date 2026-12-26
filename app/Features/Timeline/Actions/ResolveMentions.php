@@ -92,7 +92,7 @@ class ResolveMentions
     {
         $query = Member::query()
             ->whereIn('id', $ids)
-            ->whereKeyNot($author->getKey())
+            // priv8: 自分へのメンションも受け付ける（候補に自分を出すため。通知は *NotificationEligibility が本人を外す。2026-12-19）
             ->where('is_login_rejected', false)
             // Callers resolve inside the post's insert transaction, so the share lock holds a
             // matched member in place until its mention row is in — a no-op on sqlite, whose writes

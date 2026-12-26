@@ -13,7 +13,7 @@ class SecurityTxtTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const ADVISORY_FORM = 'https://github.com/openpne/openpne/security/advisories/new';
+    private const ADVISORY_FORM = 'https://github.com/tejima/openpne-generics/security/advisories/new';
 
     public function test_a_guest_reads_the_file_as_plain_text(): void
     {
@@ -26,7 +26,7 @@ class SecurityTxtTest extends TestCase
         $this->assertSame(
             [
                 'Contact' => self::ADVISORY_FORM,
-                'Policy' => 'https://github.com/openpne/openpne/blob/main/SECURITY.md',
+                'Policy' => 'https://github.com/tejima/openpne-generics/blob/main/SECURITY.md',
                 'Preferred-Languages' => 'en, ja',
             ],
             array_diff_key($this->fields($response->getContent()), ['Expires' => true]),

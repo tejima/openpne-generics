@@ -11,6 +11,7 @@ use App\Features\GroupTalk\Queries\ReplyReferences;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
 use App\Features\GroupTalk\TalkBody;
 use App\Features\Polls\PollDraft;
+use App\Features\Priv8Flow\FlowReplyNotification;
 use App\Features\Stickers\StickerLook;
 use App\Features\Timeline\Actions\ResolveMentions;
 use App\Files\PostImages;
@@ -335,7 +336,9 @@ class TalkAnswerToolTest extends TalkToolsTestCase
 
         $this->assertSame(1, GroupMessage::query()->where('member_id', $bot->getKey())->count());
         $this->assertSame(0, DB::table('group_message_mentions')->count());
-        Notification::assertNothingSent();
+        // priv8: 返信した相手には返信の通知（FlowReplyNotification）が届く。メンションの通知は送らない
+        Notification::assertSentToTimes($asker, FlowReplyNotification::class, 1);
+        Notification::assertNotSentTo($asker, GroupTalkMentionedNotification::class);
     }
 
     /**

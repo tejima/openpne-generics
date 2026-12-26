@@ -456,7 +456,8 @@ class MemberSearchTest extends TestCase
 
         // Bounded just above the steady state, so a per-row read (which would reach 18) trips this
         // instead of hiding.
-        $this->assertLessThan(12, $queries, "member search ran {$queries} queries — the self-introduction is likely resolving per row");
+        // priv8: +2 は、どのページにも渡す一覧とナビの入口の分（件数によらない）
+        $this->assertLessThan(14, $queries, "member search ran {$queries} queries — the self-introduction is likely resolving per row");
     }
 
     private function selfIntroProfile(): Profile

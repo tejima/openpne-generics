@@ -29,6 +29,20 @@ class ClassicOnlyCoverageTest extends TestCase
     private const MODERN_ONLY = [
         'dashboard', 'home.issues', 'home.latest',
         'group.recent', 'group.calendar.mine',
+        // priv8: Discord 風のフロー（Classic の画面はない）
+        'priv8.flow.index',
+        // priv8: アンケート（Classic の画面はない）
+        'priv8.forms.index',
+        // priv8: マップ（Classic の画面はない）
+        'priv8.maps.index',
+        // priv8: チケット（Classic の画面はない）
+        'priv8.tickets.index', 'priv8.tickets.mine',
+        // priv8: AI 管理人の操作の記録（Classic の画面はない）
+        'priv8.ai-manager.log',
+        // priv8: 無料の AI の家（Classic の画面はない）
+        'priv8.house',
+        // priv8: Flow のお知らせのメールの案内（Classic の画面はない）
+        'priv8.flow.announcements.mail',
         'message.chat.index', 'message.chat.new', 'message.chat.withdrawn',
         'member.config.email.edit', 'member.config.password.edit', 'member.config.withdrawal.edit',
         'member.config.mfa.edit', 'member.config.recovery-codes.edit', 'member.config.passkeys.edit', 'member.config.devices.edit', 'member.config.connections.guide', 'member.config.notifications.edit',
@@ -39,6 +53,22 @@ class ClassicOnlyCoverageTest extends TestCase
         'notifications.center', 'notifications.center.counts',
         'unread.counts',
         'timeline.mention_candidates',
+        // priv8 SNS toolkit: JSON for the generic apps' @ and # pickers
+        'priv8.kit.members', 'priv8.kit.tags',
+        // priv8: 物のカード・貼る候補・「SNS で話す」の行き先と、家の様子（JSON）
+        'priv8.kit.cards', 'priv8.kit.things', 'priv8.kit.refs', 'priv8.kit.search', 'priv8.kit.create.options', 'priv8.kit.places',
+        'priv8.house.state',
+        // priv8: Stock の編集欄の「#」「[[」の候補（JSON）
+        'priv8.stock.suggest',
+        'priv8.stock.edit-model',
+        // priv8: 名前を変える前の Stock の URL（/wiki/…）からの転送
+        'priv8.stock.old-url',
+        // priv8: Flow の検索（JSON）
+        'priv8.flow.search',
+        // priv8: Flow のお知らせの状態（JSON）と、Gmail のフィルタのファイル（画面ではない）
+        'priv8.flow.announcements.index', 'priv8.flow.announcements.filters',
+        // priv8: 本文の `#map:名前` の行き先（場所を探してマップへ転送するだけで、画面ではない）
+        'priv8.maps.go',
         'timeline.index.rows', 'timeline.friend.rows', 'timeline.member.rows', 'timeline.tag.rows',
         'group.talk.mention_candidates', 'group.talk.rows',
         'message.chat.recipients',

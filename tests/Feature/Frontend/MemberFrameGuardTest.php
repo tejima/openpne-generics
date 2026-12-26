@@ -21,6 +21,15 @@ class MemberFrameGuardTest extends TestCase
         'admin/pages/look.tsx',
         'components/member-frame.tsx',
         'layouts/auth-layout.tsx',
+        // priv8: Stock とアンケートは MemberFrame を使わない専用の画面で、自分で <main> を持つ
+        'components/priv8-stock-shell.tsx',
+        'components/priv8-forms-shell.tsx',
+        // priv8: マップ（/map）も専用の画面
+        'components/priv8-maps-shell.tsx',
+        // priv8: Stock（/stock）も専用の画面
+        'components/priv8-stock-shell.tsx',
+        // priv8: チケット（/tickets）も専用の画面
+        'components/priv8-tickets-shell.tsx',
     ];
 
     /** The only non-auth files that may use FlashMessage (auth pages render their own inside AuthLayout). */

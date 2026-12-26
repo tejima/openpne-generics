@@ -29,6 +29,10 @@ class MembersTextTrimTest extends TestCase
         foreach (self::DIRECTORIES as $directory) {
             foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(app_path($directory), FilesystemIterator::SKIP_DOTS)) as $file) {
                 $path = substr($file->getPathname(), strlen(app_path()) + 1);
+                // priv8: ウィキテキストは行頭の全角の空白にも意味があるので、半角の空白だけを取る
+                if (str_starts_with($path, 'Features/Priv8Stock/')) {
+                    continue;
+                }
                 foreach ($this->bareTrims((string) file_get_contents($file->getPathname())) as $line) {
                     $found[$path][] = $line;
                 }

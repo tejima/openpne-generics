@@ -1,0 +1,27 @@
+/*
+ * priv8: アンケート（components/priv8-forms-shell.tsx）の画面。SNS とも Flow・Stock とも別の機能だと分かるように、
+ * 明るい緑がかった紙の上に白いカードを並べる（2026-12-08）。開いているあいだ <html> に .priv8-forms が付く。
+ */
+html.priv8-forms {
+    --background: #e8f0ea;
+    --foreground: #17251d;
+    --card: #ffffff;
+    --card-foreground: #17251d;
+    --popover: #ffffff;
+    --popover-foreground: #17251d;
+    --muted: #dde8e0;
+    --muted-foreground: #56685d;
+    --accent: #d3e4d8;
+    --accent-foreground: #17251d;
+    --secondary: #d3e4d8;
+    --secondary-foreground: #17251d;
+    --border: #c9d8cd;
+    --input: #b9cbbe;
+    --field: #ffffff;
+    --field-border: #b9cbbe;
+    --primary: #1d6b4f;
+    --primary-foreground: #ffffff;
+    --ring: #1d6b4f;
+    background-color: #e8f0ea;
+    color-scheme: light;
+}

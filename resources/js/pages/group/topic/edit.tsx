@@ -1,5 +1,6 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent } from 'react';
+import { KitInsertGroupContext } from '@/components/compose/priv8-kit-insert';
 import { BodyField } from '@/components/compose/body-field';
 import { COMPOSE_FORM_ID, ComposeSheetAction } from '@/components/compose/compose-sheet-action';
 import { initialComposeFormat, type ComposeEditorPreference, type RecordFormat } from '@/components/compose/editor-mode';
@@ -80,20 +81,23 @@ export default function GroupTopicEdit() {
                         <Input id="name" type="text" autoFocus={!isEdit && !hasCoarsePointer()} required value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} />
                     </Field>
 
-                    <BodyField
-                        id="body"
-                        label={t('Body')}
-                        value={form.data.body}
-                        onChange={(body) => form.setData('body', body)}
-                        error={form.errors.body}
-                        rows={10}
-                        required={form.data.poll === null}
-                        format={form.data.format}
-                        onFormatChange={(format) => form.setData('format', format)}
-                        editorPreference={composeEditor}
-                        attachmentsId="images"
-                        recordFormat={recordFormat}
-                    />
+                    {/* priv8: kit-insert */}
+                    <KitInsertGroupContext value={group}>
+                        <BodyField
+                            id="body"
+                            label={t('Body')}
+                            value={form.data.body}
+                            onChange={(body) => form.setData('body', body)}
+                            error={form.errors.body}
+                            rows={10}
+                            required={form.data.poll === null}
+                            format={form.data.format}
+                            onFormatChange={(format) => form.setData('format', format)}
+                            editorPreference={composeEditor}
+                            attachmentsId="images"
+                            recordFormat={recordFormat}
+                        />
+                    </KitInsertGroupContext>
 
                     <CurrentImagesField images={topic?.images ?? []} files={topic?.files ?? []} removedIds={form.data.remove_images} onToggle={toggleRemove} />
 

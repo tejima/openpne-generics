@@ -75,6 +75,8 @@ class OutboundEgressBoundaryTest extends TestCase
         'Support/CommonPasswordList.php',
         'Support/ReleaseMarker.php',
         'Upgrade/SourceSchema.php',
+        // priv8: reads the source of the app's own controllers and form requests, by the path reflection gives.
+        'Features/Priv8Manager/Reader/PowerCatalog.php',
     ];
 
     /**

@@ -3,6 +3,12 @@ import { BellOff, ShieldCheck } from 'lucide-react';
 import { CommunityImage } from '@/components/community-image';
 import { CountPill } from '@/components/count-pill';
 import { TALK_ROOMS_HREF, visibleNavSections } from '@/lib/member-chrome';
+import { withPriv8Apps, withPriv8Home } from '@/lib/priv8-apps-nav';
+import { Priv8NavCategories } from '@/components/priv8-nav-categories';
+import { customMenuSlot } from '@/lib/priv8-nav-menu';
+import { withoutHiddenNav, withoutSiteHiddenNav } from '@/lib/priv8-nav-trim';
+import { useFoldedRooms } from '@/components/priv8-folded-rooms';
+import { ChevronDown } from 'lucide-react';
 import { badgePhrase, unreadMessagesPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import { pressPrefetch } from '@/lib/press-prefetch';
@@ -26,11 +32,20 @@ export function NavItems({
     const t = useT();
     const { url, props } = usePage<PageProps>();
     const unread = props.unread;
+    // priv8: no timeline entry (lib/priv8-nav-trim); our apps after the groups.
+    const sections = withoutSiteHiddenNav(withPriv8Home(withPriv8Apps(withoutHiddenNav(visibleNavSections(props.enabledFeatures, props.modernHome), props.priv8NavTrim === true), props.enabledFeatures.groupTalk === true, props.priv8Forms === true, props.priv8Maps === true, props.priv8Stock === true), props.priv8BasicPages === true), props.priv8NavHidden);
+    const [roomsOpen, toggleRooms] = useFoldedRooms();
+    // priv8: the operator's own categories sit after notifications (lib/priv8-nav-menu).
+    const custom = props.priv8NavMenu ?? [];
+    const slot = customMenuSlot(sections.map((section) => section.href));
+    const categories = custom.length > 0 ? <Priv8NavCategories categories={custom} url={url} onNavigate={onNavigate} /> : null;
 
     return (
         <ul className="flex flex-col gap-1">
-            {visibleNavSections(props.enabledFeatures, props.modernHome).map(({ href, icon: Icon, label, match, badge }) => {
-                const active = match.some((prefix) => url.startsWith(prefix));
+            {slot === -1 && categories}
+            {sections.map(({ href, icon: Icon, label, match, badge }, index) => {
+                // priv8: マイページ（/home）は /home/… と分けるため、そのものだけで光る
+                const active = href === '/home' ? url === '/home' || match.some((prefix) => url.startsWith(prefix)) : match.some((prefix) => url.startsWith(prefix));
                 const count = badge ? (unread?.[badge.count] ?? 0) : 0;
                 return (
                     <li key={href}>
@@ -39,15 +54,33 @@ export function NavItems({
                             {...pressPrefetch(href)}
                             onClick={onNavigate}
                             aria-current={active ? 'page' : undefined}
-                            className={cn(NAV_ROW, active ? 'bg-accent text-foreground' : NAV_ROW_IDLE)}
+                            className={cn(
+                                NAV_ROW,
+                                active ? 'bg-accent text-foreground' : NAV_ROW_IDLE,
+                                // priv8: room for the fold toggle laid over the row's end
+                                href === TALK_ROOMS_HREF && rooms && rooms.rooms.length > 0 && 'pr-12',
+                            )}
                         >
                             <Icon className="size-5 shrink-0" strokeWidth={active ? 2.25 : 2} />
                             <span className="flex-1 truncate">{t(label.key, label.replacements)}</span>
                             {badge && <CountPill count={count} label={badgePhrase(t, badge, count)} />}
                         </Link>
+                        {/* priv8: the rooms under the groups entry fold away (useFoldedRooms). */}
                         {href === TALK_ROOMS_HREF && rooms && rooms.rooms.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={toggleRooms}
+                                aria-expanded={roomsOpen}
+                                aria-label={roomsOpen ? 'グループの一覧を畳む' : 'グループの一覧を開く'}
+                                className="-mt-11 ml-auto flex size-11 items-center justify-center rounded-full text-muted-foreground transition hover:bg-accent"
+                            >
+                                <ChevronDown className={cn('size-4 transition', !roomsOpen && '-rotate-90')} aria-hidden />
+                            </button>
+                        )}
+                        {href === TALK_ROOMS_HREF && rooms && rooms.rooms.length > 0 && roomsOpen && (
                             <TalkRooms rooms={rooms} url={url} opens={props.groupList} />
                         )}
+                        {index === slot && categories !== null && <ul className="mt-1 flex flex-col gap-1">{categories}</ul>}
                     </li>
                 );
             })}
