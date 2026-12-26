@@ -2,6 +2,7 @@
 
 namespace App\Features\Priv8Manager\Welcome;
 
+use App\Features\Diary\DiaryAccess;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\Priv8CheckLogin\CheckLogin;
 use App\Features\Priv8Flow\TalkChoice;
@@ -12,10 +13,14 @@ use App\Features\Priv8Manager\ManagerAsk;
 use App\Features\Priv8Manager\ManagerDesk;
 use App\Features\Priv8Manager\ManagerRefused;
 use App\Features\Priv8Manager\ManagerRoom;
+use App\Features\Priv8Manager\Reader\LocalReader;
 use App\Features\Priv8Manager\Reader\ManagerReader;
+use App\Features\Priv8Manager\Site\AppChanges;
 use App\Features\Priv8Manager\Site\PictureChanges;
+use App\Features\Priv8Site\SiteApps;
 use App\Features\Priv8Site\SiteValues;
 use App\Features\Priv8SiteAdminMembers\SiteAdmin;
+use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
@@ -37,7 +42,9 @@ final class WelcomeTour
     private const VALUE = 'manager-welcome';
 
     /** 数える歩み（「1／4」）。はじめの挨拶と、最後の飾る絵は数えない */
-    private const STEPS = ['look', 'name', 'room', 'manager', 'friends'];
+    private const STEPS = ['look', 'name', 'tools', 'room', 'manager', 'friends'];
+
+    private const DIARY_ONLY = 'いまは日記だけでいい';
 
     private const STAY = 'いまのままでいい';
 
@@ -76,6 +83,27 @@ final class WelcomeTour
         }
     }
 
+    /**
+     * 設置した直後の支度（priv8:manager:room start、2026-12-26）。アプリを全部しまい、管理人室でオーナーを呼んでおく。もう使い始めた SNS では何もしない。
+     * $words は、自由な言葉を読む AI がいるか。
+     * 前の版で設置した SNS（管理人が日記を書いている）と、アプリを出し入れしたことがある SNS では、アプリに触らない
+     */
+    public function open(Member $owner, bool $words = true): bool
+    {
+        if (! SiteAdmin::is($owner) || ! self::fresh()) {
+            return false;
+        }
+        $values = app(SiteValues::class)->all();
+        if (SiteApps::enabled() && array_filter(array_keys($values), fn (string $k): bool => str_starts_with($k, 'app.')) === []
+            && Diary::query()->whereIn('member_id', Member::query()->whereNotNull('owner_member_id')->select('id'))->doesntExist()) {
+            foreach (array_keys(SiteApps::APPS) as $app) {
+                app(SiteApps::class)->put($app, false);
+            }
+        }
+
+        return $this->begin($owner, door: true, words: $words) !== null;
+    }
+
     /** できたばかりの SNS のオーナーなら、呼びかける */
     public function greet(Member $owner): void
     {
@@ -89,7 +117,7 @@ final class WelcomeTour
     }
 
     /** 案内を始める（途中なら、はじめから）。SNS の管理者だけ */
-    public function begin(Member $owner, bool $door = false): ?Group
+    public function begin(Member $owner, bool $door = false, ?bool $words = null): ?Group
     {
         if (! self::enabled() || ! SiteAdmin::is($owner)) {
             return null;
@@ -98,9 +126,13 @@ final class WelcomeTour
         if ($room === null) {
             return null;
         }
-        $state = ['owner' => (int) $owner->getKey(), 'step' => 'purpose', 'question' => self::state()['question'] ?? null, 'purpose' => 'any', 'look' => null, 'seen' => [], 'made' => [], 'door' => $door];
-        $this->question($room, $state, "、いらっしゃいませ。この SNS の管理人です。\n\nここは、あなたの部屋です。まだ、がらんとしています。私がひとつずつ聞くので、ボタンで選んでください。選ぶたびに、目の前で変わっていきます。"
-            ."気に入らなければ、あとからどれも戻せます。\n\nまず、どんな部屋にしたいですか。", [...array_values(WelcomeWords::PURPOSES), self::STOP], call: $owner);
+        $state = ['owner' => (int) $owner->getKey(), 'step' => 'purpose', 'question' => self::state()['question'] ?? null, 'purpose' => 'any', 'look' => null, 'seen' => [], 'made' => [], 'door' => $door,
+            'bare' => self::bare(), 'diary' => self::state()['diary'] ?? ($door ? 'wait' : null)];
+        // まだ日記しか出ていない SNS では、短く「どんな SNS にしますか」から始める（2026-12-26）
+        $lead = $state['bare']
+            ? "いま出ているのは、日記だけです。ほかの道具は、必要になったら出します。\n\nどんな SNS にしますか。".($words ?? LocalReader::alive() ? 'ボタンで選んでも、あなたの言葉で書いてもかまいません。' : 'ボタンで選んでください。')
+            : "ここは、あなたの部屋です。まだ、がらんとしています。私がひとつずつ聞くので、ボタンで選んでください。選ぶたびに、目の前で変わっていきます。気に入らなければ、あとからどれも戻せます。\n\nまず、どんな部屋にしたいですか。";
+        $this->question($room, $state, "、いらっしゃいませ。この SNS の管理人です。\n\n{$lead}", [...array_values(WelcomeWords::PURPOSES), self::STOP], call: $owner);
 
         return $room;
     }
@@ -141,7 +173,19 @@ final class WelcomeTour
             return true;
         }
 
-        return ! ManagerReader::alive() && $this->written($room, $state, $message, $author, Str::trim((string) $message->body));
+        if (ManagerReader::alive()) {
+            return false;
+        }
+        if ($this->written($room, $state, $message, $author, Str::trim((string) $message->body))) {
+            return true;
+        }
+        if (LocalReader::alive()) {
+            // 自分の言葉で話し始めたら、ボタンの案内はここまでにして、あとは AI が会話で続ける
+            $this->closeQuestion($state);
+            self::remember(['step' => 'done'] + $state);
+        }
+
+        return false;
     }
 
     /** 案内の途中で、「こう変えます」に答えが出た（見た目の試着と、AI が読んだ答え） */
@@ -178,11 +222,45 @@ final class WelcomeTour
             .'「やる」が押されると、次の質問は自動で出るので、あなたは次のことを聞かない。迷っているなら、オーナーの言葉から考えた案を 1 つ出す。ほかの話なら、いつもどおり答える'];
     }
 
+    /** まだ最初の日記を書いていないオーナーに勧める、書く画面の URL */
+    public static function diaryGuide(Member $member): ?string
+    {
+        $state = self::state();
+
+        return ($state['diary'] ?? null) === 'wait' && $state['owner'] === (int) $member->getKey() && self::ownDiary($state) === null ? route('diary.new') : null;
+    }
+
+    /** オーナーが最初の日記を書いていたら、1 度だけ渡す。管理人に見えない公開範囲のものは読まない */
+    public function takeDiary(): ?Diary
+    {
+        $state = self::state();
+        $diary = ($state['diary'] ?? null) === 'wait' ? self::ownDiary($state) : null;
+        if ($diary === null) {
+            return null;
+        }
+        $this->closeQuestion($state);
+        self::remember(['diary' => (int) $diary->getKey(), 'step' => 'done'] + $state);
+
+        return DiaryAccess::canView(app(ManagerDesk::class)->manager(), $diary) ? $diary : null;
+    }
+
+    private static function ownDiary(array $state): ?Diary
+    {
+        return Diary::query()->with('member')->where('member_id', $state['owner'])->orderBy('id')->first();
+    }
+
+    /** アプリを全部しまってあるか */
+    private static function bare(): bool
+    {
+        return SiteApps::enabled() && array_filter(array_keys(SiteApps::APPS), SiteApps::on(...)) === [];
+    }
+
     private static function stepOf(array $change): ?string
     {
         return match (true) {
             $change['kind'] === 'look' => 'look',
             $change['kind'] === 'create' => 'room',
+            $change['kind'] === 'app' => 'tools',
             $change['kind'] !== 'power' => null,
             ($change['do']['type'] ?? null) === 'rename' && (int) $change['do']['id'] === (int) app(ManagerDesk::class)->manager()?->getKey() => 'manager',
             ($change['do']['key'] ?? null) === SnsSettingKey::SnsName->value => 'name',
@@ -219,7 +297,7 @@ final class WelcomeTour
 
             return;
         }
-        if ($text === self::STAY) {
+        if ($text === self::STAY || $text === self::DIARY_ONLY) {
             $this->next($room, $state);
 
             return;
@@ -265,6 +343,7 @@ final class WelcomeTour
         [$change, $done] = match ($state['step']) {
             'name' => [self::own("SNS の名前：{$was} → {$text}", ['type' => 'setting', 'key' => SnsSettingKey::SnsName->value], 'value', $text, $was), "表札を「{$text}」に掛け替えました。"],
             'room' => [['kind' => 'create', 'value' => $text], "「{$text}」のテーブルを置きました。"],
+            'tools' => [AppChanges::change($tool = (string) array_search($text, WelcomeWords::TOOLS, true), true) + ['welcome' => true], SiteApps::APPS[$tool][0].' を出しました。メニューから開けます。'],
             default => [self::own("管理人の呼び名：{$was} → {$text}", ['type' => 'rename', 'id' => (int) $manager->getKey()], 'name', $text, $was), "これからは「{$text}」と呼んでください。"],
         };
         try {
@@ -306,6 +385,7 @@ final class WelcomeTour
         $state['made'][] = match (self::stepOf($change)) {
             'look' => '見た目：'.$change['value'],
             'room' => '最初のテーブル：'.$change['value'],
+            'tools' => '出した道具：'.$change['value'],
             'name' => 'SNS の名前：'.($change['do']['value'] ?? ''),
             default => '管理人の呼び名：'.($change['do']['name'] ?? ''),
         };
@@ -318,15 +398,17 @@ final class WelcomeTour
         $order = ['purpose', ...self::STEPS, 'sign', 'done'];
         do {
             $state['step'] = $order[(int) array_search($state['step'], $order, true) + 1];
-        } while (! self::offered($state['step']));
+        } while (! self::offered($state['step'], $state));
         $this->ask($room, $state);
     }
 
     /** この SNS で出せる歩みか */
-    private static function offered(string $step): bool
+    private static function offered(string $step, array $state): bool
     {
         return match ($step) {
             'look' => Look::enabled(),
+            'tools' => $state['bare'] ?? false,
+            'room' => ! ($state['bare'] ?? false) || SiteApps::on('flow'), // テーブルで話すのは Flow なので、しまってある間は勧めない
             'friends' => (self::friends()?->ready() ?? []) !== [],
             'sign' => PictureChanges::enabled() && ManagerReader::alive(),
             default => true,
@@ -397,6 +479,7 @@ final class WelcomeTour
             'look' => $this->lookQuestion($room, $state),
             'name' => $this->question($room, $state, self::count($state).'次は、表札を付けましょう。この部屋の名前です。いまは「'.self::siteName()."」です。\n\n{$or}", [...WelcomeWords::names($state['purpose'], $state['look']), self::STAY, self::STOP]),
             'room' => $this->question($room, $state, self::count($state)."みんなで話すテーブルを、ひとつ置きましょう（グループといいます）。最初は、ひとつあれば十分です。\n\n{$or}", [...WelcomeWords::rooms($state['purpose']), self::STAY, self::STOP]),
+            'tools' => $this->question($room, $state, self::count($state)."いま出ているのは、日記だけです。はじめから使いたい道具はありますか。\n\n催しの受付（チケット）もあります。どれも、あとからいつでも出せます。", [...array_values(WelcomeWords::TOOLS), self::DIARY_ONLY]),
             'friends' => $this->friendsQuestion($room, $state),
             'manager' => $this->question($room, $state, self::count($state)."私のことも決めましょう。何と呼びますか。\n\n{$or}", [...WelcomeWords::MANAGERS, self::STAY]),
             'sign' => $this->question($room, $state, '仕上げに、「'.self::siteName().'」に飾る絵を描きましょうか。ログインページ、部屋でいえば玄関に掛けます。飾る前に、必ず見せます。', [self::DRAW, 'いまはいい']),
@@ -414,7 +497,7 @@ final class WelcomeTour
     private static function count(array $state): string
     {
         // 友達を全員呼んだあとでも数が変わらないよう、いまの歩みは必ず数える
-        $steps = array_values(array_filter(self::STEPS, fn (string $s): bool => $s === $state['step'] || self::offered($s)));
+        $steps = array_values(array_filter(self::STEPS, fn (string $s): bool => $s === $state['step'] || self::offered($s, $state)));
 
         return '【'.((int) array_search($state['step'], $steps, true) + 1).'／'.count($steps).'】 ';
     }
@@ -459,7 +542,9 @@ final class WelcomeTour
             : 'これで、世界にひとつの「'.self::siteName()."」です。\n\n・".implode("\n・", $state['made'])."\n\nどれも、上の「元に戻す」でいつでも戻せます。";
         $later = $state['step'] === 'purpose' ? [] : (self::friends()?->later() ?? []);
         $made .= $later === [] ? '' : "\n\n無料の登録をすると、あと ".count($later)." 人の AI も呼べます。\n".implode("\n", array_map(fn (array $f): string => "・{$f['name']} {$f['url']}", $later));
-        ($this->post)($manager, $room, $made.($more === '' ? '' : "\n\n{$more}")."\n\nここから先は、思いついたときに、ここに書いてください。たとえば、\n・もう少し暗くして\n・「写真部」というグループを作って\n・土曜の20時に、最初の集まりを入れて");
+        $diary = self::diaryGuide(Member::query()->findOrFail($state['owner']));
+        $guide = $diary === null ? '' : "\n\n次は、最初の日記を書いてみませんか。どんな場所にしたいか、だれと何をしたいか、ひとことで大丈夫です。".(LocalReader::alive() ? '私が読んで、続きをここで相談します。' : '')."\n{$diary}";
+        ($this->post)($manager, $room, $made.($more === '' ? '' : "\n\n{$more}").$guide."\n\nここから先は、思いついたときに、ここに書いてください。たとえば、\n・もう少し暗くして\n・「写真部」というグループを作って\n・土曜の20時に、最初の集まりを入れて");
     }
 
     private static function siteName(): string

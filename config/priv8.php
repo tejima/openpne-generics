@@ -178,6 +178,10 @@ return Priv8SiteSettings::apply([
     // 見た目・名前・最初の部屋を 1 つずつ一緒に決める。もう人や書き込みのある SNS では自分からは始めず、管理人室のボタンで始める。manager_room もオンのときだけ
     'manager_welcome' => (bool) env('PRIV8_MANAGER_WELCOME', false),
 
+    // この SNS を入れた AI が、同じ PC の見張り役（.agents/skills/openpne-local）を通して管理人室で話す（manager-local、
+    // App\Features\Priv8Manager\Reader\LocalReader）。管理人は DM も日記も書かない。manager_room がオンで、manager_power がオフのときだけ
+    'manager_local' => (bool) env('PRIV8_MANAGER_LOCAL', false),
+
     // 管理人に、アプリ（Stock・Map・Form など）の出し入れを頼む（manager-apps、App\Features\Priv8Site\SiteApps）。manager_power も動いているときだけ頼める。
     // オフにすると、出し入れは無かったことになり、上の設定のまま動く
     'manager_apps' => (bool) env('PRIV8_MANAGER_APPS', false),

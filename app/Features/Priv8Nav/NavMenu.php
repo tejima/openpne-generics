@@ -3,6 +3,9 @@
 namespace App\Features\Priv8Nav;
 
 use App\Features\Priv8House\House;
+use App\Features\Priv8Manager\ManagerRoom;
+use App\Features\Priv8Manager\Reader\LocalReader;
+use App\Features\Priv8Site\SiteApps;
 use App\Features\Priv8Stock\StockAccess;
 use App\Features\Priv8Stock\StockTitle;
 use App\Features\Priv8Tickets\TicketAccess;
@@ -53,6 +56,10 @@ class NavMenu
     public static function categories(Member $viewer): array
     {
         $categories = self::withTickets(self::fromDoc($viewer), $viewer);
+        // Flow をしまってある間も、管理人と話す場所へは戻れるようにする（manager-local）
+        if (LocalReader::enabled() && ! SiteApps::on('flow') && ($room = ManagerRoom::id()) !== null) {
+            array_unshift($categories, ['title' => ManagerRoom::NAME, 'icon' => '🛎️', 'links' => [['label' => '管理人と話す', 'url' => '/flow/'.$room, 'external' => false]]]);
+        }
 
         // AI の家（App\Features\Priv8House）
         return House::visibleTo($viewer) ? [...$categories, ['title' => House::NAME, 'icon' => '🏠', 'links' => [['label' => 'のぞく', 'url' => '/house', 'external' => false]]]] : $categories;

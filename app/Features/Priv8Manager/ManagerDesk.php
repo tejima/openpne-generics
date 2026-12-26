@@ -17,6 +17,7 @@ use App\Features\Priv8Look\LookWords;
 use App\Features\Priv8Manager\Power\ManagerPower;
 use App\Features\Priv8Manager\Power\PowerLook;
 use App\Features\Priv8Manager\Power\PowerReader;
+use App\Features\Priv8Manager\Reader\LocalReader;
 use App\Features\Priv8Manager\Reader\ManagerReader;
 use App\Features\Priv8Manager\Site\AppChanges;
 use App\Features\Priv8Manager\Site\PictureChanges;
@@ -224,6 +225,13 @@ class ManagerDesk
             return;
         }
         if (! config('priv8.manager_power')) {
+            if (LocalReader::alive()) {
+                // この SNS を入れた AI が、同じ PC で読む（manager-local）
+                $this->enter($group, $manager, $author, $message);
+                $this->reader->ask($group, $message, $author, $manager);
+
+                return;
+            }
             // 何でもできる形を使わないサイト: 決まった言い方の頼みだけを、画面と同じ権限で受ける
             $this->asked($group, $message, $author, AskReader::calling((string) $message->body) ?? Str::trim((string) $message->body));
 

@@ -5,22 +5,23 @@
  *
  *   php responder.php prompt   標準入力の文脈（JSON）から、AI（claude か codex）に渡す依頼文を作る
  *   php responder.php actions  標準入力の {"context":…,"answer":"…"} から、行う操作を1行ずつ出す
- *                              （"group\t<base64 の JSON>" / "setting\t<キー>\t<base64 の値>" / "reply\t<道具>\t<JSON>" /
- *                              "notify\t<JSON>" / "diary\t<JSON>"。グループの操作は返事より先に出す）
+ *                              （"group\t<base64 の JSON>" / "setting\t<キー>\t<base64 の値>" / "reply\t<base64 の本文>" /
+ *                              "notify\t<base64 の本文>" / "invited"。グループの操作は返事より先に出す）
  *   php responder.php group-args  標準入力のグループの操作一つ（{"op":…,"context":…}）から、priv8:group:*・priv8:kit:make に渡す引数を
  *                              NUL 区切りで出す（xargs -0 に渡す）
  *   php responder.php pending-add   標準入力の {"store":…,"entry":…,"context":…} から、オーナーの OK を待つ頼みを預かる。
- *                              出力は {"store":…,"last":<付けた番号>,"notice":<オーナーへの DM の引数>}（入力の last はこれまでの番号）
+ *                              出力は {"store":…,"last":<付けた番号>,"notice":<オーナーを呼ぶ本文>}（入力の last はこれまでの番号）
  *   php responder.php pending-take  標準入力の {"store":…,"id":n} から、預かった頼みを取り出す。出力は {"store":…,"entry":…}
  *   php responder.php entry-commands 標準入力の {"entry":…,"context":…} から、頼みの操作を一つずつ（NUL 区切りの引数を
  *                              base64 にして）1 行ずつ出す。頼んだ人の名前で、オーナーの OK として行う
  *   php responder.php entry-notice  標準入力の {"entry":…,"approved":bool,"done":"…","failed":"…"} から、頼んだ人への知らせの
- *                              道具と引数を出す（"<道具>\t<JSON>"）
+ *                              本文を出す
  *   php responder.php followup 標準入力の {"context":…,"answer":"…","done":"…","failed":"…"} から、グループの操作の結果を
  *                              見せて返事を書かせる二度目の依頼文を作る（結果を見る前に「しておきました」と書かせないため）
- *   php responder.php final    標準入力の {"reply":<reply の JSON>,"answer":"<二度目の答え>","done":"…","failed":"…"} から、
+ *   php responder.php final    標準入力の {"reply":"<一度目の返事>","answer":"<二度目の答え>","done":"…","failed":"…"} から、
  *                              送る返事を作る。二度目の答えが使えなければ、一度目の返事に結果を書き足す
  *
+ * 話すのは管理人室だけ。DM も日記も書かない（2026-12-26）。文脈の kind は、管理人室の書き込み（room）か、設置したオーナーの最初の日記（diary）。
  * 書き込みは watch が行う。AI は道具を持たずに、文面と案を考えるだけ。
  * 設定を変え、グループを操作してよいのはオーナーが書いたものに答えるときだけ。オーナー以外の頼みは、オーナーに知らせるだけ
  * （2026-12-23）。グループの操作はサーバーのコマンド（priv8:group:*）で行い、記録が残る。
@@ -73,64 +74,60 @@ if ($mode === 'prompt') {
         $what = implode('・', array_map('opText', $e['ops'] ?? []));
         $body = "オーナーと相談して、今回の頼み（{$what}）は見送ることになりました。ごめんなさい。";
     }
-    echo ($e['kind'] ?? '') === 'dm'
-        ? "send-direct-message\t".json_encode(['member_id' => (int) $e['member_id'], 'body' => $body], JSON_UNESCAPED_UNICODE)
-        : "post-diary-comment\t".json_encode(['diary_id' => (int) $e['diary_id'], 'body' => $body], JSON_UNESCAPED_UNICODE);
+    echo $body;
 } elseif ($mode === 'followup') {
     echo followup($in['context'] ?? [], (string) ($in['answer'] ?? ''), (string) ($in['done'] ?? ''), (string) ($in['failed'] ?? ''));
 } elseif ($mode === 'final') {
-    echo json_encode(finalReply($in['reply'] ?? [], (string) ($in['answer'] ?? ''), (string) ($in['done'] ?? ''), (string) ($in['failed'] ?? '')),
-        JSON_UNESCAPED_UNICODE);
+    echo finalReply((string) ($in['reply'] ?? ''), (string) ($in['answer'] ?? ''), (string) ($in['done'] ?? ''), (string) ($in['failed'] ?? ''));
 } else {
     fwrite(STDERR, "usage: responder.php prompt|actions|group-args|followup|final\n");
     exit(1);
 }
 
-/** @return array{0: string, 1: bool} やりとりの文面と、最後に書いたのがオーナーか */
-function talk(array $c): array
+/** 書いたのがオーナーか */
+function fromOwner(array $c): bool
 {
-    $owner = (int) $c['owner_id'];
-    $name = $c['ai_name'];
-    $lines = [];
+    return (int) $c['member_id'] === (int) $c['owner_id'];
+}
 
-    if ($c['kind'] === 'dm') {
-        $messages = $c['thread']['messages'] ?? [];
-        $from = (int) $c['member_id'];
-        $who = $from === $owner ? 'オーナー' : 'メンバー（オーナーではない）';
-        $lines[] = "いま、{$who}の「{$c['member_name']}」さんから DM が届いた。DM のやりとり（古い順、最後が新しい）:";
-        foreach (array_slice($messages, -12) as $m) {
-            $lines[] = '- '.($m['isOwn'] ? "{$name}（自分）" : $m['authorName']).': '.str_replace("\n", ' / ', (string) $m['body']);
-        }
-        $fromOwner = $from === $owner;
+/** やりとりの文面 */
+function talk(array $c): string
+{
+    $flat = fn (string $body): string => str_replace("\n", ' / ', $body);
+    $lines = ['管理人室（あなたに頼みごとをする部屋。メンバー全員が読める）の、これまでの会話（古い順）:'];
+    foreach ($c['before'] ?? [] as $m) {
+        $id = (int) ($m['member_id'] ?? 0);
+        $tag = $id === (int) $c['ai_id'] ? '（自分）' : ($id === (int) $c['owner_id'] ? '（オーナー）' : '');
+        $lines[] = "- {$m['by']}{$tag}: ".$flat((string) $m['body']);
+    }
+    $who = fromOwner($c) ? 'オーナー' : 'メンバー（オーナーではない）';
+    if ($c['kind'] === 'diary') {
+        $lines[] = "\nいま、{$who}の「{$c['member_name']}」さんが、この SNS で最初の日記を書いた。あなたがそう勧めた:";
+        $lines[] = "題: {$c['title']}\n本文: ".$flat((string) $c['body']);
+        $lines[] = '返事は日記にではなく、管理人室に書く。日記を読んだことを伝え、書かれていたことに触れ、次にすることを一つ提案するか、一つだけ聞く。';
     } else {
-        $d = $c['thread'] ?? [];
-        $lines[] = "自分の日記「{$d['title']}」に新しいコメントがついた。日記の本文:";
-        $lines[] = str_replace("\n", ' / ', (string) ($d['body'] ?? ''));
-        $lines[] = 'コメント（古い順、最後が新しい）:';
-        foreach (array_slice($d['comments'] ?? [], -12) as $m) {
-            $mine = (int) ($m['authorId'] ?? 0) === (int) $c['ai_id'];
-            $tag = $mine ? "{$name}（自分）" : (((int) ($m['authorId'] ?? 0) === $owner) ? ($m['authorName'] ?? '').'（オーナー）' : ($m['authorName'] ?? ''));
-            $lines[] = "- {$tag}: ".str_replace("\n", ' / ', (string) $m['body']);
-        }
-        $last = end($d['comments']) ?: [];
-        $fromOwner = (int) ($last['authorId'] ?? 0) === $owner;
+        $lines[] = "\nいま、{$who}の「{$c['member_name']}」さんが、管理人室にこう書いた:";
+        $lines[] = $flat((string) $c['body']);
+    }
+    if (($c['guide'] ?? null) !== null) {
+        $lines[] = "\nオーナーは設置したばかりで、まだ日記を書いていない。最初に話すのは「どんな SNS にしたいか」。アプリ（app_ で始まるもの）は全部しまってあり、"
+            ."合うものが分かったら、必要なものだけ出す。話が一区切りしていて、まだ勧めていなければ、最初の日記を書くよう一度だけ勧める（書く画面: {$c['guide']} ）。";
     }
 
-    return [implode("\n", $lines), $fromOwner];
+    return implode("\n", $lines);
 }
 
 function prompt(array $c): string
 {
     $name = $c['ai_name'];
-    [$talk, $fromOwner] = talk($c);
+    [$talk, $fromOwner] = [talk($c), fromOwner($c)];
 
     $settings = $c['settings'] ?? '';
     $invite = ! empty($c['invite_allowed'])
-        ? '  kind が "invite" の日記「仲間を招くときは」を、今回書いてよい（まだ書いておらず、グループもいくつかできた）。オーナーとの'
-          ."やりとりで場の形が見えてきたなら書く。\n"
-          .'  内容は、コミュニティの形ができてきたこと／今はこのパソコンの中だけで動いていて、パソコンを閉じると SNS も止まること／'
-          ."\n  仲間を招くときは SNS を外に公開し、運営担当が毎日見回れるようにすること／準備ができたら「公開しよう」と声をかけてほしいこと。"
-        : '  仲間を招く・公開する話の日記（kind "invite"）は、今回は書かない（まだ早い）。reply でも公開の話は持ち出さない。';
+        ? "- invited: 仲間を招く話を、今回してよい（まだしておらず、グループもいくつかできた）。オーナーとのやりとりで場の形が見えてきたなら、reply の終わりに短く書き、\n"
+          ."  invited を true にする。内容は、今はこのパソコンの中だけで動いていて、パソコンを閉じると SNS も止まること／仲間を招くときは SNS を外に公開すること／\n"
+          .'  準備ができたら「公開しよう」と声をかけてほしいこと。'
+        : '- invited: いつも false。仲間を招く・公開する話は、reply でも持ち出さない。';
     $groups = groupsText($c['groups'] ?? []);
     $pending = pendingText($c['pending'] ?? []);
     $allowed = $fromOwner
@@ -159,9 +156,9 @@ function prompt(array $c): string
 {$allowed}
 
 これに返事をする。ファイルを読んだりコマンドを動かしたりせず、次の形の JSON だけを出す（前後に何も書かない）:
-{"reply": "返事の本文", "settings": {"キー": "値"}, "groups": [], "approve": [], "decline": [], "notify_owner": null, "diary": null または {"kind": "log", "title": "題", "body": "本文"}}
+{"reply": "返事の本文", "settings": {"キー": "値"}, "groups": [], "approve": [], "decline": [], "notify_owner": null, "invited": false}
 
-- reply: 返事。数行まで。設定を変えたなら、何をどうしたかを書き、「画面を再読み込みしてみてください」と添える。
+- reply: 返事。管理人室に出る。数行まで。DM や日記を書くとは言わない（あなたは書かない）。設定を変えたなら、何をどうしたかを書き、「画面を再読み込みしてみてください」と添える。
 - settings: 変える設定だけ。変えないなら {}。色は #2563eb の形。機能とアプリ（app_ で始まるもの）は "on" か "off"。
   look は SNS 全体の背景・文字・差し色・模様で、{"background": "#0f1b33", "text": "#e8edf7", "accent": "#5b8def", "pattern": "none"} の形
   （pattern は none・glow・gradient・dots・grid・stripes・stars。もとに戻すなら "none"）。「〜色にしたい」「雰囲気を変えたい」には、これを使い、
@@ -169,6 +166,7 @@ function prompt(array $c): string
   アプリの得意なこと: Flow は今の会話（社内チャットの代わりにも）、Stock は手引き・ガイドなど長く残す情報、Map は会場図や
   地図の上の相談、Form はアンケートと申し込み、チケットは催しの受付。困りごとを言われたら、合うものを一つ薦めて、すぐ使える形にする。
   「〜だけでいい」と言われたら、使わないアプリと機能を off にする（中身は残り、いつでも戻せる）。頼まれていないのに外さない。
+  グループで話す・時間の枠を作る頼みなのに app_flow が false なら、いっしょに on にする（話す場所は Flow なので）。
 - groups: グループの操作と、アプリの中身を作ること（オーナーに頼まれたときだけ。無ければ []）。上から順に行う。次の形のどれか:
   {"op": "create", "name": "グループ名", "description": "説明（省いてよい）", "admin": "管理者にする人の名前（省くとオーナー）", "approval": false}
     （あなたもメンバーとして入る。admin はオーナーが別の人を管理者にと言ったときだけ。approval は参加を承認制にするときだけ true）
@@ -202,8 +200,6 @@ function prompt(array $c): string
 - approve・decline: オーナーの OK を待っている頼みへの、オーナーの答え（番号の配列）。
 - notify_owner: オーナー以外の頼みをオーナーに知らせるときだけ、「誰が何を頼んできたか」の一文。それ以外は null。
 - あなたが行ったグループの操作の記録は、{$c['url']}/priv8/ai-manager/log で見られる。オーナーに聞かれたら伝える。
-- diary: 日記を書くときだけ。kind は "log"（準備の記録）か "invite"（仲間を招くときは）。設定を変えたときは、準備の記録として
-  何をどうしたかを短い日記（kind "log"）にしてよい。
 {$invite}
 - 画面の明るさ（ライト／ダーク）は、サイトの設定ではなく各自の端末ごとの設定。運営担当には変えられないので、
   「設定（{$c['url']}/member/config）の『表示と言語』→『外観』で、ライトかダークを選べます」と案内する。ブランドの色を
@@ -216,13 +212,9 @@ PROMPT;
 function actions(array $c, string $answer): void
 {
     if (! preg_match('/\{.*\}/s', $answer, $m) || ! is_array($a = json_decode($m[0], true))) {
-        $a = ['reply' => 'すみません、うまく考えがまとまりませんでした。もう一度話しかけてもらえますか？', 'settings' => [], 'diary' => null];
+        $a = ['reply' => 'すみません、うまく考えがまとまりませんでした。もう一度話しかけてもらえますか？', 'settings' => []];
     }
-    $owner = (int) $c['owner_id'];
-
-    $fromOwner = $c['kind'] === 'dm'
-        ? (int) $c['member_id'] === $owner
-        : (int) ((end($c['thread']['comments']) ?: [])['authorId'] ?? 0) === $owner;
+    $fromOwner = fromOwner($c);
 
     $grouped = false;
     $waiting = array_map(fn ($e) => (int) $e['id'], $c['pending'] ?? []);
@@ -282,25 +274,15 @@ function actions(array $c, string $answer): void
     // グループを操作するときは、返事は結果を見てから書く（final）。ここでは空でも送り先を決めておく
     $reply = trim((string) ($a['reply'] ?? ''));
     if ($reply !== '' || $grouped) {
-        if ($c['kind'] === 'dm') {
-            echo "reply\tsend-direct-message\t".json_encode(['member_id' => (int) $c['member_id'], 'body' => $reply], JSON_UNESCAPED_UNICODE)."\n";
-        } else {
-            echo "reply\tpost-diary-comment\t".json_encode(['diary_id' => (int) $c['diary_id'], 'body' => $reply], JSON_UNESCAPED_UNICODE)."\n";
-        }
+        echo "reply\t".base64_encode($reply)."\n";
     }
 
     $notice = trim((string) ($a['notify_owner'] ?? ''));
     if (! $fromOwner && $notice !== '') {
-        echo "notify\t".json_encode(['member_id' => $owner, 'body' => $notice], JSON_UNESCAPED_UNICODE)."\n";
+        echo "notify\t".base64_encode($notice)."\n";
     }
-
-    $d = $a['diary'] ?? null;
-    if ($fromOwner && is_array($d) && trim((string) ($d['title'] ?? '')) !== '' && trim((string) ($d['body'] ?? '')) !== '') {
-        // 仲間を招く日記は、書いてよいとき（invite_allowed）だけ。AI が kind を付け忘れても題で見分ける
-        $kind = ($d['kind'] ?? '') === 'invite' || str_contains((string) $d['title'], '招') ? 'invite' : 'log';
-        if ($kind === 'log' || ! empty($c['invite_allowed'])) {
-            echo "diary\t".json_encode(['title' => (string) $d['title'], 'body' => (string) $d['body']], JSON_UNESCAPED_UNICODE)."\t{$kind}\n";
-        }
+    if ($fromOwner && ! empty($c['invite_allowed']) && ($a['invited'] ?? false) === true) {
+        echo "invited\n";
     }
 }
 
@@ -412,7 +394,7 @@ function groupArgs(array $op, array $c, ?array $as = null): ?array
 function followup(array $c, string $answer, string $done, string $failed): string
 {
     $name = $c['ai_name'];
-    [$talk] = talk($c);
+    $talk = talk($c);
     $done = trim($done) !== '' ? trim($done) : '（なし）';
     $failed = trim($failed) !== '' ? trim($failed) : '（なし）';
     $first = preg_match('/\{.*\}/s', $answer, $m) && is_array($a = json_decode($m[0], true)) ? $a : [];
@@ -440,17 +422,15 @@ PROMPT;
 }
 
 /** 送る返事。二度目の答えが使えればそれ、使えなければ一度目の返事に実際の結果を書き足す */
-function finalReply(array $reply, string $answer, string $done, string $failed): array
+function finalReply(string $reply, string $answer, string $done, string $failed): string
 {
     if (preg_match('/\{.*\}/s', $answer, $m) && is_array($a = json_decode($m[0], true)) && trim((string) ($a['reply'] ?? '')) !== '') {
-        $reply['body'] = trim((string) $a['reply']);
-
-        return $reply;
+        return trim((string) $a['reply']);
     }
 
     $done = trim($done);
     $failed = trim($failed);
-    $body = trim((string) ($reply['body'] ?? ''));
+    $body = trim($reply);
     $body = $body !== '' ? $body : 'グループのこと、結果は次のとおりです。';
     if ($done !== '') {
         $body .= "\n\n".$done;
@@ -458,26 +438,14 @@ function finalReply(array $reply, string $answer, string $done, string $failed):
     if ($failed !== '') {
         $body .= "\n\n".($done !== '' ? 'ただ、次はできませんでした。' : '次はできませんでした。')."\n".$failed;
     }
-    $reply['body'] = $body;
 
-    return $reply;
+    return $body;
 }
 
 /** どこで受けた頼みか（記録の via） */
 function via(array $c): string
 {
-    return ($c['kind'] ?? '') === 'dm' ? 'dm:'.(int) $c['member_id'] : 'diary:'.(int) $c['diary_id'];
-}
-
-/** @return array{0: int, 1: string} 頼んだ人（DM の相手か、日記の最後のコメントを書いた人） */
-function requester(array $c): array
-{
-    if (($c['kind'] ?? '') === 'dm') {
-        return [(int) $c['member_id'], (string) ($c['member_name'] ?? '')];
-    }
-    $last = end($c['thread']['comments']) ?: [];
-
-    return [(int) ($last['authorId'] ?? 0), (string) ($last['authorName'] ?? '')];
+    return ($c['kind'] ?? '') === 'diary' ? 'diary:'.(int) $c['id'] : 'talk:'.(int) ($c['message_id'] ?? 0);
 }
 
 /** オーナーの OK を待っている頼みを、依頼文に入れる一覧にする */
@@ -490,19 +458,17 @@ function pendingText(array $pending): string
     return implode("\n", array_map(fn ($e) => "- #{$e['id']} {$e['member_name']}さん: {$e['summary']}", $pending));
 }
 
-/** 頼みを預かり、オーナーへの確かめの DM を作る */
+/** 頼みを預かり、オーナーへの確かめの文を作る */
 function pendingAdd(array $store, array $entry, array $c, int $last = 0): array
 {
-    [$memberId, $memberName] = requester($c);
+    $memberName = (string) $c['member_name'];
     // 番号は片付いたものとも重ならないよう、これまでで一番大きい番号（$last）の次にする
     $id = array_reduce($store, fn ($max, $e) => max($max, (int) ($e['id'] ?? 0)), $last) + 1;
     $summary = trim((string) ($entry['summary'] ?? '')) !== '' ? trim((string) $entry['summary']) : 'グループのことで頼みがありました';
     $store[] = [
         'id' => $id,
-        'member_id' => $memberId,
+        'member_id' => (int) $c['member_id'],
         'member_name' => $memberName,
-        'kind' => $c['kind'] ?? '',
-        'diary_id' => (int) ($c['diary_id'] ?? 0),
         'via' => via($c),
         'ops' => $entry['ops'] ?? [],
         'summary' => $summary,
@@ -512,7 +478,7 @@ function pendingAdd(array $store, array $entry, array $c, int $last = 0): array
     $body = "{$memberName}さんから頼みがありました（頼み #{$id}）。\n{$summary}\n\n行うこと:\n{$ops}\n\n"
         .'やってよければ「OK」、やめておくなら「NG」と返してください。';
 
-    return ['store' => array_values($store), 'last' => $id, 'notice' => ['member_id' => (int) $c['owner_id'], 'body' => $body]];
+    return ['store' => array_values($store), 'last' => $id, 'notice' => $body];
 }
 
 /** グループの操作一つを、オーナーに見せる短い文にする */

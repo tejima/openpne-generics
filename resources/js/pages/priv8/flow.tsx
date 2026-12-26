@@ -105,6 +105,7 @@ interface FlowProps extends PageProps {
     managerRoom?: FlowSection['groups'][number] | null;
     /** 最初の案内（manager-welcome）を、はじめから受けられる */
     canWelcome?: boolean;
+    managerPlain?: boolean;
     members: MemberRef[];
     me: MemberRef;
     reactionVocabulary?: string[];
@@ -716,7 +717,7 @@ function MessagePane({
     muted: boolean;
     onNotifyMenu: (x: number, y: number) => void;
 }) {
-    const { me, timeSlots, kitMoments, announcements, managerRoom, canWelcome } = usePage<FlowProps>().props;
+    const { me, timeSlots, kitMoments, announcements, managerRoom, canWelcome, managerPlain } = usePage<FlowProps>().props;
     const inManagerRoom = managerRoom?.id === group.id;
     const [messages, setMessages] = useState<FlowMessage[]>([]);
     const [hasOlder, setHasOlder] = useState(false);
@@ -1560,6 +1561,7 @@ function MessagePane({
                 {error && <p className="pb-1 text-sm text-dc-red">{error}</p>}
                 {inManagerRoom && draft === '' && attached.length === 0 && !replyTo && (
                     <Priv8ManagerExamples
+                        plain={managerPlain}
                         onWelcome={canWelcome ? () => router.post('/flow/welcome') : undefined}
                         onPick={(text) => {
                             setDraft(text);

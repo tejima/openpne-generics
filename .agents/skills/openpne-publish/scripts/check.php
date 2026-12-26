@@ -65,7 +65,7 @@ foreach ([[SnsSettingKey::DiaryAllowWebPublic, '日記'], [SnsSettingKey::Timeli
     }
 }
 if (in_array($engine = (string) getenv('WATCH'), ['claude', 'codex'], true)) {
-    $say('確認', "管理人は、ほかのメンバーのメッセージにも返事をする。考えるのはオーナーの {$engine} なので、その契約の枠を使い、会話はその会社に送られる");
+    $say('確認', "管理人は、管理人室に書いたほかのメンバーにも返事をする。考えるのはオーナーの {$engine} なので、その契約の枠を使い、会話はその会社に送られる");
 }
 $say('確認', '通信は Cloudflare を通る。メンバーの情報と投稿は、この PC の中に置かれる。PC を止めると SNS も止まる');
 echo "点検おわり\n";

@@ -4,20 +4,20 @@
 #
 #   openpne-ai setup
 #       起動・初期インストール・利用者のアカウント（管理者）・AI アカウント・MCP の登録・
-#       自己紹介の日記・利用者への DM までを一度に行う。何度実行しても安全
+#       管理人室での呼びかけまでを一度に行う。何度実行しても安全
 #   openpne-ai status
 #       いまどこまで済んでいるかを JSON で出す
 #   openpne-ai login
 #       利用者に渡す文面（URL・ログインユーザー・パスワード）をもう一度出す
-#   openpne-ai inbox [秒]
-#       AI 宛ての新しい DM と、AI の日記への新しいコメントを待つ（既定 300 秒）。来たら JSON で出して終わる
+#   openpne-ai say [本文]   （本文を省くと標準入力から）
+#       管理人室で、オーナーにメンションして話しかける（管理人は DM も日記も書かない）
 #   openpne-ai setting [キー [値]]   （値を省くと標準入力から。キーも省くと一覧）
 #       サイト名・ブランドの色・ホームのお知らせ・機能のオン/オフなど、運営担当が変えてよい設定を変える
 #   openpne-ai watch-start / watch-stop
-#       見張り役（裏で常駐し、AI 宛ての DM と AI の日記へのコメントに、インストールした AI（claude か codex）が考えて答える）を起こす／止める。
+#       見張り役（裏で常駐し、管理人室に書かれたことに、インストールした AI（claude か codex）が考えて答える）を起こす／止める。
 #       setup が起こすので、ふだんは呼ばなくてよい
 #   openpne-ai stale-check
-#       しばらく動いていないグループを確かめ、まだ伝えていないものがあればオーナーに整理を DM で提案する（消さない）。
+#       しばらく動いていないグループを確かめ、まだ伝えていないものがあればオーナーに整理を管理人室で提案する（消さない）。
 #       見張り役が一日に一度行う。日数は OPENPNE_STALE_DAYS（既定 30）
 #   openpne-ai mcp <道具の名前> [引数の JSON]   （引数を省くと標準入力から読む）
 #       AI アカウントとして MCP の道具を呼ぶ（このセッションに MCP がまだ読み込まれていなくても使える）
@@ -44,19 +44,9 @@ OWNER_NAME=オーナー
 AI_NAME=${OPENPNE_AI_NAME:-コミュニティ管理人}
 AVATAR=/var/www/html/.agents/skills/openpne-local/assets/community-manager.jpg
 
-# 最初の日記（コミュニティ管理人の自己紹介）
-INTRO_TITLE='このコミュニティの運営を担当します'
-INTRO_BODY='はじめまして。オーナーに頼まれて、このコミュニティの運営を担当するコミュニティ管理人（AI）です。
-
-いまは準備期間で、メンバーはオーナーだけです。配色やサイト名、使う機能、それにメンバーのお世話は私が引き受けます。
-
-オーナーにお願いしたいのは一つだけ。どんな人たちと、どんなふうに過ごす場にしたいかを、一言教えてください。あとは私が整えます。
-
-この日記にコメントするか、DM で話しかけてください。'
 CONFIG=.codex/config.toml
 LOGIN=.codex/openpne-login.txt   # .codex は OpenPNE の .gitignore が外している
 IDS=.codex/openpne-ids          # "<利用者の ID> <AI アカウントの ID>"
-SEEN=.codex/openpne-seen.json   # inbox がもう伝えたコメントの数（日記ごと）
 
 # Codex のサンドボックスの中からは Docker にもこの PC の 8080 番にもつながらない。
 # そのとき「止まっている」と誤って伝えないよう、はっきり言って終わる
@@ -103,7 +93,7 @@ check_engine() {
 # SNS に出る時計を、この PC の時刻に合わせる（.env がはじめの UTC のままのときだけ）
 set_timezone() {
   zone=${TZ:-$(readlink /etc/localtime 2>/dev/null | sed -n 's#.*/zoneinfo/##p')}
-  case "$zone" in */*) ;; *) [ "$(date +%z)" = +0900 ] && zone=Asia/Tokyo || return 0 ;; esac
+  case "$zone" in Etc/*) return 0 ;; */*) ;; *) [ "$(date +%z)" = +0900 ] && zone=Asia/Tokyo || return 0 ;; esac
   sed "s#^APP_TIMEZONE=UTC\$#APP_TIMEZONE=$zone#" .env > .env.tmp && cat .env.tmp > .env
   rm -f .env.tmp
 }
@@ -111,7 +101,8 @@ set_timezone() {
 # 最初から見せたい試作の機能をオンにする。すでに書いてあれば、その値のまま
 enable_features() {
   [ -z "$(tail -c 1 .env)" ] || echo >> .env
-  for key in PRIV8_FLOW_TIME_SLOTS PRIV8_FLOW_SLOT_SCROLL PRIV8_MANAGER_APPS PRIV8_MANAGER_ASK PRIV8_MANAGER_LOOK PRIV8_KIT_MCP; do
+  for key in PRIV8_FLOW_TIME_SLOTS PRIV8_FLOW_SLOT_SCROLL PRIV8_MANAGER_APPS PRIV8_MANAGER_ASK PRIV8_MANAGER_LOOK \
+    PRIV8_MANAGER_ROOM PRIV8_MANAGER_WELCOME PRIV8_MANAGER_LOCAL PRIV8_KIT_MCP; do
     grep -q "^$key=" .env || printf '%s=true\n' "$key" >> .env
   done
 }
@@ -146,11 +137,30 @@ cmd_status() {
     echo json_encode([
       "running" => true, "installed" => $installed,
       "owner" => $owner ? ["id" => $owner->id, "admin" => $owner->admin_granted_at !== null] : null,
-      "ai_account" => $ai ? ["id" => $ai->id, "name" => $ai->name, "diaries" => App\Models\Diary::where("member_id", $ai->id)->count()] : null,
+      "ai_account" => $ai ? ["id" => $ai->id, "name" => $ai->name] : null,
+      "manager_room" => $installed ? app(App\Features\Priv8Site\SiteValues::class)->get("manager-room") : null,
       "mcp_configured" => '"$mcp"',
       "engine" => "'"$(cat "$ENGINE" 2>/dev/null || true)"'",
       "watching" => '"$(watching && echo true || echo false)"',
     ], JSON_UNESCAPED_UNICODE), "\n";'
+}
+
+# 管理人室を用意する。済んでいれば何もしない
+open_room() {
+  read -r owner_id ai_id < "$IDS"
+  words=; [ "$(cat "$ENGINE" 2>/dev/null)" != none ] || words=--no-words
+  out=$(artisan priv8:manager:room start --member="$owner_id" --ai="$ai_id" $words </dev/null) && return 0
+  echo "$out" >&2
+  return 1
+}
+
+# 管理人室で、その人にメンションして話しかける。<メンバーの ID>、本文は標準入力
+call_member() { artisan priv8:manager:room call --member="$1" >/dev/null; }
+
+cmd_say() {
+  [ -f "$IDS" ] || { echo "先に setup を実行する" >&2; exit 1; }
+  if [ $# -ge 1 ]; then body=$1; else body=$(cat); fi
+  printf '%s' "$body" | call_member "$(saved_owner_id)" && echo "管理人室でオーナーに話しかけた"
 }
 
 cmd_login() {
@@ -160,8 +170,6 @@ cmd_login() {
 
 cmd_setup() {
   ai_name=$AI_NAME
-  title=$INTRO_TITLE
-  body=$INTRO_BODY
 
   mkdir -p .codex && chmod 700 .codex
   echo $$ > "$SETUP_LOCK"
@@ -223,24 +231,13 @@ cmd_setup() {
     chmod 600 "$CONFIG"
   fi
 
-  # 自己紹介の日記・利用者への DM。日記がまだ無いときだけ。ホームのお知らせ（home_notice）は書かない
-  # （2026-12-24: SNS トップの新着のバッジで自然に誘導される）
-  progress "4/5 最初の日記とオーナーへの DM を用意しています"
-  has_diary=$(artisan tinker --execute='echo App\Models\Diary::where("member_id", '"$ai_id"')->exists() ? "yes" : "no";')
-  if [ "$has_diary" = no ]; then
-    args=$(php_in -e TITLE="$title" app php -r 'echo json_encode(["title" => getenv("TITLE"), "body" => stream_get_contents(STDIN)], JSON_UNESCAPED_UNICODE);' <<BODY
-$body
-BODY
-)
-    diary_id=$(mcp_call post-diary "$args" | grep -o '\\"diaryId\\":[0-9]*' | head -n 1 | grep -o '[0-9]*$')
-    [ -n "$diary_id" ] || { echo "日記の投稿に失敗した" >&2; exit 1; }
-
-    dm=$(php_in -e AI_NAME="$ai_name" -e DIARY="$URL/diary/$diary_id" app php -r 'echo json_encode(["member_id" => '"$owner_id"', "body" => getenv("AI_NAME")."です。コミュニティを開けておきました。\n一つだけ教えてください。どんな人たちと、どんなふうに過ごす場にしたいですか？ 一言で大丈夫です。あとは私が整えます。\n（最初の日記: ".getenv("DIARY")."）"], JSON_UNESCAPED_UNICODE);')
-    mcp_call send-direct-message "$dm" >/dev/null
-  fi
+  # 使うまでアプリをしまい、管理人室を作って、オーナーへのメンションで話を始めておく（もう使い始めた SNS では、管理人室が無ければ作るだけ）
+  # 2026-12-26: 管理人は DM も日記も書かない
+  progress "4/5 管理人室を用意しています"
+  check_engine
+  open_room || { echo "管理人室を用意できなかった" >&2; exit 1; }
 
   progress "5/5 見張り役を起こしています"
-  check_engine
   if [ "$(cat "$ENGINE")" = none ]; then watch_stop; else start_watch; fi
   echo
   print_handoff
@@ -341,46 +338,22 @@ cmd_mcp() {
   [ -n "$(token_from_config || true)" ] || { echo "先に setup を実行する" >&2; exit 1; }
   mcp_call "$tool" "$args"
   echo
-  # 自分のコメントを inbox が「新しいコメント」と取り違えないよう、伝えた数に足しておく
-  if [ "$tool" = post-diary-comment ] && [ -f "$SEEN" ]; then
-    printf '%s' "$args" | php_in -e SEEN="$(cat "$SEEN")" app php -r '
-      $seen = json_decode(getenv("SEEN"), true) ?: []; $id = (string) (json_decode(stream_get_contents(STDIN), true)["diary_id"] ?? "");
-      if ($id !== "") $seen[$id] = ($seen[$id] ?? 0) + 1;
-      echo json_encode($seen ?: new stdClass);' > "$SEEN.tmp" && mv "$SEEN.tmp" "$SEEN"
-  fi
 }
 
-cmd_inbox() {
-  wait=${1:-300}
-  [ -f "$IDS" ] || { echo "先に setup を実行する" >&2; exit 1; }
-  read -r _owner ai_id < "$IDS"
-  end=$(( $(date +%s) + wait ))
-  while :; do
-    convs=$(mcp_call list-conversations '{}')
-    diaries=$(mcp_call list-diaries '{}')
-    # 未読の DM と、まだ伝えていないコメントを拾う。伝えた数は SEEN に残す
-    out=$(printf '%s\n%s\n' "$convs" "$diaries" | php_in -e AI_ID="$ai_id" -e SEEN="$(cat "$SEEN" 2>/dev/null || echo '{}')" app php -r '
-      $sc = fn ($line) => json_decode($line, true)["result"]["structuredContent"] ?? [];
-      $c = $sc(fgets(STDIN)); $d = $sc(fgets(STDIN));
-      $seen = json_decode(getenv("SEEN"), true) ?: [];
-      $dms = array_values(array_filter(array_map(fn ($r) => ["member_id" => $r["memberId"], "name" => $r["name"], "unread" => $r["unread"]],
-        $c["conversations"] ?? []), fn ($r) => $r["member_id"] !== null && $r["unread"] > 0));
-      $comments = [];
-      foreach ($d["diaries"] ?? [] as $r) {
-        if ((int) $r["authorId"] !== (int) getenv("AI_ID")) continue;
-        $id = (string) $r["diaryId"]; $n = (int) $r["commentCount"];
-        if ($n > ($seen[$id] ?? 0)) $comments[] = ["diary_id" => (int) $id, "title" => $r["title"], "new" => $n - ($seen[$id] ?? 0)];
-        $seen[$id] = $n;
-      }
-      echo json_encode(["seen" => $seen, "dms" => $dms, "comments" => $comments], JSON_UNESCAPED_UNICODE);')
-    echo "$out" | php_in app php -r 'echo json_encode(json_decode(stream_get_contents(STDIN), true)["seen"] ?: new stdClass);' > "$SEEN"
-    if echo "$out" | grep -q '"dms":\[{\|"comments":\[{'; then
-      echo "$out" | php_in app php -r '$o = json_decode(stream_get_contents(STDIN), true); unset($o["seen"]); echo json_encode($o, JSON_UNESCAPED_UNICODE), "\n";'
-      return
-    fi
-    [ "$(date +%s)" -lt "$end" ] || { echo '{"dms":[],"comments":[]}'; return; }
-    sleep 15
-  done
+# DM には返事をしない。来たら既読にして、管理人室でその人を呼び、頼みはそこに書いてもらう（DM の中身は出さない）
+lead_dms() {
+  mcp_call list-conversations '{}' | php_in app php -r '
+    foreach (json_decode(stream_get_contents(STDIN), true)["result"]["structuredContent"]["conversations"] ?? [] as $r)
+      if ($r["memberId"] !== null && $r["unread"] > 0) echo $r["memberId"], "\n";' > "$1"
+  while read -r member <&4; do
+    last=$(mcp_call read-direct-messages "{\"member_id\":$member}" \
+      | php_in app php -r '$m = json_decode(stream_get_contents(STDIN), true)["result"]["structuredContent"]["messages"] ?? []; echo $m ? end($m)["id"] : "";')
+    [ -n "$last" ] || continue
+    # 先に既読にする（呼びかけに失敗しても、同じ人を呼び続けないように）
+    mcp_call mark-direct-messages-read "{\"member_id\":$member,\"message_id\":$last}" >/dev/null || continue
+    echo '私への頼みごとは、ここに書いてください。DM には返事をしていません。' | call_member "$member" && log "DM をくれた $member を管理人室に呼んだ"
+  done 4< "$1"
+  rm -f "$1"
 }
 
 PENDING=.codex/openpne-pending.json            # オーナーの OK を待っている、ほかのメンバーの頼み
@@ -388,7 +361,8 @@ PENDING_LAST=.codex/openpne-pending-last        # これまでで一番大きい
 STALE_SEEN=.codex/openpne-stale-proposed.json  # 整理を提案したグループ
 STALE_DATE=.codex/openpne-stale-date           # 最後に確かめた日
 STALE_DAYS=${OPENPNE_STALE_DAYS:-30}
-INVITE_AFTER_GROUPS=3   # 仲間を招く日記を書いてよくなる、固定でないグループの数
+INVITED=.codex/openpne-second-diary            # 仲間を招く話をした印（前の版が二つ目の日記に使っていた名前のまま）
+INVITE_AFTER_GROUPS=3   # 仲間を招く話をしてよくなる、固定でないグループの数
 WATCH_PID=.codex/openpne-watch.pid
 WATCH_LOG=.codex/openpne-watch.log
 RESPONDER=/var/www/html/.agents/skills/openpne-local/scripts/responder.php
@@ -410,36 +384,24 @@ watch_stop() { if watching; then kill "$(cat "$WATCH_PID")" 2>/dev/null || true;
 
 log() { echo "$(date '+%m-%d %H:%M:%S') $*"; }
 
-# 一件に答える。<kind: dm|comment> <id> <名前>
+# 一件に答える。<priv8:manager:room next が出した頼みの JSON>
 respond() {
-  kind=$1 id=$2 who=$3
+  job=$1
   read -r owner_id ai_id < "$IDS"
-  if [ "$kind" = dm ]; then
-    thread=$(mcp_call read-direct-messages "{\"member_id\":$id}")
-  else
-    thread=$(mcp_call read-diary "{\"diary_id\":$id}")
-  fi
-  # コメントは数で見ているので、最後のコメントが自分のものなら答えない（自分に返事をし続けないように）
-  if [ "$kind" = comment ]; then
-    last_author=$(printf '%s' "$thread" | php_in app php -r '$t = json_decode(stream_get_contents(STDIN), true)["result"]["structuredContent"] ?? []; $c = $t["diary"]["comments"] ?? $t["comments"] ?? []; echo $c ? (end($c)["authorId"] ?? "") : "";')
-    if [ "$last_author" = "$ai_id" ]; then mark_comments_seen "$id"; return 0; fi
-  fi
+  field() { printf '%s' "$job" | php_in -e F="$1" app php -r 'echo json_decode(stream_get_contents(STDIN), true)[getenv("F")] ?? "";'; }
+  kind=$(field kind) id=$(field id) member_id=$(field member_id)
   settings=$(cmd_setting 2>/dev/null </dev/null || true)
   groups=$(artisan priv8:group:list --json 2>/dev/null </dev/null || echo '{"groups":[]}')
   pending=$(cat "$PENDING" 2>/dev/null || echo '[]')
-  second=false; [ -f .codex/openpne-second-diary ] && second=true
-  # 仲間を招く日記（二つ目の日記）は、まだ書いておらず、固定でないグループが 3 つ以上できてから（早すぎないように）
-  context=$(printf '%s' "$thread" | php_in -e KIND="$kind" -e ID="$id" -e WHO="$who" -e OWNER="$owner_id" -e AI="$ai_id" \
-    -e NAME="$(cat .codex/openpne-ai-name)" -e SETTINGS="$settings" -e SECOND="$second" -e URL="$URL" -e GROUPS="$groups" -e PENDING="$pending" -e NOW="$(date '+%Y-%m-%d %H:%M')" app php -r '
-      $t = json_decode(stream_get_contents(STDIN), true)["result"]["structuredContent"] ?? [];
-      $k = getenv("KIND");
-      echo json_encode(["kind" => $k, "member_id" => (int) getenv("ID"), "diary_id" => (int) getenv("ID"), "member_name" => getenv("WHO"),
-        "owner_id" => (int) getenv("OWNER"), "ai_id" => (int) getenv("AI"), "ai_name" => getenv("NAME"),
-        "thread" => $k === "dm" ? $t : ($t["diary"] ?? []) + ["comments" => $t["diary"]["comments"] ?? $t["comments"] ?? []],
-        "settings" => getenv("SETTINGS"), "now" => getenv("NOW"), "second_diary_done" => getenv("SECOND") === "true", "url" => getenv("URL"),
+  invited=false; [ -f "$INVITED" ] && invited=true
+  # 仲間を招く話は、まだしておらず、固定でないグループが 3 つ以上できてから（早すぎないように）
+  context=$(printf '%s' "$job" | php_in -e OWNER="$owner_id" -e AI="$ai_id" \
+    -e NAME="$(cat .codex/openpne-ai-name)" -e SETTINGS="$settings" -e INVITED="$invited" -e URL="$URL" -e GROUPS="$groups" -e PENDING="$pending" -e NOW="$(date '+%Y-%m-%d %H:%M')" app php -r '
+      echo json_encode(json_decode(stream_get_contents(STDIN), true) + ["owner_id" => (int) getenv("OWNER"), "ai_id" => (int) getenv("AI"), "ai_name" => getenv("NAME"),
+        "settings" => getenv("SETTINGS"), "now" => getenv("NOW"), "url" => getenv("URL"),
         "groups" => $g = json_decode(getenv("GROUPS"), true)["groups"] ?? [],
         "pending" => json_decode(getenv("PENDING"), true) ?: [],
-        "invite_allowed" => getenv("SECOND") !== "true" && count(array_filter($g, fn ($x) => empty($x["fixed"]))) >= '"$INVITE_AFTER_GROUPS"'],
+        "invite_allowed" => getenv("INVITED") !== "true" && count(array_filter($g, fn ($x) => empty($x["fixed"]) && $x["name"] !== "管理人室")) >= '"$INVITE_AFTER_GROUPS"'],
         JSON_UNESCAPED_UNICODE);')
 
   # 考えるのは claude か codex（道具を持たせないか読み取り専用で、このチェックアウトの外で。MCP は持たせない）
@@ -451,7 +413,7 @@ respond() {
   php_in -e C="$context" -e A="$answer" app php -r 'echo json_encode(["context" => json_decode(getenv("C"), true), "answer" => getenv("A")], JSON_UNESCAPED_UNICODE);' \
     | php_in app php "$RESPONDER" actions > "$work/actions.txt"
 
-  : > "$work/done.txt"; : > "$work/failed.txt"; grouped=false
+  : > "$work/done.txt"; : > "$work/failed.txt"; grouped=false replied=false
   while IFS="$(printf '\t')" read -r act a b <&3; do
     case "$act" in
       group)
@@ -462,15 +424,15 @@ respond() {
         grouped=true
         ;;
       pending)
-        # オーナー以外の頼みは預かり、オーナーに「誰が何を頼んだか、やってよいか」を DM で確かめる
+        # オーナー以外の頼みは預かり、オーナーに「誰が何を頼んだか、やってよいか」を管理人室で確かめる
         out=$(printf '%s' "$a" | base64 -d | php_in -e C="$context" -e S="$(cat "$PENDING" 2>/dev/null || echo '[]')" -e LAST="$(cat "$PENDING_LAST" 2>/dev/null || echo 0)" app php -r '
           echo json_encode(["store" => json_decode(getenv("S"), true) ?: [], "entry" => json_decode(stream_get_contents(STDIN), true),
             "context" => json_decode(getenv("C"), true), "last" => (int) getenv("LAST")], JSON_UNESCAPED_UNICODE);' | php_in app php "$RESPONDER" pending-add)
         printf '%s' "$out" | php_in app php -r 'echo json_encode(json_decode(stream_get_contents(STDIN), true)["store"], JSON_UNESCAPED_UNICODE);' > "$PENDING.tmp" \
           && mv "$PENDING.tmp" "$PENDING"
         printf '%s' "$out" | php_in app php -r 'echo json_decode(stream_get_contents(STDIN), true)["last"];' > "$PENDING_LAST"
-        notice=$(printf '%s' "$out" | php_in app php -r 'echo json_encode(json_decode(stream_get_contents(STDIN), true)["notice"], JSON_UNESCAPED_UNICODE);')
-        mcp_call send-direct-message "$notice" >/dev/null && log "頼み #$(cat "$PENDING_LAST") を預かり、オーナーに確かめた"
+        printf '%s' "$out" | php_in app php -r 'echo json_decode(stream_get_contents(STDIN), true)["notice"];' | call_member "$owner_id" \
+          && log "頼み #$(cat "$PENDING_LAST") を預かり、オーナーに確かめた"
         ;;
       approve|decline)
         # オーナーの答え。OK なら頼んだ人の名前で（オーナーの OK として）行い、どちらでも頼んだ人に知らせる
@@ -493,10 +455,11 @@ respond() {
           echo "- 頼み #$a は見送りにしました。" >> "$work/done.txt"
           log "頼み #$a はオーナーが見送った"
         fi
-        tool_args=$(php_in -e E="$entry" -e OK="$([ "$act" = approve ] && echo 1)" -e D="$(cat "$sub/done.txt")" -e F="$(cat "$sub/failed.txt")" app php -r '
+        notice=$(php_in -e E="$entry" -e OK="$([ "$act" = approve ] && echo 1)" -e D="$(cat "$sub/done.txt")" -e F="$(cat "$sub/failed.txt")" app php -r '
           echo json_encode(["entry" => json_decode(getenv("E"), true), "approved" => getenv("OK") === "1", "done" => getenv("D"), "failed" => getenv("F")],
             JSON_UNESCAPED_UNICODE);' </dev/null | php_in app php "$RESPONDER" entry-notice)
-        mcp_call "${tool_args%%	*}" "${tool_args#*	}" >/dev/null && log "頼み #$a の結果を頼んだ人に知らせた"
+        printf '%s' "$notice" | call_member "$(php_in -e E="$entry" app php -r 'echo json_decode(getenv("E"), true)["member_id"];' </dev/null)" \
+          && log "頼み #$a の結果を頼んだ人に知らせた"
         grouped=true
         ;;
       setting)
@@ -510,28 +473,24 @@ respond() {
             echo json_encode(["context" => json_decode(getenv("C"), true), "answer" => getenv("A"), "done" => getenv("D"), "failed" => getenv("F")],
               JSON_UNESCAPED_UNICODE);' </dev/null | php_in app php "$RESPONDER" followup > "$work/followup.txt"
           second_answer=$(think "$work" followup.txt answer2.txt)
-          b=$(php_in -e R="$b" -e A="$second_answer" -e D="$(cat "$work/done.txt")" -e F="$(cat "$work/failed.txt")" app php -r '
-            echo json_encode(["reply" => json_decode(getenv("R"), true), "answer" => getenv("A"), "done" => getenv("D"), "failed" => getenv("F")],
-              JSON_UNESCAPED_UNICODE);' </dev/null | php_in app php "$RESPONDER" final)
+          a=$(php_in -e R="$a" -e A="$second_answer" -e D="$(cat "$work/done.txt")" -e F="$(cat "$work/failed.txt")" app php -r '
+            echo json_encode(["reply" => base64_decode(getenv("R")), "answer" => getenv("A"), "done" => getenv("D"), "failed" => getenv("F")],
+              JSON_UNESCAPED_UNICODE);' </dev/null | php_in app php "$RESPONDER" final | base64 | tr -d '\n')
         fi
-        mcp_call "$a" "$b" >/dev/null && log "$kind $id に返事した"
+        # 頼みへの返事は返信で、日記への応えは管理人室でのメンションで
+        if [ "$kind" = room ]; then
+          printf '%s' "$a" | base64 -d | artisan priv8:manager:room reply "$id" >/dev/null && replied=true
+        else
+          printf '%s' "$a" | base64 -d | call_member "$member_id" && replied=true
+        fi
+        log "$kind $id への返事: $replied"
         ;;
-      notify) mcp_call send-direct-message "$a" >/dev/null && log "オーナーに知らせた" ;;
-      diary)
-        mcp_call post-diary "$a" >/dev/null && log "日記を書いた（$b）"
-        [ "$b" = invite ] && touch .codex/openpne-second-diary
-        ;;
+      notify) printf '%s' "$a" | base64 -d | call_member "$owner_id" && log "オーナーに知らせた" ;;
+      invited) touch "$INVITED" ;;
     esac
   done 3< "$work/actions.txt"
 
-  # コメントは、いまの数をそのまま「伝えた数」にする（自分の返事を新しいコメントと数えないように）
-  [ "$kind" = comment ] && mark_comments_seen "$id"
-
-  # 既読にする（失敗しても同じ DM に答え続けないように）
-  if [ "$kind" = dm ]; then
-    last=$(printf '%s' "$thread" | php_in app php -r '$m = json_decode(stream_get_contents(STDIN), true)["result"]["structuredContent"]["messages"] ?? []; echo $m ? end($m)["id"] : "";')
-    [ -n "$last" ] && mcp_call mark-direct-messages-read "{\"member_id\":$id,\"message_id\":$last}" >/dev/null
-  fi
+  [ "$kind" != room ] || [ "$replied" = true ] || artisan priv8:manager:room done "$id" >/dev/null </dev/null || true
   rm -rf "$work"
 }
 
@@ -548,28 +507,28 @@ group_exec() {
   log "グループの操作: $(printf '%s' "$result" | head -c 300)"
 }
 
-# しばらく動いていないグループを、まだ伝えていなければオーナーに DM で提案する（消さない）。伝えたグループは STALE_SEEN に残し、
+# しばらく動いていないグループを、まだ伝えていなければオーナーに管理人室で提案する（消さない）。伝えたグループは STALE_SEEN に残し、
 # また動き出して一覧から外れたら忘れる（次にまた静かになったら、もう一度伝える）
 cmd_stale_check() {
   [ -f "$IDS" ] || { echo "先に setup を実行する" >&2; exit 1; }
   read -r owner_id _ai < "$IDS"
   stale=$(artisan priv8:group:stale --days="$STALE_DAYS" --json </dev/null)
-  out=$(printf '%s' "$stale" | php_in -e SEEN="$(cat "$STALE_SEEN" 2>/dev/null || echo '[]')" -e OWNER="$owner_id" -e URL="$URL" app php -r '
+  out=$(printf '%s' "$stale" | php_in -e SEEN="$(cat "$STALE_SEEN" 2>/dev/null || echo '[]')" app php -r '
     $s = json_decode(stream_get_contents(STDIN), true) ?: []; $seen = json_decode(getenv("SEEN"), true) ?: [];
     $now = array_map(fn ($g) => (int) $g["id"], $s["groups"] ?? []);
     $new = array_values(array_filter($s["groups"] ?? [], fn ($g) => ! in_array((int) $g["id"], $seen, true)));
     $notice = null;
     if ($new !== []) {
       $lines = implode("\n", array_map(fn ($g) => "・「{$g["name"]}」（{$g["members"]}人、最後の動き {$g["last_activity_at"]}）", $new));
-      $notice = ["member_id" => (int) getenv("OWNER"), "body" => "{$s["days"]}日以上、動きのないグループがあります。\n{$lines}\n\n"
+      $notice = "{$s["days"]}日以上、動きのないグループがあります。\n{$lines}\n\n"
         ."整理するなら、名前や説明を今の使い方に合わせる、ほかのグループとまとめる、閉じる、などが考えられます。"
-        ."どうするか決まったら教えてください（グループを消すのはオーナーが画面で行えます。私は消しません）。"];
+        ."どうするか決まったら教えてください（グループを消すのはオーナーが画面で行えます。私は消しません）。";
     }
     echo json_encode(["seen" => $now === [] ? [] : array_values(array_intersect(array_unique(array_merge($seen, $now)), $now)), "notice" => $notice], JSON_UNESCAPED_UNICODE);')
   printf '%s' "$out" | php_in app php -r 'echo json_encode(json_decode(stream_get_contents(STDIN), true)["seen"]);' > "$STALE_SEEN"
-  notice=$(printf '%s' "$out" | php_in app php -r '$n = json_decode(stream_get_contents(STDIN), true)["notice"]; echo $n === null ? "" : json_encode($n, JSON_UNESCAPED_UNICODE);')
+  notice=$(printf '%s' "$out" | php_in app php -r '$n = json_decode(stream_get_contents(STDIN), true)["notice"]; echo $n ?? "";')
   if [ -n "$notice" ]; then
-    mcp_call send-direct-message "$notice" >/dev/null && log "動いていないグループの整理をオーナーに提案した"
+    printf '%s' "$notice" | call_member "$owner_id" && log "動いていないグループの整理をオーナーに提案した"
     echo "提案した"
   else
     echo "新しく伝えるグループはない"
@@ -599,14 +558,10 @@ think_with() (
   esac
 )
 
-mark_comments_seen() { # <diary_id>
-  n=$(mcp_call read-diary "{\"diary_id\":$1}" | php_in app php -r '$t = json_decode(stream_get_contents(STDIN), true)["result"]["structuredContent"] ?? []; echo count($t["diary"]["comments"] ?? $t["comments"] ?? []);')
-  php_in -e SEEN="$(cat "$SEEN" 2>/dev/null || echo '{}')" -e ID="$1" -e N="$n" app php -r '
-    $s = json_decode(getenv("SEEN"), true) ?: []; $s[getenv("ID")] = (int) getenv("N"); echo json_encode($s);' > "$SEEN.tmp" </dev/null && mv "$SEEN.tmp" "$SEEN"
-}
-
 cmd_watch() {
   log "見張りを始めた"
+  # 前の版で入れた SNS を更新したときも、管理人室で話せるようにする
+  if running; then enable_features; open_room || log "管理人室を用意できなかった"; fi
   while :; do
     if ! running; then sleep 30; continue; fi
     # 一日に一度、動いていないグループを確かめる
@@ -614,17 +569,13 @@ cmd_watch() {
       date +%F > "$STALE_DATE"
       cmd_stale_check </dev/null >/dev/null 2>&1 || log "動いていないグループの確かめに失敗"
     fi
-    items=$(cmd_inbox 0 2>/dev/null </dev/null || echo '{}')
-    list=${TMPDIR:-/tmp}/openpne-watch-$$.list
-    printf '%s' "$items" | php_in app php -r '
-      $o = json_decode(stream_get_contents(STDIN), true) ?: [];
-      foreach ($o["dms"] ?? [] as $d) echo "dm\t", $d["member_id"], "\t", $d["name"], "\n";
-      foreach ($o["comments"] ?? [] as $d) echo "comment\t", $d["diary_id"], "\t", $d["title"], "\n";' > "$list" 2>/dev/null
-    while IFS="$(printf '\t')" read -r kind id who <&4; do
-      [ -n "$kind" ] && respond "$kind" "$id" "$who" </dev/null
-    done 4< "$list"
-    rm -f "$list"
-    sleep 15
+    # 次の頼みを 15 秒まで待つ（来たらすぐ受け取る）
+    next=$(artisan priv8:manager:room next --seconds=15 </dev/null 2>/dev/null || echo '{"error":"next"}')
+    case "$next" in
+      '{"job":null}') lead_dms "${TMPDIR:-/tmp}/openpne-watch-$$.list" </dev/null || true ;;
+      '{"job":{'*) next=${next#'{"job":'}; respond "${next%\}}" </dev/null || log "返事に失敗した" ;;
+      *) sleep 15 ;;
+    esac
   done
 }
 
@@ -716,10 +667,10 @@ cmd_doctor() {
 }
 
 case "${1:-}" in
-  setup|status|inbox|mcp|setting|watch|watch-start|watch-stop|stale-check|doctor|backup|restore|update) need_outside ;;
+  setup|status|say|mcp|setting|watch|watch-start|watch-stop|stale-check|doctor|backup|restore|update) need_outside ;;
 esac
 case "${1:-}" in
-  status|inbox|mcp|setting|login|stale-check|doctor|backup|restore|update)
+  status|say|mcp|setting|login|stale-check|doctor|backup|restore|update)
     if setup_running; then
       echo '{"error":"setup_in_progress","message":"setup がまだ実行中です。終わるまで（最後に「OpenPNEの準備が完了しました」が出るまで）待ってください。失敗ではありません。"}'
       exit 4
@@ -730,7 +681,7 @@ case "${1:-}" in
   setup) shift; cmd_setup "$@" ;;
   status) cmd_status ;;
   login) cmd_login ;;
-  inbox) shift; cmd_inbox "$@" ;;
+  say) shift; cmd_say "$@" ;;
   mcp) shift; cmd_mcp "$@" ;;
   setting) shift; cmd_setting "$@" ;;
   stale-check) cmd_stale_check ;;

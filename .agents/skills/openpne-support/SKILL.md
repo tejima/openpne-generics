@@ -30,7 +30,7 @@ description: >
 | 「port is already allocated」 | 別のものが 8080 番を使っている。それを止めるかをオーナーに聞く。番号を変えるなら `OPENPNE_HTTP_PORT=18080 bin/dev-up` とし、`.env` の `APP_URL` も同じ番号にする |
 | 画面が真っ白・見た目が崩れる | 手元なら `docker compose logs vite --tail=40`。公開中なら `openpne-publish rebuild` |
 | 500 エラー | `storage/logs/laravel-<日付>.log` の最後のエラーを読む |
-| 管理人が返事をしない | `openpne-ai status` の `engine` と `watching`。止まっていれば `openpne-ai watch-start`。記録は `.codex/openpne-watch.log` |
+| 管理人が返事をしない | 書いたのが管理人室か（DM と日記には返事をしない）。`openpne-ai status` の `engine` と `watching`。止まっていれば `openpne-ai watch-start`。記録は `.codex/openpne-watch.log` |
 | 空き容量が足りない | `docker builder prune` と古い控えを案内する。`docker compose down -v` や `docker system prune --volumes` は使わない |
 
 ログインできないとき:

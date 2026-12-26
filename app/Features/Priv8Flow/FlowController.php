@@ -11,6 +11,7 @@ use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Priv8GroupIcon\GroupIcon;
 use App\Features\Priv8Kit\KitMoments;
 use App\Features\Priv8Manager\ManagerRoom;
+use App\Features\Priv8Manager\Reader\LocalReader;
 use App\Features\Priv8Manager\Welcome\WelcomeTour;
 use App\Features\Priv8MemberNames\MemberNames;
 use App\Features\Priv8PrivateChannel\PrivateChannels;
@@ -94,6 +95,8 @@ class FlowController extends Controller
                 'picture' => GroupIcon::usesPicture((int) $managerRoom->getKey()) ? $managerRoom->image?->thumbnailUrl(120, 120, square: true) : null],
             // 最初の案内（manager-welcome）を、はじめから受けるボタン
             'canWelcome' => $managerRoom !== null && $managerRoom->is($group) && WelcomeTour::enabled() && SiteAdmin::is($member),
+            // 画像の差し替えを頼めない形（manager-local）では、画像の例を出さない
+            'managerPlain' => LocalReader::enabled(),
             'current' => [
                 'id' => $group->id,
                 'name' => $group->name,
