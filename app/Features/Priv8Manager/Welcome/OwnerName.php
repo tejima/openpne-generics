@@ -17,6 +17,9 @@ final class OwnerName
     /** openpne-ai setup が付ける、はじめの名前 */
     public const FIRST = 'オーナー';
 
+    /** 最初のトピックで、押すだけで選べる呼び名（2026-12-27）。ほかは自由に書く */
+    public const CHOICES = [self::FIRST, 'コミュニティオーナー', 'ボス', 'リーダー'];
+
     /** まだ名乗っていないか */
     public static function unknown(Member $owner): bool
     {

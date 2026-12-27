@@ -9,6 +9,7 @@ import { RowMenu } from '@/components/row/row-menu';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
 import { KitInsertGroupContext } from '@/components/compose/priv8-kit-insert';
 import { Priv8ManagerMood } from '@/components/priv8-manager-mood';
+import { Priv8OwnerNames } from '@/components/priv8-owner-names';
 import { CommentForm } from '@/components/compose/comment-form';
 import { useConfirm } from '@/components/confirm-dialog';
 import { Heading } from '@/components/ui/heading';
@@ -70,6 +71,7 @@ export default function GroupTopicShow() {
                 <BodyWithCards of={topic} />
                 <ImageGrid images={topic.images} variant="post" className="mt-2" />
                 <FileChips files={topic.files} className="mt-2" />
+                <Priv8OwnerNames />
                 <DetailReactionChips reactions={bodyReactions} />
 
             </Panel>

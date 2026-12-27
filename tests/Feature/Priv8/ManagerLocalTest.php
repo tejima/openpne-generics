@@ -81,8 +81,8 @@ class ManagerLocalTest extends TestCase
         $this->assertSame([], $this->shown());
         $topic = $this->topic();
         $this->assertSame([$this->room()->id, $this->ai->id, 'どんな SNS にしますか'], [(int) $topic->group_id, (int) $topic->member_id, $topic->name]);
-        $this->assertStringStartsWith('@オーナー、いらっしゃいませ', $topic->body);
-        $this->assertStringContainsString('下のコメントに', $topic->body);
+        $this->assertStringStartsWith('オーナー、ようこそ', $topic->body);
+        $this->assertStringContainsString('何のコミュニティとして使いますか', $topic->body);
         $this->assertTrue($this->owner->notifications()->exists());
         $this->assertSame([0, 0, 0], [Diary::query()->count(), DirectMessage::query()->count(), GroupMessage::query()->count()]);
 
@@ -126,13 +126,13 @@ class ManagerLocalTest extends TestCase
         $this->assertSame('reading', ManagerTopic::mood($this->topic()->id));
         $job = $reader->next();
         $this->assertSame(['room', '町内会の連絡と行事に使いたいです', $this->owner->id, 'topic-comment:'.$this->last()->id], [$job['kind'], $job['body'], $job['member_id'], $job['via']]);
-        $this->assertStringContainsString('どんな SNS にしますか', $job['before'][0]['body']);
+        $this->assertStringContainsString('何のコミュニティとして使いますか', $job['before'][0]['body']);
         $this->assertSame(route('diary.new'), $job['guide']);
         $this->assertNull($reader->next(), '同じ頼みは 1 度だけ');
 
         $told = $this->owner->notifications()->count();
         $reader->reply($job['id'], '名前を「さくら町内会」にしておきました。');
-        $this->assertSame(['名前を「さくら町内会」にしておきました。', $this->ai->id], [$this->last()->body, (int) $this->last()->member_id]);
+        $this->assertSame(["名前を「さくら町内会」にしておきました。\n\n@オーナー", $this->ai->id], [$this->last()->body, (int) $this->last()->member_id]);
         $this->assertGreaterThan($told, $this->owner->notifications()->count());
         $this->assertSame('idle', ManagerTopic::mood($this->topic()->id));
         $this->assertSame([0, 0], [DirectMessage::query()->count(), GroupMessage::query()->count()]);
@@ -156,7 +156,7 @@ class ManagerLocalTest extends TestCase
         $this->assertNull($reader->next());
         $this->write('釣り部を作って', $hanako);
         $reader->reply($reader->next()['id'], '確認します。');
-        $this->assertSame('@花子 確認します。', $this->last()->body);
+        $this->assertSame("確認します。\n\n@花子", $this->last()->body);
         // 新しいトピックで頼んでもよい
         $this->actingAs($this->owner)->post("/groups/{$this->room()->id}/topics", ['name' => '色のこと', 'body' => '緑にして'])->assertRedirect();
         $job = $reader->next();
@@ -176,7 +176,7 @@ class ManagerLocalTest extends TestCase
 
         $told = $this->owner->notifications()->count();
         app(LocalReader::class)->call($this->owner, '日記を読みました。');
-        $this->assertSame('@オーナー 日記を読みました。', $this->last()->body);
+        $this->assertSame("日記を読みました。\n\n@オーナー", $this->last()->body);
         $this->assertGreaterThan($told, $this->owner->notifications()->count(), 'まだコメントしていないオーナーにも知らせが届く');
         $this->assertSame(0, $diary->comments()->count());
     }
@@ -202,7 +202,7 @@ class ManagerLocalTest extends TestCase
         $this->start();
         $this->topic()->delete();
         app(LocalReader::class)->call($this->owner, 'お知らせです。');
-        $this->assertSame(['管理人への頼みごと', '@オーナー お知らせです。'], [$this->topic()->name, $this->last()->body]);
+        $this->assertSame(['管理人への頼みごと', "お知らせです。\n\n@オーナー"], [$this->topic()->name, $this->last()->body]);
     }
 
     public function test_what_is_written_in_the_room_on_flow_is_answered_there(): void

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Notifications\Concerns;
 
 use App\Features\Member\MemberConfigCategory;
-use App\Features\Priv8LoginFace\LoginFace;
 use App\Mail\Template\MailTemplate;
 use App\Mail\Template\MailTemplateService;
 use App\Models\Member;
@@ -65,17 +64,12 @@ trait RendersMailTemplate
         if ($template->linksNotificationSettings()) {
             $context['notification_settings_url'] = route('member.config', ['category' => MemberConfigCategory::Notification->value]);
         }
-        $make = function () use ($template, $locale, $context): MailMessage {
-            $rendered = app(MailTemplateService::class)->render($template, $locale, $context);
+        $rendered = app(MailTemplateService::class)->render($template, $locale, $context);
 
-            // The mailer's address unless unconfigured, not OpenPNE 3's admin_mail_address (docs/internals/notifications.md, "Mail headers").
-            return (new MailMessage)
-                ->from(MailFromAddress::sender(), sns_name())
-                ->subject($rendered->subject)
-                ->view(['text' => 'mail.template-text'], ['body' => $rendered->body]);
-        };
-
-        // priv8: まだ中にいない人に届くので、表の名前で出す（App\Features\Priv8LoginFace）
-        return $template === MailTemplate::RegistrationLink ? LoginFace::outside($make) : $make();
+        // The mailer's address unless unconfigured, not OpenPNE 3's admin_mail_address (docs/internals/notifications.md, "Mail headers").
+        return (new MailMessage)
+            ->from(MailFromAddress::sender(), sns_name())
+            ->subject($rendered->subject)
+            ->view(['text' => 'mail.template-text'], ['body' => $rendered->body]);
     }
 }

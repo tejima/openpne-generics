@@ -48,7 +48,11 @@ use Throwable;
  */
 class ManagerDesk
 {
-    public const NAME = 'コミュニティ管理人';
+    /** これから置く管理人の名前（2026-12-27） */
+    public const NAME = 'AI管理人';
+
+    /** 管理人とみなす名前。前からいる管理人の名前は変えない */
+    public const NAMES = [self::NAME, 'コミュニティ管理人'];
 
     /** ニックネームを変えたときに、どのメンバーが管理人かを覚えておく印（SiteValues。id・name） */
     public const RENAMED = 'manager';
@@ -536,7 +540,7 @@ class ManagerDesk
         $admins = Member::query()->whereNull('owner_member_id')->where('is_login_rejected', false)->orderBy('id')->get()->filter(fn (Member $m): bool => SiteAdmin::is($m));
         $named = app(SiteValues::class)->get(self::RENAMED)['id'] ?? null;
         $manager = $named === null ? null : Member::query()->whereIn('owner_member_id', $admins->modelKeys())->find($named); // ニックネームを変えた管理人
-        $manager ??= Member::query()->where('name', self::NAME)->whereIn('owner_member_id', $admins->modelKeys())->orderBy('id')->first();
+        $manager ??= Member::query()->whereIn('name', self::NAMES)->whereIn('owner_member_id', $admins->modelKeys())->orderBy('id')->first();
         foreach ($manager === null ? $admins : [] as $owner) {
             try {
                 $manager = ($this->createAi)($owner, self::NAME);

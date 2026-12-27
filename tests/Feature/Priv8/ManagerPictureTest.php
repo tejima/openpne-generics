@@ -119,7 +119,7 @@ class ManagerPictureTest extends TestCase
         $this->assertSame($before, $this->hana->avatar()->value('file_id'));
 
         $this->press($this->say('管理人さん、あなたのプロフィール画像をこれにして', $this->picture('blue')));
-        $manager = Member::query()->where('name', 'コミュニティ管理人')->firstOrFail();
+        $manager = Member::query()->where('name', 'AI管理人')->firstOrFail();
         $this->assertFalse($this->red($manager->avatar()->value('file_id')));
 
         $done = $this->press($this->say('管理人さん、ファビコン変えて', $this->picture()));

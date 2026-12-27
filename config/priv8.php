@@ -197,9 +197,6 @@ return Priv8SiteSettings::apply([
     // 管理人が最初のトピックで、オーナーの呼び名を聞く（owner-name、App\Features\Priv8Manager\Welcome\OwnerName）。manager_local が動いているときだけ
     'manager_ask_name' => (bool) env('PRIV8_MANAGER_ASK_NAME', false),
 
-    // ログインしていない人に見せる画面だけ、別の名前と色にできるようにする（login-face、App\Features\Priv8LoginFace）。オフにすると中と同じに戻る
-    'login_face' => (bool) env('PRIV8_LOGIN_FACE', false),
-
     // 選んだ色を、ホームの大きな絵と Stock の画面にも通す（look-reach）。色も見た目も変えていないサイトでは、今までどおり
     'look_reach' => (bool) env('PRIV8_LOOK_REACH', false),
 

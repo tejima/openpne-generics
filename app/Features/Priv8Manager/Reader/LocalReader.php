@@ -133,7 +133,7 @@ class LocalReader
             $written instanceof GroupTopic => 'topic:'.$id,
             $written instanceof GroupTopicComment => 'topic-comment:'.$id,
             default => 'talk:'.$id,
-        }, 'member_id' => (int) $read->requester->getKey(), 'member_name' => $read->requester->name, ...self::place((int) $read->group->getKey()),
+        }, 'member_id' => (int) $read->requester->getKey(), 'member_name' => $read->requester->name, 'asks_name' => ManagerTopic::asks($read->requester), ...self::place((int) $read->group->getKey()),
             'body' => $written instanceof GroupTopic ? $written->name."\n".$written->body : (string) $written->body,
             'before' => match (true) {
                 $written instanceof GroupMessage => $this->before($read->group, $id),

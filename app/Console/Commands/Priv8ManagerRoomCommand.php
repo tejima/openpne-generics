@@ -55,7 +55,7 @@ class Priv8ManagerRoomCommand extends Command
     {
         $owner = $this->member();
         $ai = Member::query()->where('owner_member_id', $owner->getKey())->find((int) $this->option('ai'));
-        if ($ai !== null && app(SiteValues::class)->get(ManagerDesk::RENAMED) === null && $ai->name !== ManagerDesk::NAME) {
+        if ($ai !== null && app(SiteValues::class)->get(ManagerDesk::RENAMED) === null && ! in_array($ai->name, ManagerDesk::NAMES, true)) {
             app(SiteValues::class)->set(ManagerDesk::RENAMED, ['id' => (int) $ai->getKey(), 'name' => $ai->name]);
         }
         $started = $topic->open($owner, ! $this->option('no-words'));

@@ -58,7 +58,7 @@ function inspect(report, names) {
     const ng = [], ask = [];
     const secrets = [...read('.env').matchAll(/^(\w*(?:KEY|SECRET|PASSWORD|TOKEN|SALT)\w*)="?([^"\n]{6,})"?$/gm)].map((m) => m[2]).filter((v) => !['null', 'local'].includes(v));
     const own = (read('.env').match(/^APP_URL=https:\/\/([^\s/"]+)/m) ?? [])[1];
-    const known = new Set(['オーナー', 'コミュニティ管理人', 'さくら', 'はると', 'みお', 'OpenPNE']);
+    const known = new Set(['オーナー', 'AI管理人', 'コミュニティ管理人', 'さくら', 'はると', 'みお', 'OpenPNE']);
     const rules = [
         ['メールアドレス', (s) => [...s.matchAll(/[\w.+-]+@([\w-]+(?:\.[\w-]+)+)/g)].some((m) => !/(^|\.)example\.(com|net|org)$/.test(m[1]))],
         ['鍵やトークンらしい文字', (s) => /base64:[A-Za-z0-9+/=]{20,}|\b(?:sk|pk|gh[pousr]|github_pat|xox[abprs])[-_][\w-]{16,}|Bearer +[\w.|-]{16,}|-----BEGIN/.test(s)],

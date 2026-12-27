@@ -34,6 +34,7 @@ class WelcomeDoor
         if ($request->routeIs('group.topics.show')) {
             Inertia::share('priv8ManagerReaders', fn (): ?string => ManagerTopic::readers((int) $request->route('topic')));
             Inertia::share('priv8ManagerMood', fn (): ?string => ManagerTopic::mood((int) $request->route('topic')));
+            Inertia::share('priv8OwnerNames', fn (): ?array => ManagerTopic::names($member, (int) $request->route('topic')));
         }
         $topic = $request->isMethod('GET') && $request->routeIs('home') && $member !== null ? ManagerTopic::firstVisit($member) : null;
 

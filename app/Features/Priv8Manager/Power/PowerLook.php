@@ -119,7 +119,7 @@ final class PowerLook
                     return $r;
                 })
                 // 頼みと、管理人の答えそのものは拾わない
-                ->reject(fn (object $r): bool => $kind === 'Flow' && ($r->writer === ManagerDesk::NAME || AskReader::calling((string) $r->body) !== null)));
+                ->reject(fn (object $r): bool => $kind === 'Flow' && (in_array($r->writer, ManagerDesk::NAMES, true) || AskReader::calling((string) $r->body) !== null)));
         }
 
         return $found->sortByDesc('created_at')->values();

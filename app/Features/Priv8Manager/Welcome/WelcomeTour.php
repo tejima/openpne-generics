@@ -100,7 +100,7 @@ final class WelcomeTour
             return null;
         }
         $state = ['owner' => (int) $owner->getKey(), 'step' => 'purpose', 'question' => self::state()['question'] ?? null, 'purpose' => 'any', 'look' => null, 'seen' => [], 'made' => [], 'door' => $door];
-        $this->question($room, $state, "、いらっしゃいませ。この SNS の管理人です。\n\nここは、あなたの部屋です。まだ、がらんとしています。私がひとつずつ聞くので、ボタンで選んでください。選ぶたびに、目の前で変わっていきます。"
+        $this->question($room, $state, "ようこそ！ この SNS の管理人です。\n\nここは、あなたの部屋です。まだ、がらんとしています。私がひとつずつ聞くので、ボタンで選んでください。選ぶたびに、目の前で変わっていきます。"
             ."気に入らなければ、あとからどれも戻せます。\n\nまず、どんな部屋にしたいですか。", [...array_values(WelcomeWords::PURPOSES), self::STOP], call: $owner);
 
         return $room;
@@ -431,8 +431,8 @@ final class WelcomeTour
         $mentions = [];
         if ($call !== null) {
             // @ で呼ぶと、ほかのページにいても通知で気づける
-            $mentions[] = ['member_id' => (int) $call->getKey(), 'offset' => 0, 'length' => mb_strlen('@'.$call->name)];
-            $body = '@'.$call->name.$body;
+            $mentions[] = ['member_id' => (int) $call->getKey(), 'offset' => mb_strlen($body .= "\n\n"), 'length' => mb_strlen('@'.$call->name)];
+            $body .= '@'.$call->name; // 呼ぶ相手は、文の最後に書く（2026-12-27）
         }
         ['body' => $body, 'suffix' => $suffix] = TalkChoices::compose($body, $options);
         $asked = TalkChoices::whilePosting((int) $manager->getKey(), (int) $room->getKey(), $options, [$state['owner']], $suffix,

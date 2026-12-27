@@ -65,9 +65,11 @@ class ManagerCareTest extends TestCase
         $this->assertSame([$new->id], $this->care()->greet());
         $this->assertSame([], $this->care()->greet());
         [$welcome, $offer] = $this->said();
-        $this->assertStringStartsWith('@はる ようこそ', $welcome);
+        $this->assertStringStartsWith('ようこそ', $welcome);
         $this->assertStringContainsString('「写真好き」', $welcome);
-        $this->assertStringStartsWith('@さくら 仲間が増えてきましたね', $offer);
+        $this->assertStringStartsWith('仲間が増えてきましたね', $offer);
+        $this->assertStringEndsWith("\n\n@はる", $welcome);
+        $this->assertStringEndsWith("\n\n@さくら", $offer);
         $this->assertTrue($new->notifications()->exists());
         $this->assertSame([0, 0], [Diary::query()->count(), DirectMessage::query()->count()]);
 
@@ -126,7 +128,7 @@ class ManagerCareTest extends TestCase
 
         $said = $this->said();
         $this->assertCount(1, $said);
-        $this->assertStringStartsWith('@さくら 見回りをしました', $said[0]);
+        $this->assertStringStartsWith('見回りをしました', $said[0]);
         $this->assertStringNotContainsString('ゆうと', $said[0]);
         $this->assertStringNotContainsString("/diary/{$bad->id}", $said[0]);
         $this->assertSame(2, Diary::query()->count());

@@ -97,7 +97,7 @@ export default function AiManagerLog() {
 
             <Panel bodyClassName="space-y-3">
                 <p className="text-sm text-muted-foreground">
-                    コミュニティ管理人（AI）が、頼まれてグループに行ったことを新しい順に並べています（全
+                    管理人（AI）が、頼まれてグループに行ったことを新しい順に並べています（全
                     {page.total}件）。
                 </p>
 

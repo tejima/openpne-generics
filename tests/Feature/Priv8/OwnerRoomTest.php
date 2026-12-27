@@ -21,6 +21,7 @@ use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /** priv8: 設置した直後の相談を、オーナーと管理人だけの部屋で行う（manager-owner-room、App\Features\Priv8Manager\OwnerRoom） */
@@ -67,7 +68,6 @@ class OwnerRoomTest extends TestCase
         $topic = $this->topic();
         $this->assertSame(OwnerRoom::id(), (int) $topic->group_id);
         $this->assertNotSame(OwnerRoom::id(), ManagerRoom::id());
-        $this->assertStringContainsString('あなたと私にしか見えません', $topic->body);
 
         $this->actingAs($this->owner)->get('/')->assertRedirect("/topics/{$topic->id}");
         $this->get("/topics/{$topic->id}")->assertOk();
@@ -129,7 +129,7 @@ class OwnerRoomTest extends TestCase
         $this->assertSame([ManagerRoom::NAME], GroupOperation::query()->where('group_id', $room->id)->distinct()->pluck('group_name')->all());
 
         $this->get("/topics/{$this->topic()->id}")->assertInertia(fn ($page) => $page->where('priv8ManagerReaders', 'owner'));
-        $this->assertStringContainsString('何とお呼びしましょう', $this->topic()->body);
+        $this->assertStringContainsString('あなたを何と呼びましょう', $this->topic()->body);
         $shared = GroupTopic::factory()->create(['group_id' => ManagerRoom::id(), 'member_id' => $this->owner->id]);
         $this->get("/topics/{$shared->id}")->assertInertia(fn ($page) => $page->where('priv8ManagerReaders', 'all'));
         $elsewhere = GroupTopic::factory()->create(['member_id' => $this->owner->id]);
@@ -147,6 +147,70 @@ class OwnerRoomTest extends TestCase
         DB::table('groups')->where('id', OwnerRoom::id())->update(['name' => '司令室']);
         $this->start();
         $this->assertSame('司令室', $stored());
+    }
+
+    public function test_the_owner_picks_a_name_and_the_manager_answers_without_waiting_for_the_ai(): void
+    {
+        config(['priv8.manager_ask_name' => true]);
+        $this->start();
+        $url = "/topics/{$this->topic()->id}";
+        $last = fn (): string => (string) GroupTopicComment::query()->orderByDesc('id')->value('body');
+        $this->actingAs(Member::factory()->create())->post('/priv8/manager/owner-name', ['name' => 'ボス'])->assertNotFound();
+
+        $this->actingAs($this->owner)->get($url)->assertInertia(fn ($page) => $page->where('priv8OwnerNames', OwnerName::CHOICES));
+        $this->post('/priv8/manager/owner-name', ['name' => ''])->assertSessionHasErrors('name');
+        $this->post('/priv8/manager/owner-name', ['name' => 'ボス'])->assertRedirect($url);
+        $this->assertSame('ボス', $this->owner->refresh()->name);
+        $this->assertStringContainsString('名前を変えました。ここでは、あなたは「ボス」です', $last());
+        $this->assertStringContainsString('何のコミュニティとして使いますか', $last());
+        $this->get($url)->assertInertia(fn ($page) => $page->where('priv8OwnerNames', null));
+        $this->post('/priv8/manager/owner-name', ['name' => 'リーダー'])->assertSessionHasErrors('name');
+        $this->assertNull($this->next());
+    }
+
+    public function test_an_owner_who_stays_owner_is_not_asked_again_and_one_who_writes_is_answered_by_the_ai(): void
+    {
+        config(['priv8.manager_ask_name' => true]);
+        $this->start();
+        $url = "/topics/{$this->topic()->id}";
+        $this->actingAs($this->owner)->post("{$url}/comments", ['body' => '総帥と呼んで'])->assertRedirect();
+        $this->get($url)->assertInertia(fn ($page) => $page->where('priv8OwnerNames', null));
+        $this->assertTrue($this->next()['asks_name']);
+
+        GroupTopicComment::query()->delete();
+        $this->post('/priv8/manager/owner-name', ['name' => 'オーナー'])->assertRedirect($url);
+        $this->assertFalse(ManagerTopic::asks($this->owner->refresh()));
+        $this->assertStringStartsWith('了解！ ここでは、あなたは「オーナー」です', (string) GroupTopicComment::query()->orderByDesc('id')->value('body'));
+    }
+
+    #[TestWith(['http://localhost:8080', true])]
+    #[TestWith(['http://192.168.1.5:8080', true])]
+    #[TestWith(['https://sns.example.com', false])]
+    #[TestWith(['http://8.8.8.8', false])]
+    public function test_only_an_sns_that_cannot_be_opened_from_outside_says_so(string $url, bool $inside): void
+    {
+        config(['app.url' => $url]);
+        $this->start();
+        $this->assertSame($inside, str_contains($this->topic()->body, 'インターネットには公開していない'));
+        $this->assertStringContainsString('2 人だけ', $this->topic()->body);
+    }
+
+    public function test_the_mention_comes_last_and_only_once(): void
+    {
+        $this->start();
+        $last = fn (): string => (string) GroupTopicComment::query()->orderByDesc('id')->value('body');
+        foreach (['できました', '@オーナー できました', "できました\n\n@オーナー"] as $said) {
+            app(ManagerTopic::class)->reply($this->topic(), $this->owner, $said);
+            $this->assertSame("できました\n\n@オーナー", $last());
+        }
+        $this->assertTrue($this->owner->notifications()->exists());
+    }
+
+    public function test_a_manager_from_before_keeps_its_name(): void
+    {
+        $this->ai->update(['name' => 'コミュニティ管理人']);
+        $this->assertTrue($this->ai->is(app(ManagerDesk::class)->manager()));
+        $this->assertSame('AI管理人', ManagerDesk::NAME);
     }
 
     public function test_the_owner_is_called_by_the_name_they_give(): void

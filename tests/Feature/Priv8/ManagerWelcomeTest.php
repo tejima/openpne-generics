@@ -76,7 +76,7 @@ class ManagerWelcomeTest extends TestCase
     {
         config(['priv8.manager_power' => $power]);
         $this->login();
-        $this->assertStringStartsWith('@大家、いらっしゃいませ', $this->last()->body);
+        $this->assertStringStartsWith('ようこそ', $this->last()->body);
         $this->assertSame(1, GroupMessage::query()->count(), '頼み方の説明とは、いっしょに出さない');
         $this->assertTrue($this->owner->notifications()->exists(), 'ほかのページにいても、通知で気づく');
         $this->actingAs($this->owner)->get('/')->assertRedirect("/flow/{$this->room()->id}");
@@ -183,7 +183,7 @@ class ManagerWelcomeTest extends TestCase
         $this->actingAs($this->owner)->get('/')->assertOk();
         $this->actingAs($taro)->post('/flow/welcome')->assertNotFound();
         $this->actingAs($this->owner)->post('/flow/welcome')->assertRedirect("/flow/{$this->room()->id}");
-        $this->assertStringStartsWith('@大家、いらっしゃいませ', $this->last()->body);
+        $this->assertStringStartsWith('ようこそ', $this->last()->body);
         $this->choose('趣味の仲間と集まる');
         $this->actingAs($this->owner)->post('/flow/welcome');
         $this->assertCount(1, TalkChoice::query()->whereNull('answered_at')->get(), 'やり直すと、前の質問は閉じる');

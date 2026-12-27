@@ -41,7 +41,7 @@ read_url
 export OPENPNE_UID="${OPENPNE_UID:-$(id -u)}" OPENPNE_GID="${OPENPNE_GID:-$(id -g)}"
 OWNER_EMAIL=sns@example.com
 OWNER_NAME=オーナー
-AI_NAME=${OPENPNE_AI_NAME:-コミュニティ管理人}
+AI_NAME=${OPENPNE_AI_NAME:-AI管理人}
 AVATAR=/var/www/html/.agents/skills/openpne-local/assets/community-manager.jpg
 
 CONFIG=.codex/config.toml
@@ -103,7 +103,7 @@ enable_features() {
   [ -z "$(tail -c 1 .env)" ] || echo >> .env
   for key in PRIV8_FLOW_TIME_SLOTS PRIV8_FLOW_SLOT_SCROLL PRIV8_MANAGER_APPS PRIV8_MANAGER_ASK PRIV8_MANAGER_LOOK \
     PRIV8_MANAGER_ROOM PRIV8_MANAGER_LOCAL PRIV8_MANAGER_CARE PRIV8_KIT_MCP PRIV8_KIT_FUSION \
-    PRIV8_SECRET_ROOM PRIV8_MANAGER_OWNER_ROOM PRIV8_MANAGER_ASK_NAME PRIV8_LOGIN_FACE PRIV8_LOOK_REACH; do
+    PRIV8_SECRET_ROOM PRIV8_MANAGER_OWNER_ROOM PRIV8_MANAGER_ASK_NAME PRIV8_LOOK_REACH; do
     grep -q "^$key=" .env || printf '%s=true\n' "$key" >> .env
   done
 }
@@ -172,6 +172,8 @@ cmd_login() {
 
 cmd_setup() {
   ai_name=$AI_NAME
+  # 前に入れた SNS では、いる管理人の名前のまま
+  [ ! -s .codex/openpne-ai-name ] || ai_name=$(cat .codex/openpne-ai-name)
 
   mkdir -p .codex && chmod 700 .codex
   echo $$ > "$SETUP_LOCK"
@@ -186,7 +188,7 @@ cmd_setup() {
   artisan openpne:install >/dev/null   # 初期データは空のときだけ入るので、何度実行しても安全
 
   # 利用者のアカウント（管理者）と AI アカウント。既にあれば作らない
-  progress "3/5 オーナーのアカウントと、コミュニティ管理人（AI）のアカウントを作っています"
+  progress "3/5 オーナーのアカウントと、AI管理人のアカウントを作っています"
   password=$(LC_ALL=C tr -dc 'a-km-np-zA-HJ-NP-Z2-9' </dev/urandom | head -c 12)
   ids=$(php_in -e OWNER_ID="$(saved_owner_id)" -e OWNER_EMAIL="$OWNER_EMAIL" -e OWNER_NAME="$OWNER_NAME" -e OWNER_PASSWORD="$password" -e AI_NAME="$ai_name" -e AVATAR="$AVATAR" \
     app php artisan tinker --execute='
@@ -295,13 +297,10 @@ cmd_setting() {
       foreach (App\Features\Priv8Manager\Care\ManagerCare::enabled() ? app(App\Features\Priv8Manager\Care\ManagerCare::class)->switches() : [] as $k => $on) {
         echo "care_", $k, "\t", ["greet" => "新しい人の出迎え", "rounds" => "毎日の見回り"][$k], "\t", json_encode($on), "\n"; }
       echo "look\t全体の見た目（背景・文字・差し色・模様）\t", json_encode(App\Features\Priv8Look\Look::currentSpec()), "\n";
-      if (App\Features\Priv8LoginFace\LoginFace::enabled()) {
-        echo "login_face\tログインしていない人に見せる名前と色\t", json_encode(App\Features\Priv8LoginFace\LoginFace::current(), JSON_UNESCAPED_UNICODE), "\n"; }
       echo "owner_name\tオーナーの呼び名\t", json_encode(App\Models\Member::find((int) getenv("OWNER"))?->name, JSON_UNESCAPED_UNICODE), "\n";'
     return
   fi
   if [ "$key" = look ]; then cmd_look "${2:-$(cat)}"; return; fi
-  if [ "$key" = login_face ]; then cmd_login_face "${2:-$(cat)}"; return; fi
   if [ "$key" = owner_name ]; then cmd_owner_name "${2:-$(cat)}"; return; fi
   case "$key" in care_greet|care_rounds) artisan priv8:manager:care switch "${key#care_}" "${2:-$(cat)}"; return ;; esac
   case "$key" in app_*) cmd_app "${key#app_}" "${2:-$(cat)}"; return ;; esac
@@ -331,19 +330,6 @@ cmd_look() {
       if ($v !== "none" && ! is_array($spec)) { throw new RuntimeException("look は JSON か none で"); }
       App\Features\Priv8Look\Look::wear($v === "none" ? null : App\Features\Priv8Look\Look::spec($spec), "管理人が選んだ見た目", App\Models\Member::findOrFail((int) getenv("OWNER")));
       echo "look を変えた\n";
-    } catch (Throwable $e) { echo "NG: ", $e->getMessage(), "\n"; }')
-  echo "$out"
-  case "$out" in NG:*) exit 1 ;; esac
-}
-
-# ログインしていない人に見せる画面だけの、名前と色（none で中と同じに戻す）
-cmd_login_face() {
-  out=$(php_in -e V="$1" app php artisan tinker --execute='
-    $v = trim(getenv("V")); $face = json_decode($v, true);
-    try {
-      if ($v !== "none" && ! is_array($face)) { throw new RuntimeException("login_face は JSON か none で"); }
-      App\Features\Priv8LoginFace\LoginFace::put($v === "none" ? null : $face);
-      echo "login_face を変えた\n";
     } catch (Throwable $e) { echo "NG: ", $e->getMessage(), "\n"; }')
   echo "$out"
   case "$out" in NG:*) exit 1 ;; esac

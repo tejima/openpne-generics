@@ -22,6 +22,7 @@ use App\Features\Priv8Kit\KitPlacesController;
 use App\Features\Priv8Kit\KitThingsController;
 use App\Features\Priv8Look\LookController;
 use App\Features\Priv8Manager\Care\RoundsController;
+use App\Features\Priv8Manager\Welcome\OwnerNameController;
 use App\Features\Priv8Manager\Welcome\WelcomeController;
 use App\Features\Priv8Maps\EnsureMapsEnabled;
 use App\Features\Priv8Maps\MapController;
@@ -297,6 +298,8 @@ Route::middleware(['auth', 'auth.session'])->get('/priv8/ai-manager/log', [Opera
 
 // 管理人が見回りで気になった書き込み（App\Features\Priv8Manager\Care、manager-care）。サイト管理者だけ。設定がオフなら 404
 Route::middleware(['auth', 'auth.session'])->get('/priv8/manager/rounds', RoundsController::class)->name('priv8.manager.rounds');
+// 設置したばかりのオーナーが、最初のトピックで呼び名を選ぶ（owner-name）。聞かれているオーナーだけ。ほかは 404
+Route::middleware(['auth', 'auth.session', 'throttle:posting'])->post('/priv8/manager/owner-name', OwnerNameController::class)->name('priv8.manager.owner-name');
 
 // priv8 SNS ツールキット: 「SNS で話す」の行き先（App\Features\Priv8Kit\KitPlaces、kit-to-sns）。設定 PRIV8_KIT_FUSION がオフなら 404
 Route::middleware(['auth', 'auth.session'])->get('/kit/places', KitPlacesController::class)->name('priv8.kit.places');

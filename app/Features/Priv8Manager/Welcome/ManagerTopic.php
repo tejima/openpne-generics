@@ -23,6 +23,7 @@ use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -34,7 +35,7 @@ use Throwable;
  */
 final class ManagerTopic
 {
-    /** owner・topic・shared（オーナーの部屋があるとき、みんなの管理人室のトピック）・door（まだ通していない）・diary（wait か、読んだ日記の番号） */
+    /** owner・topic・shared（オーナーの部屋があるとき、みんなの管理人室のトピック）・door（まだ通していない）・diary（wait か、読んだ日記の番号）・named（呼び名を選んだ） */
     private const VALUE = 'manager-topic';
 
     private const FIRST = 'どんな SNS にしますか';
@@ -42,6 +43,9 @@ final class ManagerTopic
     private const LATER = '管理人への頼みごと';
 
     private const SHARED = '管理人に聞いてみよう';
+
+    /** 呼び名の次に聞くこと。responder.php の ownerNameText でも同じことを聞く */
+    private const PURPOSE = 'ここは、何のコミュニティとして使いますか？ 同窓会、イベントの連絡、サークルなど、ひとことで書いてください。名前も色も、そこから一緒に決めていきましょう。';
 
     public function __construct(private readonly CreateTopic $create, private readonly CreateTopicComment $comment) {}
 
@@ -110,15 +114,13 @@ final class ManagerTopic
         if ($room === null || $topic === null) {
             throw new ManagerRefused('管理人室がありません。');
         }
-        $this->say($topic, '@'.$member->name.' '.$body);
+        $this->say($topic, self::to($member, $body));
     }
 
-    /** 頼みへの返事。ほかの人も話しているトピックでは、だれへの返事かを頭に付ける */
+    /** 頼みへの返事。だれへの返事かを、最後に付ける */
     public function reply(GroupTopic $topic, Member $to, string $body): void
     {
-        $others = GroupTopicComment::query()->where('group_topic_id', $topic->getKey())->whereNotNull('member_id')
-            ->whereNotIn('member_id', [(int) $to->getKey(), (int) app(ManagerDesk::class)->manager()?->getKey()])->exists();
-        $this->say($topic, ($others ? '@'.$to->name.' ' : '').$body);
+        $this->say($topic, self::to($to, $body));
     }
 
     public static function posted(TopicPosted $event): void
@@ -238,7 +240,7 @@ final class ManagerTopic
 
     private static function help(Member $owner): string
     {
-        return "@{$owner->name} 管理人への頼みごとは、このトピックのコメントに書いてください。\n\nたとえば、\n・もう少し暗い色にして\n・「写真部」というグループを作って\n・参加アンケートを作って";
+        return self::to($owner, "管理人への頼みごとは、このトピックのコメントに書いてください。\n\nたとえば、\n・もう少し暗い色にして\n・「写真部」というグループを作って\n・参加アンケートを作って");
     }
 
     /** 管理人室に、みんなが管理人と話すトピックを立てる（はじめて、オーナーのほかの人を呼ぶとき） */
@@ -267,23 +269,69 @@ final class ManagerTopic
         if ($room === null) {
             return;
         }
-        $topic = ($this->create)($manager, $room, new GroupTopicFormData(self::LATER, "@{$owner->name} オーナーと私だけの管理人室を用意しました。ここで話したことは、ほかのメンバーには見えません。\n\nこれからの頼みごとは、このトピックのコメントに書いてください。これまでの管理人室は、みんなが頼みごとをする場所としてそのまま使えます（名前は同じですが、ここには 🗝️ が付いています）。"));
+        $topic = ($this->create)($manager, $room, new GroupTopicFormData(self::LATER, self::to($owner, "オーナーと私だけの管理人室を用意しました。ここで話したことは、ほかのメンバーには見えません。\n\nこれからの頼みごとは、このトピックのコメントに書いてください。これまでの管理人室は、みんなが頼みごとをする場所としてそのまま使えます（名前は同じですが、ここには 🗝️ が付いています）。")));
         self::remember(['topic' => (int) $topic->getKey(), 'shared' => $before === null ? null : (int) $before->getKey()] + (self::state() ?? []));
     }
 
+    /** 2026-12-27 */
     private function hello(Member $owner, bool $words): string
     {
-        $askName = $words && OwnerName::unknown($owner);
-        $hello = ($askName ? '@'.$owner->name.' ' : "@{$owner->name}、")."いらっしゃいませ。この SNS の管理人です。\n\nいまは、日記やグループなど、はじめからある機能だけにしてあります。ほかの道具は、必要になったら私が出します。\n\n".($askName ? '' : "どんな SNS にしますか。\n\n");
+        $inside = self::inside();
+        $hello = "{$owner->name}、ようこそ！\n\nSNS のインストールが終わりました。いまここにいるのは、AI の私とあなたの 2 人だけです。"
+            .($inside ? 'インターネットには公開していないので、ほかの人は入ってきません。安心してください。' : '')
+            ."\n\nしばらくは 2 人で話しながら、どんな SNS にするか決めていきましょう。"
+            .($inside ? '準備ができたら、インターネットに公開する手続きに進みます。公開しないで、2 人だけで使い続けることもできます。' : '')."\n\n";
 
-        $hello .= OwnerRoom::id() === null ? '' : "ここで話すことは、あなたと私にしか見えません。\n\n";
+        return self::to($owner, $hello.match (true) {
+            ! $words => 'ただ、いまは私の考える AI がつながっていないので、ここに書かれても返事ができません。私を入れてくれたときの AI の画面で、どんな場所にしたいかを話してください。',
+            self::asks($owner) => 'まず、あなたを何と呼びましょう？（あとから来るメンバーにも、この名前で見えます）',
+            default => self::PURPOSE,
+        });
+    }
 
-        if ($askName) {
-            return $hello."はじめに、2 つ教えてください。下のコメントに、ひとことずつで大丈夫です。\n\n・何とお呼びしましょう。いまは「".OwnerName::FIRST."」と出ていて、あとから来る人にもそう見えます。本名でなくてかまいません\n・だれと、何をする場所にしたいですか。名前も色も、そこから一緒に決めていきましょう";
+    /** この SNS が、入れた PC（か、その家や会社の中）からしか開けないか。分からないアドレスなら false（「公開していない」と言わない） */
+    private static function inside(): bool
+    {
+        $host = trim((string) parse_url((string) config('app.url'), PHP_URL_HOST), '[]');
+
+        return $host === 'localhost' || str_ends_with($host, '.localhost')
+            || (filter_var($host, FILTER_VALIDATE_IP) !== false && filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false);
+    }
+
+    /** 呼び名の答えを待っているか。「オーナー」のままでよいと選んだあとは待たない */
+    public static function asks(Member $owner): bool
+    {
+        return OwnerName::unknown($owner) && ! (self::state()['named'] ?? false);
+    }
+
+    /** 呼び名の選択肢を出すトピックなら、その選択肢。オーナーが自分で何か書いたあとは、会話で決める @return list<string>|null */
+    public static function names(?Member $member, int $topicId): ?array
+    {
+        $topic = $member === null || (int) $member->getKey() !== (int) (self::state()['owner'] ?? 0) || ! self::asks($member) ? null : self::topic();
+
+        return $topic === null || (int) $topic->getKey() !== $topicId || $topic->name !== self::FIRST
+            || GroupTopicComment::query()->where('group_topic_id', $topicId)->where('member_id', $member->getKey())->exists() ? null : OwnerName::CHOICES;
+    }
+
+    /** オーナーが呼び名を選んだ。AI を待たずに名前を変えて、次のことを聞く @throws ManagerRefused */
+    public function named(Member $owner, string $name): void
+    {
+        $topic = self::topic();
+        if ($topic === null || self::names($owner, (int) $topic->getKey()) === null) {
+            throw new ManagerRefused('呼び名は、もう決まっています。変えたいときは、コメントに書いてください。');
         }
+        $same = $owner->name === Str::squish($name);
+        OwnerName::put($owner, $name);
+        self::remember(['named' => true] + self::state());
+        $this->say($topic, self::to($owner, '了解！ '.($same ? '' : '名前を変えました。')."ここでは、あなたは「{$owner->name}」です。\n\n".self::PURPOSE));
+    }
 
-        return $hello.($words ? 'だれと、何をする場所にしたいか、下のコメントにひとことで書いてください。名前も色も、そこから一緒に決めていきましょう。'
-            : 'いまは、私の考える AI がつながっていないので、ここに書かれても返事ができません。私を入れてくれたときの AI の画面で、どんな場所にしたいかを話してください。');
+    /** 呼ぶ相手は、文の最後に書く（2026-12-27）。AI が自分で頭や最後に付けたものは、二重にしない */
+    private static function to(Member $member, string $body): string
+    {
+        $at = '[@＠]'.preg_quote($member->name, '/');
+
+        return preg_replace(["/^\s*{$at}(さん)?[、,\s]\s*/u", "/\s+{$at}(さん)?\s*$/u"], '', $body)."\n\n@".$member->name;
     }
 
     private function say(GroupTopic $topic, string $body): void

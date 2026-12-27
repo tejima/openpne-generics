@@ -74,7 +74,7 @@ class ManagerAskTest extends TestCase
         $proposal = $this->say($this->leader, '管理人さん、ここの名前を「冬の合宿」にして、アイコンを⛺にして');
         $this->assertStringContainsString('名前：相談 → 冬の合宿', $proposal->body);
         $this->assertStringContainsString('アイコン：なし → ⛺', $proposal->body);
-        $this->assertSame('コミュニティ管理人', $proposal->author?->name);
+        $this->assertSame('AI管理人', $proposal->author?->name);
         $this->assertSame('相談', $this->group->refresh()->name, '見せただけでは変わらない');
 
         $result = $this->press($this->leader, $proposal, 0);
