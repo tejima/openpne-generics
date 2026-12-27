@@ -7,6 +7,8 @@ use App\Admin\Look\LookScreen;
 use App\Auth\MemberSessions;
 use App\Features\GroupTalk\Queries\NavTalkRooms;
 use App\Features\Home\UnreadCounts;
+use App\Features\PasswordHelp\PasswordHelp;
+use App\Features\PasswordHelp\PasswordHelpers;
 use App\Features\Priv8DiscordLogin\DiscordClient;
 use App\Features\Priv8DiscordLogin\DiscordSignup;
 use App\Features\Priv8Manager\Site\PictureChanges;
@@ -26,6 +28,8 @@ use App\Support\ClassicOnlyHandoff;
 use App\Support\Feature;
 use App\Support\GroupTags;
 use App\Support\LayoutHooks;
+use App\Support\ModernMenu;
+use App\Support\ReadOnlySite;
 use App\Support\SnsSettingKey;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -51,6 +55,15 @@ class HandleInertiaRequests extends Middleware
         // redirect with a fragment. Without it a browser going back shows that stored answer as the page.
         if (! in_array(Header::INERTIA, $response->getVary(), true)) {
             $response->setVary(Header::INERTIA, false);
+        }
+
+        // Not compressed (docs/internals/runtime.md), so Japanese and addresses go as they are and not as twice their length in escapes.
+        if ($response instanceof JsonResponse && $response->headers->has(Header::INERTIA)) {
+            // Not setEncodingOptions(), which empties the answer when it cannot read its own data again, as with a key that begins with a NUL.
+            $plain = json_encode(json_decode((string) $response->getContent()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            if (is_string($plain) && $plain !== 'null') {
+                $response->setJson($plain);
+            }
         }
 
         return $response;
@@ -107,6 +120,7 @@ class HandleInertiaRequests extends Middleware
                     'status' => fn () => $request->session()->get('status'),
                     'error' => fn () => $request->session()->get('error'),
                 ],
+                'readOnly' => fn () => ReadOnlySite::declared(),
                 'locale' => $locale,
                 'timezone' => config('app.timezone'),
                 'imageUpload' => fn () => ImageUploadPolicy::shared(),
@@ -125,6 +139,7 @@ class HandleInertiaRequests extends Middleware
                     'id' => $user->id,
                     'name' => $user->name,
                     'email' => $user->email,
+                    'loginId' => $user->login_id,
                     'imageUrl' => $user->avatar?->file?->thumbnailUrl(120, 120, square: true),
                     'avatarColor' => $user->avatar_color?->hex(),
                     // Always false in practice — an AI account cannot sign in — but the shape is a
@@ -135,12 +150,18 @@ class HandleInertiaRequests extends Middleware
                     'canAccessAdmin' => $user->canAccessAdmin(),
                 ] : null,
             ],
+            'readOnly' => fn () => ReadOnlySite::declared(),
+            'passwordHelpNotice' => fn () => $user === null ? null : PasswordHelpers::notice($user),
+            // On the first page alone, as it stays until they do something.
+            'passwordUnprepared' => fn () => $user !== null && $request->routeIs('home') && PasswordHelp::unprepared($user),
             // A guest gets a constant all-false map in the same shape, so this prop discloses no toggle
             // state and the client type stays non-nullable.
             'enabledFeatures' => fn () => $user
                 ? Feature::enabledMap()
                 : array_fill_keys(array_column(Feature::cases(), 'value'), false),
             'modernHome' => fn () => app(SnsSettingService::class)->get(SnsSettingKey::ModernHome)->value,
+            // Null for a guest, who has no menu.
+            'menu' => fn () => $user ? ModernMenu::forPages() : null,
             'groupList' => fn () => app(SnsSettingService::class)->get(SnsSettingKey::ModernGroupList)->value,
             // False for a guest, who cannot reach the switch that stops it (docs/internals/images.md,
             // "Which placements animate"); a closure, so a partial reload that leaves it out reads no row.

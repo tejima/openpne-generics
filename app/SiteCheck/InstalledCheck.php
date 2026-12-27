@@ -8,8 +8,11 @@ use App\Auth\PassportKeys;
 use App\Console\ScheduleOffset;
 use App\Database\DatabaseServer;
 use App\Database\DatabaseServerProbe;
+use App\Features\PasswordHelp\PasswordHelp;
 use App\Models\Member;
 use App\Support\Feature;
+use App\Support\ReadOnlySite;
+use App\Support\SiteMail;
 use Database\Seeders\InstallSeeder;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +48,7 @@ final class InstalledCheck
             $this->settings->appUrl(),
             ...$this->database(),
             $this->maintenance(),
+            ReadOnlySite::declared() ? Finding::warn('site.read_only', 'site_read_only', ['php' => $this->php->word()]) : null,
             file_exists($this->layout->base.'/.htaccess')
                 ? Finding::ok('tree.htaccess', 'tree_htaccess')
                 : Finding::fail('tree.htaccess', 'tree_htaccess_missing', ['path' => $this->layout->base]),
@@ -175,13 +179,26 @@ final class InstalledCheck
                 : Finding::fail('db.initial', 'db_initial_missing', ['php' => $this->php->word()]);
             // The tables these read are whole only then.
             if ($seeded && $pending === 0) {
-                $findings = [...$findings, $this->settings->siteName(), $this->settings->administratorAddress(), $this->administrator(), ...$this->signInKeys()];
+                $findings = [...$findings, $this->settings->siteName(), $this->settings->administratorAddress(), $this->administrator(), ...$this->signInKeys(), ...array_filter([$this->unprepared()])];
             }
         } catch (Throwable $e) {
             $findings[] = Finding::unknown('db.migrations', 'db_unreadable', ['reason' => self::reason($e)]);
         }
 
         return $findings;
+    }
+
+    /** Never a warning, as nobody but those members can prepare. */
+    private function unprepared(): ?Finding
+    {
+        $count = PasswordHelp::unpreparedMembers();
+        if (SiteMail::enabled() && $count === 0) {
+            return null;
+        }
+
+        return $count === 0
+            ? Finding::ok('site.unprepared', 'site_prepared')
+            : Finding::ok('site.unprepared', 'site_unprepared', ['count' => $count, 'php' => $this->php->word()]);
     }
 
     /** @return list<Finding> */

@@ -11,7 +11,7 @@ use Illuminate\Notifications\Events\NotificationSending;
 
 /**
  * priv8: 「何も通知しない」にしたチャンネルのトークの通知を、送る直前に止める（FlowSilence）。
- * メンション・返信（FlowReplyNotification はメンションの子）・リアクション・メッセージごとの通知の、どの経路（一覧・メール・プッシュ）も。
+ * メンション・返信（どちらも GroupTalkMentionedNotification）・リアクション・メッセージごとの通知の、どの経路（一覧・メール・プッシュ）も。
  */
 class SilenceFlowNotifications
 {

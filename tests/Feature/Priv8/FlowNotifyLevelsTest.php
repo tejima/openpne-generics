@@ -2,12 +2,13 @@
 
 namespace Tests\Feature\Priv8;
 
-use App\Features\Priv8Flow\FlowReplyNotification;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
+use App\Notifications\Settings\NotificationChannel;
+use App\Notifications\Settings\NotificationKind;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -95,13 +96,27 @@ class FlowNotifyLevelsTest extends TestCase
         $mine = GroupMessage::factory()->create(['group_id' => $group->id, 'member_id' => $hanako->id, 'body' => '土曜に集まりませんか']);
         $reply = GroupMessage::factory()->create(['group_id' => $group->id, 'member_id' => $taro->id, 'body' => '行きます！', 'in_reply_to_id' => $mine->id]);
 
-        $mail = (new FlowReplyNotification($taro, $reply))->locale('ja')->toMail($hanako);
+        app()->setLocale('ja');
+        $mail = GroupTalkMentionedNotification::ofReply($taro, $reply)->locale('ja')->toMail($hanako);
         $text = (string) $mail->render();
 
-        $this->assertStringContainsString('あなたのメッセージに返信しました', $mail->subject);
+        $this->assertStringContainsString('さんからの返信', $mail->subject);
         $this->assertStringContainsString('土曜に集まりませんか', $text);
         $this->assertStringContainsString('行きます！', $text);
         $this->assertStringContainsString("/flow/{$group->id}?m={$reply->id}", $text);
         $this->assertStringNotContainsString('メンション', $text);
+        $this->assertTrue($hanako->wantsNotification(NotificationKind::GroupTalkReply, NotificationChannel::Mail), '返信のメールは、初めから届く');
+    }
+
+    public function test_who_stopped_mentions_before_replies_had_a_setting_keeps_both_stopped(): void
+    {
+        [, $hanako, $taro] = $this->room();
+        $hanako->setNotificationSetting(NotificationKind::GroupTalkMention, NotificationChannel::Mail, false);
+
+        (require database_path('migrations/2027_01_16_000001_carry_the_reply_notice_choices_over.php'))->up();
+
+        $this->assertFalse($hanako->fresh()->wantsNotification(NotificationKind::GroupTalkReply, NotificationChannel::Mail));
+        $this->assertTrue($hanako->fresh()->wantsNotification(NotificationKind::GroupTalkReply, NotificationChannel::Web));
+        $this->assertTrue($taro->fresh()->wantsNotification(NotificationKind::GroupTalkReply, NotificationChannel::Mail));
     }
 }

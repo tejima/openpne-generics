@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { NameSigns } from '@/components/name-signs';
 import { Avatar } from '@/components/avatar';
+import { FoundIn } from '@/components/found-in';
 import { Pagination, type PaginationMeta } from '@/components/pagination';
 import { SearchSubmitButton } from '@/components/search-submit-button';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { List, ListRow, Panel, stretchedLink } from '@/components/ui/surface';
 import { useT } from '@/lib/i18n';
+import type { SearchKind } from '@/lib/member-chrome';
 import { useSearchDraft } from '@/lib/search-draft';
 import { cn } from '@/lib/utils';
 import type { PageProps } from '@/types';
@@ -23,11 +25,13 @@ interface SearchProps extends PageProps {
     members: { data: MemberRow[]; meta: PaginationMeta };
     criteria: SearchCriteria;
     showAge: boolean;
+    /** The tabs that hold the name asked for, where no member was found. */
+    foundIn: SearchKind[];
 }
 
 export default function MemberSearch() {
     const t = useT();
-    const { profiles, members, criteria, showAge } = usePage<SearchProps>().props;
+    const { profiles, members, criteria, showAge, foundIn } = usePage<SearchProps>().props;
 
     const [name, setName] = useState(criteria.name ?? '');
     useSearchDraft(name);
@@ -150,12 +154,7 @@ export default function MemberSearch() {
                     ) : (
                         <List>
                             {members.data.map((member) => (
-                                <ListRow
-                                    key={member.id}
-                                    rowLink
-                                    chevron
-                                    className="items-start"
-                                >
+                                <ListRow key={member.id} rowLink chevron>
                                     <Avatar id={member.id} name={member.name} src={member.imageUrl} color={member.avatarColor} isAi={member.isAi} size="md" decorative />
                                     <div className="min-w-0 flex-1">
                                         <div className="flex min-w-0 items-center gap-1.5">
@@ -183,6 +182,7 @@ export default function MemberSearch() {
                         </List>
                     )}
                 </Panel>
+                <FoundIn kinds={foundIn} keyword={criteria.name ?? ''} />
                 {members.data.length > 0 && <Pagination meta={members.meta} />}
             </section>
         </>
@@ -270,9 +270,9 @@ function SearchField({ field, value, range, monthDay, onValue, onRange, onMonthD
                 <fieldset className="space-y-1.5">
                     <legend className="text-sm text-foreground">{field.caption}</legend>
                     <div className="flex flex-wrap items-center gap-2">
-                        <Input type="date" className="w-auto" aria-label={`${field.caption} ${t('Start')}`} value={range?.from ?? ''} onChange={(e) => onRange('from', e.target.value)} />
+                        <Input type="date" className="w-auto" emptiable={`${field.caption} ${t('Start')}`} aria-label={`${field.caption} ${t('Start')}`} value={range?.from ?? ''} onChange={(e) => onRange('from', e.target.value)} />
                         <span className="text-muted-foreground">–</span>
-                        <Input type="date" className="w-auto" aria-label={`${field.caption} ${t('End')}`} value={range?.to ?? ''} onChange={(e) => onRange('to', e.target.value)} />
+                        <Input type="date" className="w-auto" emptiable={`${field.caption} ${t('End')}`} aria-label={`${field.caption} ${t('End')}`} value={range?.to ?? ''} onChange={(e) => onRange('to', e.target.value)} />
                     </div>
                 </fieldset>
             );

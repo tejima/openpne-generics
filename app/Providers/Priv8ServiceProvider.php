@@ -18,7 +18,6 @@ use App\Features\Priv8CheckLogin\CheckLogin;
 use App\Features\Priv8CheckLogin\CheckLoginSession;
 use App\Features\Priv8DiscordLogin\LinkDiscordOnRegistration;
 use App\Features\Priv8DiscordLogin\Priv8CreateNewMember;
-use App\Features\Priv8Flow\NotifyFlowReply;
 use App\Features\Priv8Flow\SilenceFlowNotifications;
 use App\Features\Priv8Flow\TalkChoices;
 use App\Features\Priv8Flow\TalkToFlow;
@@ -135,8 +134,6 @@ class Priv8ServiceProvider extends ServiceProvider
         // Flow の一斉通知（@everyone・@グループ名）。宛先のグループの管理者だけ（App\Features\Priv8GroupAdmins）
         Event::listen(GroupMessagePosted::class, [NotifyGroupMentions::class, 'handle']);
 
-        // Flow の返信を、元のメッセージの人に知らせる（App\Features\Priv8Flow\NotifyFlowReply）
-        Event::listen(GroupMessagePosted::class, [NotifyFlowReply::class, 'handle']);
         // priv8: Flow の「何も通知しない」にしたチャンネルのトークの通知を止める（priv8-flow-notify-more）
         Event::listen(NotificationSending::class, [SilenceFlowNotifications::class, 'handle']);
         // priv8: 決めたグループの投稿を HQ に webhook で知らせる（priv8-hq-webhook）

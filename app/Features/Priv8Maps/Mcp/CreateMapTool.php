@@ -41,7 +41,7 @@ class CreateMapTool extends MapTool
         $map = $create($member, (string) $validated['title'], $groupId);
 
         return Response::structured(['map' => self::summary($map->load(['owner', 'group'])) + [
-            'layers' => $map->layers()->orderBy('position')->get(['id', 'name'])->map(fn ($l) => ['layerId' => (int) $l->id, 'name' => $l->name])->values()->all(),
+            'layers' => $map->layers()->orderBy('position')->orderBy('id')->get(['id', 'name'])->map(fn ($l) => ['layerId' => (int) $l->id, 'name' => $l->name])->values()->all(),
         ]]);
     }
 

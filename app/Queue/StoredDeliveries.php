@@ -7,6 +7,7 @@ namespace App\Queue;
 use App\Database\SingleStatement;
 use App\Jobs\DeliverAiCall;
 use App\Jobs\FetchLinkCard;
+use App\Support\ReadOnlySite;
 use Illuminate\Contracts\Queue\Job;
 use Illuminate\Notifications\SendQueuedNotifications;
 use Illuminate\Queue\DatabaseQueue;
@@ -75,6 +76,11 @@ final class StoredDeliveries
     /** Ahead of what a broadcast stored: a password reset does not wait for a thousand mails about a post. */
     public function storeSingle(DeliverAiCall|FetchLinkCard|SendQueuedNotifications $job): void
     {
+        if ($job instanceof SendQueuedNotifications) {
+            // Nobody would come back for it: this process sends what is due and ends.
+            $job->delay = null;
+        }
+
         $this->insert([$job], match (true) {
             $job instanceof FetchLinkCard => self::LINK_CARDS,
             $job instanceof DeliverAiCall => self::AI_CALLS,
@@ -142,7 +148,7 @@ final class StoredDeliveries
 
         try {
             // An update of the site closes it first, and then changes the code and the tables under this process.
-            while (! app()->isDownForMaintenance() && ! self::isShortOfMemory()) {
+            while (! app()->isDownForMaintenance() && ! ReadOnlySite::declared() && ! self::isShortOfMemory()) {
                 if (time() - $renewed >= self::RENEW_AFTER_SECONDS) {
                     if (! $lock->refresh(self::LOCK_SECONDS)) {
                         return false;

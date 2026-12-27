@@ -20,11 +20,13 @@ use App\Features\Auth\PasskeyLoginController;
 use App\Http\Requests\Auth\PasskeyLoginRequest;
 use App\Http\Requests\Auth\SendPasswordResetLinkRequest;
 use App\Models\Member;
+use App\Rules\NewLoginId;
 use App\Services\GadgetService;
 use App\Services\SnsSettingService;
 use App\Support\Database\IdentifierCollation;
 use App\Support\MarkdownText;
 use App\Support\SecurityLog;
+use App\Support\SiteMail;
 use App\Support\SnsSettingKey;
 use App\Support\ThrottleAddress;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -117,9 +119,11 @@ class FortifyServiceProvider extends ServiceProvider
                     'layout' => $gadgets->layoutLetter('login'),
                 ]);
         });
-        Fortify::requestPasswordResetLinkView(fn (Request $request) => AuthScreen::render(
+        // OpenPNE 3's addresses and a bookmark lead here on a site that mails no link.
+        Fortify::requestPasswordResetLinkView(fn (Request $request) => ! SiteMail::enabled() ? redirect()->route('password_help') : AuthScreen::render(
             $request, 'password.request', 'auth.forgot-password',
-            fn () => Inertia::render('auth/forgot-password'),
+            fn () => Inertia::render('auth/forgot-password', ['loginId' => LoginFormData::for($request)['loginId']]),
+            ['loginId' => LoginFormData::for($request)['loginId']],
         ));
         Fortify::resetPasswordView(function (Request $request) {
             $props = ['email' => self::emailOf($request), 'token' => $request->route('token')];
@@ -252,6 +256,13 @@ class FortifyServiceProvider extends ServiceProvider
             Limit::perMinute(3)->by('capacity-request|'.ThrottleAddress::of($request)),
             Limit::perHour(20)->by('capacity-request|site'),
         ]);
+
+        // Per name as well as per address: a code cannot be guessed, but a login ID can be asked for by anyone.
+        RateLimiter::for('password-help', fn (Request $request) => [
+            Limit::perMinute(10)->by('password-help|'.ThrottleAddress::of($request)),
+            Limit::perHour(20)->by('password-help-name|'.IdentifierCollation::key(DB::connection(), (string) NewLoginId::normalized($request->input('login'))).'|'.ThrottleAddress::of($request)),
+        ]);
+        RateLimiter::for('password-page', fn (Request $request) => Limit::perMinute(10)->by('password-page|'.ThrottleAddress::of($request)));
 
         // The 40-char token is the real gate; this bounds blind guessing against it.
         RateLimiter::for('register-complete', fn (Request $request) => Limit::perMinute(10)->by('register-complete|'.ThrottleAddress::of($request)));

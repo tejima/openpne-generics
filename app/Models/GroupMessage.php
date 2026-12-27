@@ -10,6 +10,7 @@ use App\Models\Concerns\HasPoll;
 use App\Models\Concerns\HasReactions;
 use App\Models\Concerns\HasSticker;
 use App\Models\Concerns\StoresTimesInUtc;
+use App\Support\ChatPreview;
 use Database\Factories\GroupMessageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -29,6 +30,9 @@ class GroupMessage extends Model
     use HasReactions;
     use HasSticker;
     use StoresTimesInUtc;
+
+    /** A talk by time, its author behind the order (docs/internals/ordering.md, "The index of a deep page"). */
+    public const TIME_AXIS_INDEX = 'group_messages_group_id_created_at_id_member_id_index';
 
     protected function casts(): array
     {
@@ -63,6 +67,12 @@ class GroupMessage extends Model
         return $this->hasOne(GroupCalendarEntry::class);
     }
 
+    /** @return HasMany<GroupTopic, $this> the topics made from a stretch of talk that ends here (docs/internals/group-talk.md, "Keeping what was said") */
+    public function keptTopics(): HasMany
+    {
+        return $this->hasMany(GroupTopic::class, 'talk_to_id')->orderBy('id');
+    }
+
     /** @return HasMany<GroupMessageImage, $this> */
     public function images(): HasMany
     {
@@ -73,5 +83,11 @@ class GroupMessage extends Model
     public function pictures(): HasMany
     {
         return PostAttachments::pictures($this->images());
+    }
+
+    /** Nothing but pictures or files would leave the mail blank. */
+    public function mailBody(): string
+    {
+        return (string) $this->body !== '' ? $this->body : ChatPreview::imagesLine($this->pictures()->exists(), $this->images()->exists());
     }
 }

@@ -11,7 +11,6 @@ use App\Features\GroupTalk\Queries\ReplyReferences;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
 use App\Features\GroupTalk\TalkBody;
 use App\Features\Polls\PollDraft;
-use App\Features\Priv8Flow\FlowReplyNotification;
 use App\Features\Stickers\StickerLook;
 use App\Features\Timeline\Actions\ResolveMentions;
 use App\Files\PostImages;
@@ -336,9 +335,8 @@ class TalkAnswerToolTest extends TalkToolsTestCase
 
         $this->assertSame(1, GroupMessage::query()->where('member_id', $bot->getKey())->count());
         $this->assertSame(0, DB::table('group_message_mentions')->count());
-        // priv8: 返信した相手には返信の通知（FlowReplyNotification）が届く。メンションの通知は送らない
-        Notification::assertSentToTimes($asker, FlowReplyNotification::class, 1);
-        Notification::assertNotSentTo($asker, GroupTalkMentionedNotification::class);
+        // Named by nobody, the asker still hears of the reply.
+        Notification::assertSentTo($asker, GroupTalkMentionedNotification::class, static fn (GroupTalkMentionedNotification $sent): bool => $sent->isReply);
     }
 
     /**
@@ -355,13 +353,13 @@ class TalkAnswerToolTest extends TalkToolsTestCase
                 parent::__construct($images, $mentions, $rows);
             }
 
-            public function __invoke(Member $author, Group $group, string $body, array $mentions = [], array $images = [], bool $mentionsRequired = false, ?GroupMessage $inReplyTo = null, StickerLook|Sticker|null $sticker = null, ?PollDraft $poll = null): GroupMessage
+            public function __invoke(Member $author, Group $group, string $body, array $mentions = [], array $images = [], bool $mentionsRequired = false, ?GroupMessage $inReplyTo = null, StickerLook|Sticker|null $sticker = null, ?PollDraft $poll = null, ?string $sendKey = null): GroupMessage
             {
                 if ($this->times-- > 0) {
                     ($this->race)();
                 }
 
-                return parent::__invoke($author, $group, $body, $mentions, $images, $mentionsRequired, $inReplyTo, $sticker, $poll);
+                return parent::__invoke($author, $group, $body, $mentions, $images, $mentionsRequired, $inReplyTo, $sticker, $poll, $sendKey);
             }
         });
     }

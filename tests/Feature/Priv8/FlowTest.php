@@ -3,7 +3,6 @@
 namespace Tests\Feature\Priv8;
 
 use App\Features\Notifications\NotificationKindLabel;
-use App\Features\Priv8Flow\FlowReplyNotification;
 use App\Features\Priv8Flow\FlowSearch;
 use App\Models\Group;
 use App\Models\GroupMember;
@@ -248,20 +247,19 @@ class FlowTest extends TestCase
 
         // 花子はミュートしていても、返信は届く（メンションと同じ）
         $this->actingAs($taro)->postJson("/groups/{$group->id}/talk", ['body' => 'それいいね', 'reply_to_message_id' => $parent->id])->assertCreated();
-        Notification::assertSentTo($hanako, FlowReplyNotification::class, function (FlowReplyNotification $n) use ($hanako, $taro) {
+        Notification::assertSentTo($hanako, GroupTalkMentionedNotification::class, function (GroupTalkMentionedNotification $n) use ($hanako, $taro) {
             $data = $n->toArray($hanako);
 
-            return $n->author->is($taro) && $data['kind'] === 'group_talk_mention' && $data['reason'] === 'reply'
-                && $n->databaseType($hanako) === GroupTalkMentionedNotification::class;
+            return $n->author->is($taro) && $data['kind'] === 'group_talk_mention' && $data['reason'] === 'reply';
         });
-        Notification::assertNotSentTo($jiro, FlowReplyNotification::class);
+        Notification::assertNotSentTo($jiro, GroupTalkMentionedNotification::class);
 
         // 通知を押すと Flow のそのメッセージが開く
         $reply = GroupMessage::query()->where('in_reply_to_id', $parent->id)->sole();
         $row = $hanako->notifications()->create([
             'id' => (string) Str::uuid(),
             'type' => GroupTalkMentionedNotification::class,
-            'data' => (new FlowReplyNotification($taro, $reply))->toArray($hanako),
+            'data' => GroupTalkMentionedNotification::ofReply($taro, $reply)->toArray($hanako),
         ]);
         $this->actingAs($hanako)->post("/notifications/{$row->id}/open")->assertRedirect("/flow/{$group->id}?m={$reply->id}");
         $this->assertStringContainsString('replied', NotificationKindLabel::for('group_talk_mention', 'reply', '太郎'));
@@ -286,9 +284,9 @@ class FlowTest extends TestCase
             'mentions' => [['member_id' => $hanako->id, 'offset' => 0, 'length' => mb_strlen("@{$hanako->name}")]],
         ])->assertCreated();
 
-        Notification::assertNotSentTo($taro, FlowReplyNotification::class);
-        Notification::assertNotSentTo($hanako, FlowReplyNotification::class);
-        Notification::assertSentTo($hanako, GroupTalkMentionedNotification::class);
+        Notification::assertNotSentTo($taro, GroupTalkMentionedNotification::class);
+        Notification::assertSentToTimes($hanako, GroupTalkMentionedNotification::class, 1);
+        Notification::assertSentTo($hanako, GroupTalkMentionedNotification::class, fn (GroupTalkMentionedNotification $n): bool => ! $n->isReply);
     }
 
     public function test_the_channel_carries_the_read_position_it_opened_on_and_a_message_to_open_at(): void

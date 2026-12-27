@@ -82,11 +82,13 @@ class I18nTermLiteralTest extends TestCase
         // priv8: 今の文言には post_activity を使う文字列が無く、下の確かめが1度も走らない（risky）ので、読んだことを確かめる
         $this->assertNotEmpty($strings);
 
-        foreach ($strings as $string) {
-            if (stripos($string, 'post_activity') !== false) {
-                $this->assertSame('%Post_activity%', $string, "`{$string}` spends post_activity in a noun slot; say \"%activity% post\" (a code reference without a ja entry is i18n:check's to catch)");
-            }
-        }
+        // A code reference without a ja entry is i18n:check's to catch.
+        $nounSlots = array_values(array_filter(
+            $strings,
+            static fn (string $string): bool => stripos($string, 'post_activity') !== false && $string !== '%Post_activity%',
+        ));
+
+        $this->assertSame([], $nounSlots, 'post_activity is spent in a noun slot; say "%activity% post"');
     }
 
     /**

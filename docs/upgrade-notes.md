@@ -210,7 +210,9 @@ the rest. Class names leave out the leading `App\`.
   `post-timeline-post`, `post-topic`, `post-event`, `edit-event`, `set-event-participation`, `vote-in-poll`, `search`,
   `list-calendar-entries`, `read-calendar-entry`, `add-calendar-entry`, `edit-calendar-entry`, `skip-calendar-day`, `delete-calendar-entry`,
   `list-notifications`, `mark-notifications-read`, `list-stickers`, `send-sticker`, `list-timeline-posts`, `read-timeline-post`,
-  `read-timeline-post-images`, `read-topic-images`, `read-event-images` and `read-direct-message-images` are now tools of OpenPNE: rename one of the site's that has such a name.
+  `read-timeline-post-images`, `read-topic-images`, `read-event-images`, `read-direct-message-images`, `list-groups`, `read-group`,
+  `list-members`, `list-member-diaries`, `read-front-page`, `list-polls`, `post-poll`, `set-event-non-member`, `read-how-to`, `list-settings`, `list-proposals`,
+  `propose-post-deletion`, `propose-stopping-login` and `propose-setting-change` are now tools of OpenPNE: rename one of the site's that has such a name.
   `refuseImages()` moved from `Mcp\Tools\DiaryTool` up to `McpTool`, so a class of the site's that extends `McpTool` and has a `private` method of that name stops with a fatal error:
   delete the copy. A tool of the site's own needs no `#[AsMember]`, which would hide it from every token made before; add its name to
   `BEFORE_MEMBER` in `ToolDeclarationTest`. One that reads direct messages and does not extend `DirectMessageTool` has to return
@@ -230,6 +232,10 @@ the rest. Class names leave out the leading `App\`.
 - **A site can have a look made by the administrator's own AI** (`Support\SiteLook`, *Settings → Site look settings*; [site-look.md](internals/site-look.md)).
   `resources/views/app.blade.php` prints it in `<style id="site-look">` right after the build's stylesheet: a site that changed this view keeps that
   line. A fill behind text is `bg-tint/…` instead of `bg-selected/…`, which a look keeps readable. Without a saved look nothing changes. With one, its colors win over those of a stylesheet of the site's own under the same selectors.
+- **An administrator arranges the menu and the bottom tabs of Modern** (`Support\ModernMenu`, *Settings → Site look settings*;
+  [look-editor.md](internals/look-editor.md)). A section a site added to `resources/js/lib/member-chrome.ts` needs an `id`; it
+  stands at the end of the menu until `ModernMenu::SECTIONS` names it too. `BOTTOM_NAV_HREFS` is `BOTTOM_NAV_IDS`, and
+  `visibleNavSections()` and `bottomNavSections()` take the site's menu as a third argument.
 - **Several files left the top directory**: `Dockerfile` is in `docker/` and builds from there (its `COPY` paths no longer start with
   `docker/`, and `.dockerignore` is gone), `eslint.config.js` and `vitest.config.ts` in `tests/js/`, `playwright.config.ts` in
   `tests/e2e/`, `components.json` in `resources/js/`, `tools/git-hooks/pre-commit` in `bin/` (run `composer install-hooks` again),
@@ -240,6 +246,19 @@ the rest. Class names leave out the leading `App\`.
     `.env`, the database and the logs into the image. Bring the old one back: `git show v4.0.0-alpha.5:.dockerignore > .dockerignore`.
   - **The `shadcn` command** looks for `components.json` beside `package.json`. Put it there while you use it:
     `git show v4.0.0-alpha.5:components.json > components.json`.
+- **A timeline post cannot be made open to the web any more**, as no timeline page ever opened without a login. `SnsSettingKey::TimelineAllowWebPublic`
+  (*Allow members to make activity posts public to the web*) and `TimelineVisibility::allowsWebPublic()` are gone, and `TimelineAccess::canView()` refuses a
+  guest. A post stored that way is read by all members, and `TimelinePost::audience()` says so where a site's own view printed `$post->visibility`.
+- **AI accounts leave a members-only group with their owner** (`Features\Group\SeatRemoval`). A `group/quit.blade.php` or `group/member-action.blade.php` of the site's own
+  can say so with `$leavingAiAccounts` and `$detail`, as the shipped ones do. A site's own code that ends a membership calls `SeatRemoval::of()` under the group row's lock.
+- **More members have no email address**: a person can register with a login ID (`members.login_id`) and leave `members.email` null. Code that
+  mails or names a member by the address has to allow for it; `Member::isReachedByMail()` says whether a mail reaches them. With
+  `OPENPNE_MAIL_ENABLED=false` it is false for everyone, and `Support\SiteMail::enabled()` says so for the site.
+- **`openpne:member:disable-mfa` takes a member**: its argument is `member` (an id, a login ID or an address) and no longer `email`, which
+  matters to code that calls it with `Artisan::call()`. The command line is typed as before.
+- **Classic views**: `member/partials/reauth-method` takes `$loginName` in place of `$email`; `member/invite` is made of
+  `member/partials/invite-links` and `member/partials/invite-link-form`; `partials/login-form` can be given `$loginId`, which makes its
+  field take a login ID as well as an address.
 
 ## 4.0.0-alpha.5
 

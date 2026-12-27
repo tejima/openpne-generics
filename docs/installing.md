@@ -132,7 +132,8 @@ From here on, the commands without `sudo` are run in that shell, as `www-data`, 
 ### Either: from the release's archive
 
 As the site user, download the [release](https://github.com/openpne/openpne/releases), check it and
-unpack it (`4.0.0-alpha.N` stands for its version in every line; the `.zip` does as well):
+unpack it (`4.0.0-alpha.N` stands for its version in every line; the `.zip` does as well). Take the one at the top of the list, although
+GitHub marks it as a pre-release:
 
 ```bash
 cd /srv/openpne
@@ -716,6 +717,58 @@ Mail leaves through the queue, so nothing is sent until the queue of step 6 is i
 Once the site has its administrator (step 9), *Settings → Mail template settings → Send a test mail*
 in the admin panel sends one to your own address, and says why when the mail server does not take it.
 
+### A site that sends no mail
+
+A site can run without sending a single mail, with no mail server and no sender address. It is decided in `.env`, not in
+the admin panel (`php artisan openpne:setup` offers it as "Never"):
+
+```ini
+OPENPNE_MAIL_ENABLED=false
+```
+
+Nothing then leaves the site by mail, whatever the `MAIL_` settings say, and the screens stop offering what needs it.
+Any value other than `true`, `on`, `yes` and `1` counts as off.
+
+**For every site on a server at once**, set the variable in the environment of PHP instead, where it wins over each site's
+`.env`. Every PHP that runs the sites needs it:
+
+| PHP | Where |
+| --- | --- |
+| PHP-FPM | `env[OPENPNE_MAIL_ENABLED] = "false"` in the pool's file, with the quotes (without them PHP-FPM does not start) |
+| Apache with mod_php | `SetEnv OPENPNE_MAIL_ENABLED false` |
+| A worker of systemd (step 6) | `Environment=OPENPNE_MAIL_ENABLED=false` under `[Service]` |
+| cron | `OPENPNE_MAIL_ENABLED=false` on a line of its own above the jobs |
+| The command line | `export OPENPNE_MAIL_ENABLED=false` in `~/.profile` and `~/.bashrc` of the site user, as each kind of shell reads one of them |
+
+`php artisan openpne:check`, run in the shell you use for the site, fails when the web and the command line disagree. It does not see
+cron or a worker.
+
+**On a site already in use**, let the queue run empty first, since a worker sends what was queued until it is started again.
+Then change the setting, restart PHP-FPM and the workers, and where the site uses `php artisan optimize`, run it again.
+Members go on signing in with their address, which is then no more than a name. Each is asked on the home page to make a
+password reset code or choose someone who helps, and `php artisan openpne:check` counts those who have not. Links already mailed work until they expire.
+
+What is different on such a site:
+
+- **Registering**: a member makes an invite link, and the person who opens it chooses a login ID and a password. "Anyone
+  can register" works as "Invite only", since it rests on a mailed link. Under "Admin invite only", administrators make
+  the links.
+- **A forgotten password**: the member sets a new one with the password reset code, which the site shows once, at
+  registration, and shows anew whenever they make another in the settings. Changing the password ends the code, and the site asks
+  for a new one. A member can also choose a friend who helps: the member reads a number on their screen to them, and the friend
+  enters it. A member with neither needs you: once you
+  are sure who is asking, `php artisan openpne:member:password-page <ID, login ID or address>` prints a page where they set
+  a new one, within 24 hours. This goes for administrators too, so whoever runs the server is the last resort.
+- **The first administrator** (step 9) can be invited by a login ID: `php artisan openpne:admin:invite hanako`. The first
+  page after registering shows their password reset code: write it down before going on.
+- **Notices** of a new sign-in or a changed password, and to the administrators of a withdrawal or a request for more
+  member seats, appear on the notifications page. Push notifications (step 8) are the only ones that reach someone who does
+  not have the site open.
+- **An address** cannot be added or changed by the member, since only a mailed link can confirm it.
+
+A site that sends mail can take people without an address as well: *Settings → Registration settings → Let people register
+without an email address*. What is said above of the invite link and the code then goes for them.
+
 ## 8. Push notifications (optional)
 
 With push notifications, members can have their notifications delivered to a phone or a desktop
@@ -781,23 +834,32 @@ php artisan openpne:admin:invite you@example.com
 ```
 
 Open the link and choose a name and a password: you are the site's first member and its
-administrator, and the registration lands on the admin panel at `https://sns.example.com/admin`.
+administrator, and the registration lands on the admin panel at `https://sns.example.com/admin`. On a site that sends no
+mail, the password reset code comes first, shown only this once: write it down, then open the admin panel.
 Its dashboard lists what is still to be done, such as the site's name, the administrator's address
 and mail, until each is; `php artisan openpne:check` says the same on the command line and checks
 the server as well.
 From then on members invite others from the site, administrators invite from the admin panel, and
-who may register is a setting there. All of those send mail. Another administrator is a member given
-the role, in the admin panel's member list or with `php artisan openpne:admin:grant <email>`.
+who may register is a setting there. All of those send mail, except on
+[a site that sends none](#a-site-that-sends-no-mail), where people are invited by a link. Another administrator is a member given
+the role, in the admin panel's member list or with `php artisan openpne:admin:grant <email or login ID>`.
 
 ## After the install
 
-Go through [Keep the site safe](#keep-the-site-safe) before the first members come.
+Go through [Keep the site safe](#keep-the-site-safe) before the first members come. If an AI helped on the server,
+[take its access away](ai-help-without-members-data.md#installing) first: from then on it could read what members write.
+
+- **When something does not work**, `php artisan openpne:check` says what the site lacks. To ask an AI, or anyone else, give them the output of
+  `php artisan openpne:report` instead, which leaves out what members wrote and the site's addresses; a log does not.
 
 - **A member who can use neither their password nor their mailbox** cannot reset the password by mail.
   Once you are sure who is asking, `php artisan openpne:member:change-email <id or current address> <new address>`
   gives them an address they read, and they set a new password from the login page. If they lost their
   second factor as well, an administrator removes it in the admin panel's member list. The admin panel
   cannot change an address, so that an administrator cannot take over a member's account.
+- **A member no mail reaches**, on a site that sends none or registered without an address, and who lost their password reset code
+  as well and has nobody who helps: once you are sure who is asking, `php artisan openpne:member:password-page <ID, login ID or address>` prints a page where
+  they set a new password. Whoever opens it can take the account, so give it to nobody else.
 - **When inserted HTML or CSS breaks every page**, the login screen included, `php artisan openpne:clear-html` lists the
   texts that administrators insert, and `php artisan openpne:clear-html <name>` empties one. It prints what the text held, to be
   corrected and saved again.
@@ -888,7 +950,7 @@ on the same Redis, the trial would take the running site's mails and lose them.
 
 ## Let AI apps sign in
 
-A member can connect the AI they use to the site, from "Connect your AI" in their settings. The AI signs in with
+This is about members' own AI. Nothing needs switching on: a member can connect the AI they use to the site, from "Connect your AI" in their settings. The AI signs in with
 their consent, which takes a pair of keys in `storage/`. `openpne:install` and `openpne:setup` make them. A site
 installed before they did, or one where they could not be made, has them made by hand, and `openpne:check` says so while
 they are missing. Run it as the account the site runs as, since only their owner can read them:
@@ -899,7 +961,8 @@ php artisan optimize        # only where the site uses it
 ```
 
 Until then members are not offered the setting. Members of a site without the keys can still give an AI account an access
-token. To offer no AI connection at all, switch off "MCP server" in the admin panel (*Settings → Features*). An AI that
+token. What an AI reads is sent to the service it runs on, other members' posts included, as the page of the consent says. AI accounts, which take part
+under a name of their own, are off on a new site (*Settings → AI account settings*). To offer no AI connection at all, switch off "MCP server" in the admin panel (*Settings → Feature settings*). An AI that
 runs on a service of its maker's reaches only a site that is open to the internet.
 
 To have an AI help with the site itself without it reading what members write, see
@@ -957,7 +1020,7 @@ update and after a change to the server.
   passkey. One who has not is led to the setting when they open the panel;
   `php artisan openpne:admin:list` shows who that is. An administrator who lost their device uses a
   recovery code, or has another administrator remove their second factor in the member list. When
-  neither is possible, `php artisan openpne:member:disable-mfa <address>` removes it on the server, and
+  neither is possible, `php artisan openpne:member:disable-mfa <ID, login ID or address>` removes it on the server, and
   they sign in with the password and set up a new one.
 - **Keep the administrators few.** Every administrator can do everything in the panel.
   `php artisan openpne:admin:revoke <address>` takes the role from one who no longer needs it.
@@ -982,7 +1045,7 @@ update and after a change to the server.
   `php artisan openpne:admin:revoke <address>` first. That works whoever holds the password, but not on
   the last administrator: give the role to another member before (`openpne:admin:grant`). See with
   `openpne:admin:list` that nobody else was made one. Then put the account right: its address
-  (`openpne:member:change-email`), any second factor its owner did not set up
+  (`openpne:member:change-email`; on a site that sends no mail, `openpne:member:password-page` for the new password), any second factor its owner did not set up
   (`openpne:member:disable-mfa` removes them all and signs the account out), and a new password. Look
   through the operation history before giving the role back.
 

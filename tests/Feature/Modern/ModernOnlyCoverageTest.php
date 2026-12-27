@@ -68,6 +68,7 @@ class ModernOnlyCoverageTest extends TestCase
         'message.chat.recipients',
         'message.chat.withdrawn.messages',
         'member.reauth.passkey.options',
+        'member.config.password-help.give.check',
     ];
 
     /**
@@ -122,7 +123,7 @@ class ModernOnlyCoverageTest extends TestCase
         'friend.list', 'friend.requests', 'friend.link.show',
         'block.list', 'block.add.show',
         'member.search', 'member.config', 'member.profile.edit', 'member.avatar.edit',
-        'member.config.email.edit', 'member.config.password.edit', 'member.config.withdrawal.edit',
+        'member.config.email.edit', 'member.config.password.edit', 'member.config.password-help', 'member.config.withdrawal.edit',
         'upload_file.index',
         'member.config.mfa.edit', 'member.config.recovery-codes.edit', 'member.config.passkeys.edit', 'member.config.devices.edit', 'member.config.connections.guide', 'member.config.notifications.edit', 'member.config.ai',
         'group.search', 'group.list_mine', 'group.edit', 'group.members', 'group.members.pending',
@@ -176,6 +177,7 @@ class ModernOnlyCoverageTest extends TestCase
             'files' => ['/files'],
             'ai accounts' => ['/member/config/ai'],
             'passkeys' => ['/member/config/passkeys'],
+            'password help' => ['/member/config/password-help'],
             'recovery codes' => ['/member/config/recovery-codes'],
             'devices' => ['/member/config/devices'],
             'connect an AI' => ['/member/config/connections'],

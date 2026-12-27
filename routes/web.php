@@ -25,6 +25,7 @@ use App\Compat\Openpne3Address;
 use App\Features\AiAccount\AiAccountController;
 use App\Features\AiAccount\AiCallController;
 use App\Features\Auth\AdminEntryController;
+use App\Features\Auth\JoinWithoutEmailController;
 use App\Features\Auth\PasskeyChallengeController;
 use App\Features\Auth\PasskeyLoginController;
 use App\Features\Auth\RegistrationController;
@@ -43,6 +44,7 @@ use App\Features\Group\GroupCoverController;
 use App\Features\Group\GroupMemberManageController;
 use App\Features\Group\GroupPhotoController;
 use App\Features\GroupCalendar\GroupCalendarController;
+use App\Features\GroupCalendar\OwnCalendarController;
 use App\Features\GroupEvent\GroupEventCommentController;
 use App\Features\GroupEvent\GroupEventController;
 use App\Features\GroupEvent\GroupEventNonMemberController;
@@ -58,6 +60,7 @@ use App\Features\GroupTopic\GroupTopicReactionController;
 use App\Features\Home\FirstStepsController;
 use App\Features\Home\HomeController;
 use App\Features\Home\HomeIssueController;
+use App\Features\Home\LookBackController;
 use App\Features\Home\UnreadCountsController;
 use App\Features\Member\ClassicAdminBarController;
 use App\Features\Member\EmailChangeLinkController;
@@ -78,6 +81,10 @@ use App\Features\Notifications\NotificationCenterController;
 use App\Features\Notifications\NotificationFeedController;
 use App\Features\Notifications\NotificationSettingsController;
 use App\Features\Notifications\PushSubscriptionController;
+use App\Features\PasswordHelp\PasswordCodeController;
+use App\Features\PasswordHelp\PasswordHelpController;
+use App\Features\PasswordHelp\PasswordHelpersController;
+use App\Features\PasswordHelp\PasswordHelpRequestController;
 use App\Features\Polls\PollController;
 use App\Features\Profile\ProfileController;
 use App\Features\Search\SearchController;
@@ -198,6 +205,9 @@ Route::middleware(NoStore::class.':recorded')->group(function () {
     Route::prefix('/admin/members')->name('admin.members')->group(function () {
         Route::get('/', [MembersController::class, 'index']);
         Route::post('/proof', FreshProof::class)->name('.proof');
+        Route::post('/fields', [MembersController::class, 'updateSeveral'])->name('.fields');
+        Route::get('/{member}/edit', [MembersController::class, 'edit'])->whereNumber('member')->name('.edit')->missing(fn (Request $request) => MembersController::gone($request));
+        Route::post('/{member}/fields', [MembersController::class, 'update'])->whereNumber('member')->name('.update')->missing(fn (Request $request) => MembersController::gone($request));
         Route::post('/{member}/{operation}', [MembersController::class, 'operate'])->whereNumber('member')->whereIn('operation', MemberOperation::cases())->name('.operate')
             ->missing(fn (Request $request) => MembersController::gone($request));
     });
@@ -336,6 +346,18 @@ Route::middleware([NoReferrer::class, 'throttle:password-reset'])->group(functio
         ->middleware(['guest:member', 'throttle:passkey-login'])->name('passkey.login');
 });
 
+// For members no mail reaches.
+Route::middleware([NoReferrer::class, NoStore::class])->prefix('/password-help')->controller(PasswordHelpController::class)->group(function () {
+    Route::get('/', 'start')->name('password_help');
+    Route::post('/code', 'useCode')->middleware('throttle:password-help')->name('password_help.code');
+    Route::get('/done', 'done')->name('password_help.done');
+    Route::post('/ask', [PasswordHelpRequestController::class, 'ask'])->middleware('throttle:password-help')->name('password_help.ask');
+    Route::get('/asked/{token}', [PasswordHelpRequestController::class, 'show'])->where('token', '[a-f0-9]{8}[A-Za-z0-9]{32}')->middleware('throttle:60,1')->name('password_help.asked');
+    Route::post('/asked/{token}', [PasswordHelpRequestController::class, 'setPassword'])->where('token', '[a-f0-9]{8}[A-Za-z0-9]{32}')->middleware('throttle:password-page')->name('password_help.asked.set');
+    Route::get('/{token}', 'show')->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('password_help.show');
+    Route::post('/{token}', 'setPassword')->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:password-page')->name('password_help.set');
+});
+
 // OpenPNE 3 member/login.
 Route::get('/member/login/{tail?}', fn () => redirect()->route('login'))
     ->where('tail', '.*')->name('member.login_compat');
@@ -395,6 +417,8 @@ Route::middleware([NoReferrer::class, EnsureMemberInviteAllowed::class])->contro
     Route::post('/invite/{token}', 'inviteRequest')->where('token', '[A-Za-z0-9]{24}')
         ->middleware(['guest', 'throttle:register-email'])->name('invite_link.request');
 });
+Route::post('/invite/{token}/join', [JoinWithoutEmailController::class, 'store'])->where('token', '[A-Za-z0-9]{24}')
+    ->middleware([NoReferrer::class, NoStore::class, 'guest', 'throttle:invite-link'])->name('invite_link.join');
 // Outside both the guest and the open-registration gates: a member on the invite screen sends it too.
 Route::post('/register/capacity-request', [RegistrationController::class, 'capacityRequest'])
     ->middleware([NoReferrer::class, 'throttle:capacity-request'])->name('register.capacity-request');
@@ -612,6 +636,11 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     // (docs/internals/home-issues.md).
     Route::get('/home/issues', [HomeIssueController::class, 'index'])->name('home.issues');
     Route::get('/home/latest', [HomeController::class, 'latest'])->name('home.latest');
+    Route::post('/home/look-back/{type}/{id}/omit', [LookBackController::class, 'omit'])->whereNumber('id')->name('home.look_back.omit');
+    Route::post('/home/look-back/{type}/{id}/restore', [LookBackController::class, 'restore'])->whereNumber('id')->name('home.look_back.restore');
+    Route::get('/home/{year}', [HomeIssueController::class, 'year'])
+        ->where('year', '[12][0-9]{3}')
+        ->name('home.year');
     Route::get('/home/{year}/{month}', [HomeIssueController::class, 'month'])
         ->where(['year' => '[12][0-9]{3}', 'month' => '0?[1-9]|1[0-2]'])
         ->name('home.month');
@@ -732,6 +761,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     // Which unit the poll's post belongs to is asked in the controller (docs/internals/polls.md).
     Route::prefix('polls/{poll}')->whereNumber('poll')->middleware(EnsureFeatureEnabled::class.':polls')->controller(PollController::class)->group(function () {
         Route::post('/vote', 'vote')->middleware('throttle:reaction')->name('polls.vote');
+        Route::post('/pass', 'pass')->middleware('throttle:reaction')->name('polls.pass');
         Route::post('/close', 'close')->middleware('throttle:reaction')->name('polls.close');
         Route::post('/reopen', 'reopen')->middleware('throttle:reaction')->name('polls.reopen');
         Route::post('/delete', 'delete')->name('polls.delete');
@@ -826,6 +856,7 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::post('/member/config/profile-visibility', [MemberConfigController::class, 'updateProfileVisibility'])->name('member.config.profile_visibility');
     Route::post('/member/config/surface', [MemberConfigController::class, 'updateSurface'])->name('member.config.surface');
     Route::post('/member/config/autoplay', [MemberConfigController::class, 'updateAutoplayAnimations'])->name('member.config.autoplay');
+    Route::post('/member/config/look-back', [MemberConfigController::class, 'updateLookBack'])->name('member.config.look_back');
     Route::post('/member/config/admin-bar/hide', [ClassicAdminBarController::class, 'hide'])->name('member.config.admin_bar.hide');
     Route::post('/member/config/admin-bar/show', [ClassicAdminBarController::class, 'show'])->name('member.config.admin_bar.show');
     // Unthrottled and bodyless, like /compose/editor: the first-use hint, dismissed once per member.
@@ -843,6 +874,23 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
         ->middleware('throttle:member-credential-write')->name('member.config.withdrawal');
     Route::post('/member/config/email', [MemberConfigController::class, 'updateEmail'])
         ->middleware('throttle:email-change')->name('member.config.email');
+
+    Route::get('/member/config/password-help', [PasswordCodeController::class, 'edit'])
+        ->middleware(NoStore::class.':recorded')->name('member.config.password-help');
+    Route::post('/member/config/password-help/code', [PasswordCodeController::class, 'newCode'])
+        ->middleware('throttle:member-credential-write')->name('member.config.password-help.code');
+    Route::controller(PasswordHelpersController::class)->prefix('/member/config/password-help')->name('member.config.password-help.')->group(function () {
+        Route::get('/give', 'giveCheck')->name('give.check');
+        Route::middleware('throttle:member-credential-write')->group(function () {
+            Route::post('/helpers/{subject}', 'add')->whereNumber('subject')->name('helper.add');
+            Route::post('/helpers/{subject}/remove', 'remove')->whereNumber('subject')->name('helper.remove');
+            Route::post('/give/{subject}', 'give')->where('subject', '[0-9]+-[0-9]{6}')->name('give');
+            Route::post('/helping/{member}/accept', 'accept')->whereNumber('member')->name('helping.accept');
+            Route::post('/helping/{member}/leave', 'leave')->whereNumber('member')->name('helping.leave');
+        });
+        // Beside no other write, so that nothing keeps a member from stopping a request.
+        Route::post('/requests/{id}', 'answer')->whereNumber('id')->middleware('throttle:60,1')->name('request.answer');
+    });
 
     // Modern-only detail pages with no Classic twin, so no surface default and no `.modern.` name.
     Route::get('/member/config/connections', [MemberConfigController::class, 'connectAi'])->name('member.config.connections.guide');
@@ -1074,12 +1122,15 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     // OpenPNE 3 /community/* redirects, GET only: a POST submit is not a bookmarkable URL.
     Route::prefix('community')->middleware(EnsureFeatureEnabled::class.':group')->group(function () {
-        $byQueryId = fn (string $route) => function (Request $request) use ($route) {
-            $id = $request->query('id');
-            abort_unless(is_string($id) && ctype_digit($id), 404);
+        // The inner closure begins on a line of its own: `route:cache` finds a closure by its line and would keep the outer one.
+        $byQueryId = function (string $route) {
+            return function (Request $request) use ($route) {
+                $id = $request->query('id');
+                abort_unless(is_string($id) && ctype_digit($id), 404);
 
-            return redirect()->route($route, ['group' => $request->integer('id')]
-                + array_diff_key($request->query(), ['id' => null]));
+                return redirect()->route($route, ['group' => $request->integer('id')]
+                    + array_diff_key($request->query(), ['id' => null]));
+            };
         };
 
         // The OpenPNE 3 search query shape (community[name], community[community_category_id],
@@ -1220,13 +1271,21 @@ Route::middleware(['auth', 'auth.session'])->group(function () {
 
     Route::middleware(EnsureFeatureEnabled::class.':groupCalendar')->controller(GroupCalendarController::class)->group(function () {
         Route::get('/calendar', 'mine')->name('group.calendar.mine');
+        Route::controller(OwnCalendarController::class)->name('group.calendar.own.')->group(function () {
+            Route::post('/calendar', 'store')->middleware('throttle:posting')->name('store');
+            Route::post('/calendar/{entry}/edit', 'update')->whereNumber('entry')->middleware('throttle:posting')->name('update');
+            Route::post('/calendar/{entry}/delete', 'delete')->whereNumber('entry')->name('delete');
+            Route::post('/calendar/{entry}/change-day', 'changeDay')->whereNumber('entry')->middleware('throttle:posting')->name('change_day');
+            Route::post('/calendar/{entry}/skip', 'skip')->whereNumber('entry')->middleware('throttle:posting')->name('skip');
+        });
         Route::get('/groups/{group}/calendar', 'show')->whereNumber('group')->name('group.calendar.show');
         Route::post('/groups/{group}/calendar', 'store')->whereNumber('group')->middleware('throttle:posting')->name('group.calendar.store');
         Route::post('/groups/{group}/talk/messages/{message}/calendar', 'storeFromMessage')->whereNumber(['group', 'message'])
             ->middleware('throttle:posting')->name('group.calendar.store_from_message');
         Route::post('/groups/{group}/calendar/{entry}/edit', 'update')->whereNumber(['group', 'entry'])->middleware('throttle:posting')->name('group.calendar.update');
         Route::post('/groups/{group}/calendar/{entry}/delete', 'delete')->whereNumber(['group', 'entry'])->name('group.calendar.delete');
-        Route::post('/groups/{group}/calendar/{entry}/skip', 'skip')->whereNumber(['group', 'entry'])->name('group.calendar.skip');
+        Route::post('/groups/{group}/calendar/{entry}/change-day', 'changeDay')->whereNumber(['group', 'entry'])->middleware('throttle:posting')->name('group.calendar.change_day');
+        Route::post('/groups/{group}/calendar/{entry}/skip', 'skip')->whereNumber(['group', 'entry'])->middleware('throttle:posting')->name('group.calendar.skip');
     });
 
     Route::middleware(EnsureFeatureEnabled::class.':groupEvent')->controller(GroupEventController::class)->group(function () {

@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { AiChip } from '@/components/ai-chip';
 import { NameSigns } from '@/components/name-signs';
+import { speakerName } from '@/components/speaker-name';
 import { Avatar } from '@/components/avatar';
 import { Timestamp } from '@/components/timestamp';
 import { FileChips } from '@/components/file-chip';
@@ -78,7 +79,7 @@ export function ConversationMessageRow({
                     ) : (
                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
                             {author ? (
-                                <Link href={`/member/${author.id}`} className="truncate text-link hover:underline">
+                                <Link href={`/member/${author.id}`} className={cn(speakerName, 'truncate hover:underline')}>
                                     {author.name}
                                 </Link>
                             ) : (

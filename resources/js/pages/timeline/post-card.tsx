@@ -1,9 +1,10 @@
 import { AiChip } from '@/components/ai-chip';
 import { NameSigns } from '@/components/name-signs';
+import { speakerName } from '@/components/speaker-name';
 import { LinkCard } from '@/components/link-card';
 import { YoutubeVideos } from '@/components/youtube-videos';
 import { Polls } from '@/components/polls/poll';
-import { Link, progress, router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import { MessageCircle, Pencil, Trash2 } from 'lucide-react';
 import { type MouseEvent, useRef } from 'react';
 import { FileChips } from '@/components/file-chip';
@@ -11,6 +12,7 @@ import { ImageGrid } from '@/components/image-grid';
 import { Avatar } from '@/components/avatar';
 import { pageLanded } from '@/lib/page-landing';
 import { xsrfHeader } from '@/lib/csrf';
+import { showOnItsWay } from '@/lib/visit-mark';
 import { withoutReply } from './edited-post';
 import { useConfirm } from '@/components/confirm-dialog';
 import { CountBadge } from '@/components/entry-row';
@@ -23,6 +25,7 @@ import { rowSheetOpens } from '@/components/row/row-sheet';
 import { Tip } from '@/components/ui/tooltip';
 import { repliesPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
+import { spent } from '@/lib/spent-page';
 import { tapPutsAway } from '@/lib/tap-puts-away';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
 import { useLongPress } from '@/lib/use-long-press';
@@ -31,7 +34,6 @@ import type { TimelinePostEntry } from './types';
 
 interface TimelinePostCardProps {
     post: TimelinePostEntry;
-    viewerId: number;
     reactions: RowReactions;
     onEdit?: () => void;
     /** Absent where the page raises no sheet; given, a press hands over the row for focus to return to. */
@@ -46,10 +48,9 @@ const ACTS_ON_ITS_OWN = 'a, button, input, label, video, audio, iframe, [role="g
  * False when the server did not take it, and the ordinary visit then says why.
  */
 async function deletedInPlace(id: number, status: string): Promise<boolean> {
-    progress.start();
-    progress.reveal(true);
+    const arrived = showOnItsWay();
     const response = await fetch(`/timeline/delete/${id}`, { method: 'POST', headers: { ...xsrfHeader(), Accept: 'application/json' }, credentials: 'same-origin' }).catch(() => null);
-    progress.finish();
+    arrived();
     if (response === null || !response.ok) {
         return false;
     }
@@ -68,14 +69,14 @@ async function deletedInPlace(id: number, status: string): Promise<boolean> {
 }
 
 /** One question and one route for a post or a reply, whether asked from the row's bar, the page's sheet or the header's menu. */
-export function useDeleteTimelinePost(viewerId: number) {
+export function useDeleteTimelinePost() {
     const t = useT();
     const confirm = useConfirm();
 
     return async (post: TimelinePostEntry, opener: HTMLElement | null = null, kind: 'post' | 'reply' = 'post') => {
         const confirmed = await confirm({
             title: kind === 'reply' ? t('Delete this reply?') : t('Delete this post?'),
-            description: post.author.id === viewerId ? undefined : t('As an administrator, you are deleting what :name wrote.', { name: post.author.name }),
+            description: post.deletesAsAdministrator ? t('As an administrator, you are deleting what :name wrote.', { name: post.author.name }) : undefined,
             confirmLabel: t('Delete'),
             danger: true,
             opener,
@@ -84,12 +85,17 @@ export function useDeleteTimelinePost(viewerId: number) {
             if (kind === 'reply' && (await deletedInPlace(post.id, t('Reply deleted.')))) {
                 return;
             }
-            router.post(`/timeline/delete/${post.id}`);
+            // Only the post's own page goes with it; a list is still there to go back to.
+            if (window.location.pathname === `/timeline/${post.id}`) {
+                router.post(`/timeline/delete/${post.id}`, {}, spent());
+            } else {
+                router.post(`/timeline/delete/${post.id}`);
+            }
         }
     };
 }
 
-export function TimelinePostCard({ post, viewerId, reactions, onEdit, onOpenActions }: TimelinePostCardProps) {
+export function TimelinePostCard({ post, reactions, onEdit, onOpenActions }: TimelinePostCardProps) {
     const t = useT();
     const row = useRef<HTMLLIElement>(null);
     const detail = useRef<HTMLAnchorElement>(null);
@@ -98,7 +104,7 @@ export function TimelinePostCard({ post, viewerId, reactions, onEdit, onOpenActi
             onOpenActions !== undefined &&
             rowSheetOpens({ body: post.body, chips: reactions.chips, canReact: reactions.onToggle !== undefined, onShowReactors: reactions.onShowReactors, onDelete: post.canDelete ? () => {} : undefined, link: () => '' }),
     });
-    const deletePost = useDeleteTimelinePost(viewerId);
+    const deletePost = useDeleteTimelinePost();
 
     // Under a finger the row itself opens the post, whose own link is one small line of it. Not with a cursor, which selects text here.
     const openPost = ({ target, currentTarget }: MouseEvent<HTMLElement>) => {
@@ -132,9 +138,9 @@ export function TimelinePostCard({ post, viewerId, reactions, onEdit, onOpenActi
             )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
                 <div className="flex min-w-0 max-w-max grow basis-34 items-center gap-2">
-                    <Link href={`/member/${post.author.id}/timeline`} className="flex min-w-0 items-center gap-2 text-link hover:underline">
+                    <Link href={`/member/${post.author.id}/timeline`} className="flex min-w-0 items-center gap-2 text-foreground hover:underline">
                         <Avatar id={post.author.id} name={post.author.name} src={post.author.imageUrl} color={post.author.avatarColor} isAi={post.author.isAi} size="md" decorative />
-                        <span className="truncate">{post.author.name}</span>
+                        <span className={cn(speakerName, 'truncate')}>{post.author.name}</span>
                     </Link>
                     <NameSigns id={post.author.id} />
                     <AiChip isAi={post.author.isAi} />

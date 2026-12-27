@@ -23,6 +23,8 @@ use App\Features\Notifications\NotificationTarget;
 use App\Features\Notifications\NotificationTargetType;
 use App\Features\Notifications\Queries\ListNotificationCenterRows;
 use App\Features\Notifications\ReactionRowActors;
+use App\Features\PasswordHelp\PasswordHelp;
+use App\Features\PasswordHelp\PasswordHelpers;
 use App\Features\Priv8Notify\Priv8NotificationRows;
 use App\Features\Timeline\ReplyWindow;
 use App\Features\Timeline\TimelineAccess;
@@ -37,6 +39,8 @@ use App\Models\TimelinePost;
 use App\Models\Vendor\DatabaseNotification;
 use App\Notifications\GroupEvent\EventArrangementsChangedNotification;
 use App\Notifications\GroupEvent\EventParticipationNotification;
+use App\Notifications\Member\AdministratorNoticeNotification;
+use App\Notifications\Member\ProfileEditedByAdministratorNotification;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamProps;
@@ -153,7 +157,8 @@ class NotificationFeedSerializer
             EventArrangementsChangedNotification::KIND => $data['editor_id'] ?? null,
             EventParticipationNotification::KIND => EventParticipationNews::fromRow($data)->newestId(),
             // About the reader's own accounts, so the row wears the reader's own face.
-            OwnerDisclosure::NOTIFICATION => (int) $row->notifiable_id,
+            OwnerDisclosure::NOTIFICATION, 'account_security', AdministratorNoticeNotification::KIND => (int) $row->notifiable_id,
+            ProfileEditedByAdministratorNotification::KIND => (int) ($data['ai_account_id'] ?? $row->notifiable_id),
             // priv8 の種類（SNS ツールキットの @・アンケートの通知など）は App\Features\Priv8Notify\Priv8NotificationRows が答える
             default => Priv8NotificationRows::handles($data['kind'] ?? null) ? Priv8NotificationRows::actorId($data) : null,
         };
@@ -192,6 +197,9 @@ class NotificationFeedSerializer
             NotificationTargetType::TalkRoom => self::groupTalkRoomUrl($row, $target->id),
             NotificationTargetType::TimelinePost => self::timelineUrl($row, $target->id),
             NotificationTargetType::AiAccounts => '/member/config/ai',
+            NotificationTargetType::OwnProfileForm => '/member/edit/profile',
+            NotificationTargetType::Settings => PasswordHelpers::isAbout($row->data['reason'] ?? null) ? PasswordHelp::settingsUrl() : '/member/config',
+            NotificationTargetType::AdminPanel => ($row->data['reason'] ?? null) === 'seats_requested' ? '/admin' : '/admin/members',
             null => null,
         };
     }
@@ -246,7 +254,7 @@ class NotificationFeedSerializer
     private static function contentKindOf(DatabaseNotification $row): ?string
     {
         return match (NotificationTarget::of($row)?->type) {
-            NotificationTargetType::FriendRequests, NotificationTargetType::Member, NotificationTargetType::AiAccounts => 'member',
+            NotificationTargetType::FriendRequests, NotificationTargetType::Member, NotificationTargetType::AiAccounts, NotificationTargetType::OwnProfileForm, NotificationTargetType::Settings, NotificationTargetType::AdminPanel => 'member',
             NotificationTargetType::DirectMessage => 'directMessage',
             NotificationTargetType::Diary => 'diary',
             NotificationTargetType::Topic => 'topic',
@@ -283,6 +291,18 @@ class NotificationFeedSerializer
         $data = $row->data;
         if (($data['kind'] ?? null) === OwnerDisclosure::NOTIFICATION && is_string($data['shown_from'] ?? null)) {
             return NotificationKindLabel::aiOwnerShown($data['shown_from']);
+        }
+
+        if (($data['kind'] ?? null) === ProfileEditedByAdministratorNotification::KIND) {
+            return NotificationKindLabel::profileEdited($data, MemberDisplayName::of($actors->get(self::actorId($row))));
+        }
+
+        if (($data['kind'] ?? null) === 'account_security') {
+            return NotificationKindLabel::accountSecurity($data);
+        }
+
+        if (($data['kind'] ?? null) === AdministratorNoticeNotification::KIND) {
+            return NotificationKindLabel::administratorNotice($data);
         }
 
         if (($data['kind'] ?? null) === EventParticipationNotification::KIND) {
@@ -399,7 +419,7 @@ class NotificationFeedSerializer
             return null;
         }
 
-        // priv8: メンション・返信の通知（App\Features\Priv8Flow\FlowReplyNotification）は Flow のそのメッセージを開く（2026-12-23）
+        // priv8: メンション・返信の通知は Flow のそのメッセージを開く（2026-12-23）
         return ($row->data['kind'] ?? null) === 'group_talk_mention'
             ? '/flow/'.$group->getKey().'?m='.$message->getKey()
             : '/groups/'.$group->getKey().'/talk?m='.$message->getKey();

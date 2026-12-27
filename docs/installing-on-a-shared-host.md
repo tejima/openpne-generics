@@ -47,7 +47,7 @@ Make a folder for the site, outside the folders the host already serves where it
 its path for `~/openpne` throughout. Where the host serves the domain from a folder it names and
 offers no other, make it beside that folder, as [the section after this
 step](#where-the-host-fixes-the-document-root) says. `4.0.0-alpha.N` is the release: write its
-version, from [Releases](https://github.com/openpne/openpne/releases), in each line. For the `.zip`,
+version, from the top of [Releases](https://github.com/openpne/openpne/releases) although GitHub marks it as a pre-release, in each line. For the `.zip`,
 write `.zip` for `.tar.gz` and unpack it with `unzip`.
 
 ```
@@ -120,7 +120,8 @@ php artisan openpne:setup
 
 It asks for the language of its questions, then says what the host lacks, if anything, and stops
 there until it is put right. Then it asks for the site's address (`https://` and the domain), the
-site's name, the time zone, the database, mail (later, or the host's SMTP server) and the background
+site's name, the time zone, the database, mail (later, the host's SMTP server, or never:
+[a site that sends no mail](installing.md#a-site-that-sends-no-mail)) and the background
 work: on a shared host, keep the answer it offers, that nothing can be kept running. It writes
 `.env`, with keys for [push notifications](installing.md#8-push-notifications-optional) in it, and
 makes `~/openpne/openpne-data/` beside the site, for the SQLite database and the backups.
@@ -136,9 +137,10 @@ A change there can take tens of minutes to show. Setup can be stopped while you 
 commands, run again, go on from where it stopped. Where it says that a proxy in front adds headers,
 [installing.md](installing.md#5-https-and-a-proxy-in-front) says how to tell whether the site needs
 `TRUSTED_PROXIES`; answering "Later" leaves the site working. Setup then prints a line that backs
-up the database and a line for cron: keep both. Last, it asks for your email address and prints a
-registration link for it. Open the link in a browser and register with that address: you are the
-site's first member and its administrator, and land on the admin panel.
+up the database and a line for cron: keep both. Last, it asks for your email address (a login ID where the site sends no mail) and prints a
+registration link for it. Open the link in a browser and register with it: you are the
+site's first member and its administrator, and land on the admin panel. Where the site sends no mail, your password reset code
+comes first, shown only this once: write it down, then open `/admin`.
 
 ## 4. After setup
 
@@ -158,7 +160,8 @@ site's first member and its administrator, and land on the admin panel.
   the control panel's file manager or an editor over SSH. Until then the site sends none, and what
   needs it, a forgotten password and an invitation by mail among them, does not work.
 - **Keep the site safe**: go through [the list in installing.md](installing.md#keep-the-site-safe) before
-  the first members come. Requiring two-factor authentication of administrators, a line in `.env`, is
+  the first members come. If an AI helped you over SSH, [take its access away](ai-help-without-members-data.md#installing) before
+  that. Requiring two-factor authentication of administrators, a line in `.env`, is
   there too.
 - **Make every page cheaper** with `php artisan optimize`, in `~/openpne/site`. Run it again after each edit of
   `.env` and each update: the site notices such a change and goes on without it, a little slower
@@ -232,6 +235,9 @@ To hand the update to an AI agent, give it the text at the top of
 - **Stop the cron jobs** in the control panel before step 2, the scheduler's and the backup's, so
   that nothing opens the database, and start them again once the site is open. A queue worker of
   your own stops and starts with them.
+
+- **Members can go on reading during the update** where the release the site runs has `php artisan openpne:read-only`:
+  the steps are in [updating.md](updating.md#keeping-the-site-open-for-reading), with the paths of this guide.
 
 `4.0.0-alpha.N` below is the release you are moving to.
 

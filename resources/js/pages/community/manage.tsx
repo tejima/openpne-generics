@@ -17,6 +17,7 @@ interface ManageProps extends PageProps {
     group: CommunitySummary;
     members: PaginatedCommunityMembers;
     viewerRole: 'admin' | 'sub_admin' | null; // a plain member cannot reach this screen; priv8: null for an SNS admin outside the group
+    leavingAiAccounts: Record<number, string[]>; // names by the owner's id: they are dropped with the owner
     pendingAdminId: number | null; // a pending transfer nominee cannot be appointed sub-admin
     priv8Addable?: { id: number; name: string }[];
 }
@@ -33,7 +34,7 @@ function RoleBadge({ role }: { role: CommunityRoleSlug }) {
 export default function CommunityManage() {
     const t = useT();
     const confirm = useConfirm();
-    const { members, group, viewerRole, pendingAdminId, priv8Addable } = usePage<ManageProps>().props;
+    const { members, group, viewerRole, pendingAdminId, leavingAiAccounts, priv8Addable } = usePage<ManageProps>().props;
     // priv8: SNS の管理者だけに届く、入れられるメンバー（App\\Features\\Priv8SiteAdminMembers）
     const [adding, setAdding] = useState('');
     const add = () => {
@@ -55,7 +56,9 @@ export default function CommunityManage() {
         }
     };
     const drop = async (member: CommunityMemberRow) => {
-        if (await confirm({ title: t('Drop :name from this %community%?', { name: member.name }), confirmLabel: t('Drop this member'), danger: true })) {
+        const names = leavingAiAccounts[member.id];
+        const description = names ? t('Their AI accounts are dropped too: :names', { names: names.join(t(', ')) }) : undefined;
+        if (await confirm({ title: t('Drop :name from this %community%?', { name: member.name }), description, confirmLabel: t('Drop this member'), danger: true })) {
             post('drop', member.id);
         }
     };

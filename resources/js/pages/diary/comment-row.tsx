@@ -2,6 +2,7 @@ import { Trash2 } from 'lucide-react';
 import { useRef } from 'react';
 import { AiChip } from '@/components/ai-chip';
 import { NameSigns } from '@/components/name-signs';
+import { speakerName } from '@/components/speaker-name';
 import { Avatar } from '@/components/avatar';
 import { FileChips } from '@/components/file-chip';
 import { ImageGrid } from '@/components/image-grid';
@@ -68,11 +69,11 @@ export function DiaryCommentRow({
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
                     <span className={cn(yieldingName, 'flex items-center gap-2')}>
                         {comment.author && linkAuthor ? (
-                            <Link href={`/member/${comment.author.id}`} className="truncate text-link hover:underline">
+                            <Link href={`/member/${comment.author.id}`} className={cn(speakerName, 'truncate hover:underline')}>
                                 {comment.author.name}
                             </Link>
                         ) : comment.author ? (
-                            <span className="truncate text-foreground">{comment.author.name}</span>
+                            <span className={cn(speakerName, 'truncate')}>{comment.author.name}</span>
                         ) : (
                             <span className="truncate">{t('%Withdrawn_member%')}</span>
                         )}

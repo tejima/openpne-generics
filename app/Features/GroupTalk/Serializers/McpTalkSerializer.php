@@ -17,6 +17,7 @@ use App\Files\PostAttachments;
 use App\Models\GroupCalendarEntry;
 use App\Models\GroupMessage;
 use App\Models\GroupMessageMention;
+use App\Models\GroupTopic;
 use App\Models\Member;
 use App\Support\Feature;
 use Carbon\CarbonImmutable;
@@ -36,7 +37,7 @@ class McpTalkSerializer
     /**
      * @param  array<int, GroupMessage>  $parents
      * @param  list<array{emoji: string, count: int, mine: bool}>  $reactions
-     * @return array{id: int, body: string, sticker: string|null, poll: array<string, mixed>|null, authorId: int|null, authorName: string|null, authorIsAi: bool, createdAt: string, editedAt: string|null, cursor: string, hasImages: bool, imageCount: int, fileCount: int, mentions: list<int>, calendarEntry: array{entryId: int, title: string, day: string}|null, inReplyTo: array{id: int, authorId: int|null}|null, reactions: list<array{emoji: string, count: int, mine: bool, name?: string}>}
+     * @return array{id: int, body: string, sticker: string|null, poll: array<string, mixed>|null, authorId: int|null, authorName: string|null, authorIsAi: bool, createdAt: string, editedAt: string|null, cursor: string, hasImages: bool, imageCount: int, fileCount: int, mentions: list<int>, calendarEntry: array{entryId: int, title: string, day: string}|null, keptTopics: list<array{topicId: int, title: string}>, inReplyTo: array{id: int, authorId: int|null}|null, reactions: list<array{emoji: string, count: int, mine: bool, name?: string}>}
      */
     public static function message(GroupMessage $message, array $parents, Member $viewer, array $reactions = []): array
     {
@@ -64,6 +65,7 @@ class McpTalkSerializer
                 ->values()
                 ->all(),
             'calendarEntry' => self::calendarEntry($message->calendarEntry),
+            'keptTopics' => self::keptTopics($message),
             'inReplyTo' => self::inReplyTo($message, $parents),
             'reactions' => McpReactionSerializer::chips($reactions),
             // priv8: 選択肢のボタンと、その答え（App\Features\Priv8Flow\TalkChoices）。付いていないメッセージには何も足さない
@@ -81,6 +83,14 @@ class McpTalkSerializer
             'title' => $entry->title,
             'day' => $entry->firstDay() ?? $entry->start_date->format('Y-m-d'),
         ];
+    }
+
+    /** @return list<array{topicId: int, title: string}> */
+    private static function keptTopics(GroupMessage $message): array
+    {
+        return Feature::GroupTopic->enabled()
+            ? $message->keptTopics->map(fn (GroupTopic $topic): array => ['topicId' => (int) $topic->getKey(), 'title' => $topic->name])->values()->all()
+            : [];
     }
 
     /**
@@ -103,13 +113,14 @@ class McpTalkSerializer
 
     /**
      * `nextCursor` / `previousCursor` are lifted out of the rows so a client never has to know which
-     * end of the list to read them off.
+     * end of the list to read them off. `memberCount` is there because an agent that asked a room something
+     * otherwise takes those who answered for everyone.
      *
      * @param  array<int, GroupMessage>  $parents
      * @param  array<int, list<array{emoji: string, count: int, mine: bool}>>  $reactions  keyed by message id
-     * @return array{messages: list<array<string, mixed>>, hasOlder: bool, hasNewer: bool, previousCursor: string|null, nextCursor: string|null}
+     * @return array{memberCount: int, messages: list<array<string, mixed>>, hasOlder: bool, hasNewer: bool, previousCursor: string|null, nextCursor: string|null}
      */
-    public static function page(GroupTalkPage $page, array $parents, Member $viewer, array $reactions): array
+    public static function page(GroupTalkPage $page, int $memberCount, array $parents, Member $viewer, array $reactions): array
     {
         // priv8: 選択肢をまとめて読む（App\Features\Priv8Flow\TalkChoices）
         TalkChoices::preload($page->messages);
@@ -121,6 +132,7 @@ class McpTalkSerializer
             ->all();
 
         return [
+            'memberCount' => $memberCount,
             'messages' => $messages,
             'hasOlder' => $page->hasOlder,
             'hasNewer' => $page->hasNewer,
@@ -185,6 +197,7 @@ class McpTalkSerializer
     public static function pageSchema(JsonSchema $schema): array
     {
         return [
+            'memberCount' => $schema->integer()->required()->description('How many belong to the group, you and AI accounts included; list-members says who. Those who have not written may not have read it yet.'),
             'messages' => $schema->array()->items(self::messageSchema($schema))->required(),
             'hasOlder' => $schema->boolean()->required(),
             'hasNewer' => $schema->boolean()->required(),
@@ -218,6 +231,10 @@ class McpTalkSerializer
                 'title' => $schema->string()->required(),
                 'day' => $schema->string()->required()->description('The first day it is on.'),
             ])->nullable()->required()->description('The entry of the group\'s calendar made from this message; null while there is none.'),
+            'keptTopics' => $schema->array()->items($schema->object([
+                'topicId' => $schema->integer()->required(),
+                'title' => $schema->string()->required(),
+            ]))->required()->description('The topics made from a stretch of talk that ends with this message.'),
             'inReplyTo' => $schema->object([
                 'id' => $schema->integer()->required(),
                 'authorId' => $schema->integer()->nullable()->required(),

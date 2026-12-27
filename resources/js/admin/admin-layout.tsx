@@ -1,4 +1,5 @@
 import { router, usePage } from '@inertiajs/react';
+import { ReadOnlyNotice } from '@/components/read-only-notice';
 import { Check, Globe, LogOut, Menu, Moon, Sun, SunMoon, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScreenLink, type ScreenRow } from '@/admin/components/screen-link';
@@ -78,7 +79,8 @@ export function AdminLayout({ children }: { children?: ReactNode }) {
                 <aside className="sticky top-14 h-[calc(100dvh-3.5rem)] w-64 shrink-0 overflow-y-auto border-r border-border p-3 max-lg:hidden">
                     <Navigation />
                 </aside>
-                <main id="main" className="min-w-0 flex-1 space-y-4 px-3 py-5 pb-safe-4 outline-none sm:px-6 lg:px-8">
+                <main id="main" className="group/main min-w-0 flex-1 space-y-4 px-3 py-5 pb-safe-4 outline-none sm:px-6 lg:px-8">
+                    <ReadOnlyNotice />
                     <Notice flash={flash} />
                     {children}
                 </main>
@@ -112,7 +114,12 @@ function Notice({ flash }: { flash: PageProps['flash'] }) {
     return (
         <div ref={ref} className={cn(shown.pinned && 'sticky top-offset-2 z-20 flex items-start gap-1 rounded-md border border-border bg-background shadow-md')}>
             <div className="min-w-0 flex-1 space-y-4">
-                {flash.status && <FlashMessage>{lines(flash.status)}</FlashMessage>}
+                {flash.status && (
+                    // "Saved" is not true of what was changed since. Its place stays, or the form would jump at the first key.
+                    <div className={cn(flash.status === t('Saved') && 'group-has-data-[save-bar=unsaved]/main:invisible')}>
+                        <FlashMessage>{lines(flash.status)}</FlashMessage>
+                    </div>
+                )}
                 {flash.error && <FlashMessage variant="error">{lines(flash.error)}</FlashMessage>}
             </div>
             {shown.pinned && (

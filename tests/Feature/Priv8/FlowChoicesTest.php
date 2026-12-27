@@ -3,13 +3,13 @@
 namespace Tests\Feature\Priv8;
 
 use App\Features\GroupTalk\Events\GroupMessagePosted;
-use App\Features\Priv8Flow\FlowReplyNotification;
 use App\Features\Priv8Flow\Mcp\PostTalkMessageWithChoicesTool;
 use App\Features\Priv8Flow\TalkChoice;
 use App\Mcp\Servers\OpenPneServer;
 use App\Mcp\Tools\ReadTalkMessagesTool;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Tests\Feature\Mcp\TalkToolsTestCase;
@@ -51,7 +51,7 @@ class FlowChoicesTest extends TalkToolsTestCase
         $reply = GroupMessage::query()->where('member_id', $hanako->getKey())->sole();
         $this->assertSame('2. 日曜', $reply->body);
         $this->assertSame($question->getKey(), (int) $reply->in_reply_to_id);
-        Notification::assertSentTo($bot, FlowReplyNotification::class);
+        Notification::assertSentTo($bot, GroupTalkMentionedNotification::class, fn (GroupTalkMentionedNotification $n): bool => $n->isReply);
 
         // 決まったら閉じる。二人目は断られ、今の答えが返る
         $this->web($taro)->postJson("/flow/{$group->getKey()}/choices/{$question->getKey()}", ['index' => 0])

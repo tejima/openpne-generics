@@ -46,7 +46,7 @@ class ClassicOnlyCoverageTest extends TestCase
         // priv8: Flow のお知らせのメールの案内（Classic の画面はない）
         'priv8.flow.announcements.mail',
         'message.chat.index', 'message.chat.new', 'message.chat.withdrawn',
-        'member.config.email.edit', 'member.config.password.edit', 'member.config.withdrawal.edit',
+        'member.config.email.edit', 'member.config.password.edit', 'member.config.password-help', 'member.config.withdrawal.edit',
         'member.config.mfa.edit', 'member.config.recovery-codes.edit', 'member.config.passkeys.edit', 'member.config.devices.edit', 'member.config.connections.guide', 'member.config.notifications.edit',
     ];
 
@@ -76,6 +76,7 @@ class ClassicOnlyCoverageTest extends TestCase
         'message.chat.recipients',
         'message.chat.withdrawn.messages',
         'member.reauth.passkey.options',
+        'member.config.password-help.give.check',
     ];
 
     /**
@@ -186,6 +187,7 @@ class ClassicOnlyCoverageTest extends TestCase
             'withdrawn conversation' => ['/messages/withdrawn'],
             'email edit' => ['/member/config/email'],
             'password edit' => ['/member/config/password'],
+            'password help' => ['/member/config/password-help'],
             'withdrawal edit' => ['/member/config/withdrawal'],
             'mfa edit' => ['/member/config/mfa'],
             'recovery codes' => ['/member/config/recovery-codes'],

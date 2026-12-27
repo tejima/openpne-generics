@@ -1,7 +1,8 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BellOff, ShieldCheck } from 'lucide-react';
+import { BellOff, ExternalLink, ShieldCheck } from 'lucide-react';
 import { CommunityImage } from '@/components/community-image';
 import { CountPill } from '@/components/count-pill';
+import { SiteLink } from '@/components/site-link';
 import { TALK_ROOMS_HREF, visibleNavSections } from '@/lib/member-chrome';
 import { withPriv8Apps, withPriv8Home } from '@/lib/priv8-apps-nav';
 import { Priv8NavCategories } from '@/components/priv8-nav-categories';
@@ -9,7 +10,7 @@ import { customMenuSlot } from '@/lib/priv8-nav-menu';
 import { withoutHiddenNav, withoutSiteHiddenNav } from '@/lib/priv8-nav-trim';
 import { useFoldedRooms } from '@/components/priv8-folded-rooms';
 import { ChevronDown } from 'lucide-react';
-import { badgePhrase, unreadMessagesPhrase } from '@/lib/count-phrase';
+import { badgePhrase, unreadTalkPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import { pressPrefetch } from '@/lib/press-prefetch';
 import { cn } from '@/lib/utils';
@@ -33,7 +34,7 @@ export function NavItems({
     const { url, props } = usePage<PageProps>();
     const unread = props.unread;
     // priv8: no timeline entry (lib/priv8-nav-trim); our apps after the groups.
-    const sections = withoutSiteHiddenNav(withPriv8Home(withPriv8Apps(withoutHiddenNav(visibleNavSections(props.enabledFeatures, props.modernHome), props.priv8NavTrim === true), props.enabledFeatures.groupTalk === true, props.priv8Forms === true, props.priv8Maps === true, props.priv8Stock === true), props.priv8BasicPages === true), props.priv8NavHidden);
+    const sections = withoutSiteHiddenNav(withPriv8Home(withPriv8Apps(withoutHiddenNav(visibleNavSections(props.enabledFeatures, props.modernHome, props.menu), props.priv8NavTrim === true), props.enabledFeatures.groupTalk === true, props.priv8Forms === true, props.priv8Maps === true, props.priv8Stock === true), props.priv8BasicPages === true), props.priv8NavHidden);
     const [roomsOpen, toggleRooms] = useFoldedRooms();
     // priv8: the operator's own categories sit after notifications (lib/priv8-nav-menu).
     const custom = props.priv8NavMenu ?? [];
@@ -43,12 +44,23 @@ export function NavItems({
     return (
         <ul className="flex flex-col gap-1">
             {slot === -1 && categories}
-            {sections.map(({ href, icon: Icon, label, match, badge }, index) => {
+            {sections.map(({ href, icon: Icon, label, text, match, badge, id }, index) => {
+                if (text !== undefined) {
+                    return (
+                        <li key={id} data-look={`menu:${id}`} onClick={onNavigate}>
+                            <SiteLink href={href} className={cn(NAV_ROW, NAV_ROW_IDLE)}>
+                                <Icon className="size-5 shrink-0" strokeWidth={2} />
+                                <span className="flex-1 truncate">{text}</span>
+                                {!href.startsWith('/') && <ExternalLink className="size-4 shrink-0" aria-hidden />}
+                            </SiteLink>
+                        </li>
+                    );
+                }
                 // priv8: マイページ（/home）は /home/… と分けるため、そのものだけで光る
                 const active = href === '/home' ? url === '/home' || match.some((prefix) => url.startsWith(prefix)) : match.some((prefix) => url.startsWith(prefix));
                 const count = badge ? (unread?.[badge.count] ?? 0) : 0;
                 return (
-                    <li key={href}>
+                    <li key={id} data-look={`menu:${id}`}>
                         <Link
                             href={href}
                             {...pressPrefetch(href)}
@@ -144,7 +156,7 @@ function TalkRooms({ rooms: { rooms, hasMore }, url, opens }: { rooms: TalkNavRo
                                 keeps the number and gives up the pill's insistence. */}
                             <CountPill
                                 count={room.unread}
-                                label={unreadMessagesPhrase(t, room.unread)}
+                                label={unreadTalkPhrase(t, room.unread)}
                                 className={cn(room.muted && 'bg-muted text-muted-foreground')}
                             />
                         </Link>

@@ -8,10 +8,13 @@ use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\GroupTalk\TalkBody;
 use App\Features\Priv8Flow\TalkChoices;
 use App\Features\Timeline\Actions\ResolveMentions;
+use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
+use App\Mcp\Attributes\WritesOnce;
 use App\Mcp\Tools\PostTalkMessageTool;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
+use App\Support\MemberBudget;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Validator;
@@ -29,8 +32,11 @@ use Laravel\Mcp\Server\Attributes\Title;
  */
 #[Name('post-talk-message')]
 #[Title('Post a talk message')]
-#[Description('Say something in a group talk room you belong to. The message is posted as you, is visible to the room immediately, and cannot be edited afterwards. Answering a message by its id records the answer against it — the room sees which message you replied to — and addresses its author, who is then notified. To ask a question people answer with one tap, add choices: each becomes a button under the message; the first member to press one posts that choice\'s text as a reply to your message (you are notified), and the buttons close. read-talk-messages reports the choices and the answer.')]
+#[Description('Say something in a group talk room you belong to. The message is posted as you, is visible to the room immediately, and can be changed afterwards only with edit-post, where you have it. Answering a message by its id records the answer against it — the room sees which message you replied to — and addresses its author, who is then notified unless they chose no notifications for the room. To ask a question people answer with one tap, add choices: each becomes a button under the message; the first member to press one posts that choice\'s text as a reply to your message (you are notified), and the buttons close. read-talk-messages reports the choices and the answer.'.self::ONLY_AS_SHOWN)]
+// 属性は親のクラスから引き継がれないので、上流の PostTalkMessageTool と同じものをここにも書く
 #[Writes]
+#[WritesOnce]
+#[Spends(MemberBudget::Posting)]
 class PostTalkMessageWithChoicesTool extends PostTalkMessageTool
 {
     public function handle(Request $request, CreateGroupMessage $create, ResolveMentions $mentions): Response|ResponseFactory

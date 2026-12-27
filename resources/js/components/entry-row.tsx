@@ -5,10 +5,12 @@ import { AiChip } from '@/components/ai-chip';
 import { NameSigns } from '@/components/name-signs';
 import { Avatar } from '@/components/avatar';
 import { CommunityImage } from '@/components/community-image';
+import { OwnPartMark } from '@/components/own-part-mark';
 import { ListRow, stretchedLink, yieldingName } from '@/components/ui/surface';
 import { commentsPhrase, participantsPhrase, repliesPhrase } from '@/lib/count-phrase';
 import { useT } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import type { OwnPart } from '@/pages/community/types';
 
 /** Renders nothing at zero. */
 export function CountBadge({ icon: Icon, count, srLabel }: { icon: LucideIcon; count: number; srLabel: string }) {
@@ -60,6 +62,8 @@ type EntryRowProps = EntrySubject & {
     commentCount?: number;
     replyCount?: number;
     participantCount?: number;
+    /** Of an event: whether the viewer is in it. */
+    part?: OwnPart | null;
     hasImages?: boolean;
     /** An empty string renders nothing. */
     excerpt?: string;
@@ -78,7 +82,7 @@ type EntryRowProps = EntrySubject & {
  * The content-entry list row (diary / topic / event / timeline / activity digests). Person and action
  * rows — friend, block, message boxes — keep their own layouts and are not this.
  */
-export function EntryRow({ href, author, group, content, contentLines = 1, bylineNote, date, commentCount = 0, replyCount = 0, participantCount = 0, hasImages = false, excerpt, thumbnails, metaBelowOnPhone = false, actions }: EntryRowProps) {
+export function EntryRow({ href, author, group, content, contentLines = 1, bylineNote, date, commentCount = 0, replyCount = 0, participantCount = 0, part, hasImages = false, excerpt, thumbnails, metaBelowOnPhone = false, actions }: EntryRowProps) {
     const t = useT();
 
     // The photo strip already shows there are photos, so the camera marker only appears without it.
@@ -112,7 +116,7 @@ export function EntryRow({ href, author, group, content, contentLines = 1, bylin
     );
 
     const contentLine = (
-        <p className={cn(contentLines === 2 ? 'line-clamp-2' : 'truncate', 'text-base text-foreground')}>
+        <p className={cn(contentLines === 2 ? 'line-clamp-2 wrap-anywhere' : 'truncate', 'text-base text-foreground')}>
             <Link href={href} className={stretchedLink}>
                 {content}
             </Link>
@@ -145,7 +149,7 @@ export function EntryRow({ href, author, group, content, contentLines = 1, bylin
                     <NameSigns id={author?.id} />
                     <AiChip isAi={author?.isAi ?? false} />
                 </span>
-                {bylineMeta.length > 0 && (
+                {(bylineMeta.length > 0 || part) && (
                     <span
                         className={cn(
                             // The separator after the name stands in the gap before the meta, so the line cuts it away
@@ -162,6 +166,8 @@ export function EntryRow({ href, author, group, content, contentLines = 1, bylin
                             ),
                             item,
                         ])}
+                        {/* Without a separator, which would end the line above where the mark takes one of its own. */}
+                        <OwnPartMark part={part} />
                     </span>
                 )}
             </div>
