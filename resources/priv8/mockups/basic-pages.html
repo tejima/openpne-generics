@@ -188,7 +188,8 @@ const pages = {
 };
 
 const params = new URLSearchParams(location.search);
-const page = pages[params.get('page')] ? params.get('page') : 'me';
+// 住所の page をそのまま関数の名前に使わない。決めた 3 つに当てはまるときだけ開く
+const page = ['me', 'member', 'group'].find((name) => name === params.get('page')) ?? 'me';
 document.getElementById('col').innerHTML = pages[page]();
 document.getElementById(`nav-${page}`).classList.add('on');
 document.querySelector(`#switch a[href="?page=${page}"]`).classList.add('on');
