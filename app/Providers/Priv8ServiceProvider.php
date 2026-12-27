@@ -34,6 +34,7 @@ use App\Features\Priv8HqWebhook\NotifyHqOfPost;
 use App\Features\Priv8Kit\KitRefs;
 use App\Features\Priv8Look\LookHead;
 use App\Features\Priv8Manager\ManagerDesk;
+use App\Features\Priv8Manager\OwnerRoom;
 use App\Features\Priv8Manager\Power\PowerStopped;
 use App\Features\Priv8Manager\Welcome\ManagerTopic;
 use App\Features\Priv8Manager\Welcome\WelcomeDoor;
@@ -150,6 +151,7 @@ class Priv8ServiceProvider extends ServiceProvider
         PrivateChannels::register();
         // 隠した部屋（App\Features\Priv8SecretRoom）: 入っていない人には、グループごと無いものにする
         SecretRooms::register();
+        OwnerRoom::register();
         Event::listen(NotificationSending::class, [QuietPrivateChannel::class, 'handle']);
         Event::listen(NotificationSent::class, [KeepReceipt::class, 'handle']);
         $router->pushMiddlewareToGroup('web', PrivateChannelRoutes::class);

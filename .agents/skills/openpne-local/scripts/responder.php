@@ -22,7 +22,7 @@
  *   php responder.php final    標準入力の {"reply":"<一度目の返事>","answer":"<二度目の答え>","done":"…","failed":"…"} から、
  *                              送る返事を作る。二度目の答えが使えなければ、一度目の返事に結果を書き足す
  *
- * 話すのは管理人室とオーナーの部屋のトピックだけ。DM も日記も書かない（2026-12-26）。文脈の kind は、管理人室の書き込み（room）か、設置したオーナーの最初の日記（diary）。
+ * 話すのは 2 つの管理人室（みんなのものと、オーナーと管理人だけのもの）のトピックだけ。DM も日記も書かない（2026-12-26）。文脈の kind は、管理人室の書き込み（room）か、設置したオーナーの最初の日記（diary）。
  * 書き込みは watch が行う。AI は道具を持たずに、文面と案を考えるだけ。
  * 設定を変え、グループを操作してよいのはオーナーが書いたものに答えるときだけ。オーナー以外の頼みは、オーナーに知らせるだけ
  * （2026-12-23）。グループの操作はサーバーのコマンド（priv8:group:*）で行い、記録が残る。
@@ -145,7 +145,7 @@ TEXT;
     }
     if (empty($c['private'])) {
         $text .= "\n- いま話している管理人室は、メンバー全員が読める。隠した部屋の名前や、あることを、ここには書かない。隠したいことの頼みなら groups は [] のままにし、"
-            .(($c['owner_room'] ?? null) !== null && fromOwner($c) ? "「オーナーの部屋（{$c['owner_room']}）に書いてください。そこなら私たちにしか見えません」と伝える。" : 'ここでは受けられないと伝える。');
+            .(($c['owner_room'] ?? null) !== null && fromOwner($c) ? "「オーナーと私だけの管理人室（{$c['owner_room']}）に書いてください。そこなら私たちにしか見えません」と伝える。" : 'ここでは受けられないと伝える。');
     }
 
     return $text;
@@ -162,7 +162,7 @@ function talk(array $c): string
 {
     $flat = fn (string $body): string => str_replace("\n", ' / ', $body);
     $lines = [empty($c['private']) ? '管理人室（あなたに頼みごとをするグループ。メンバー全員が読める）のトピックでの、これまでの会話（古い順）:'
-        : 'あなたとオーナーの部屋（ほかのメンバーには見えない隠した部屋）のトピックでの、これまでの会話（古い順）:'];
+        : 'あなたとオーナーだけの管理人室（ほかのメンバーには見えない隠した部屋。全員が読める管理人室とは別）のトピックでの、これまでの会話（古い順）:'];
     foreach ($c['before'] ?? [] as $m) {
         $id = (int) ($m['member_id'] ?? 0);
         $tag = $id === (int) $c['ai_id'] ? '（自分）' : ($id === (int) $c['owner_id'] ? '（オーナー）' : '');
@@ -214,6 +214,7 @@ function prompt(array $c): string
 
     $now = $c['now'] ?? date('Y-m-d H:i');
     $truths = truths($c);
+    $front = frontText($settings).($fromOwner ? ownerNameText($c, $settings) : '');
     $secret = empty($c['secret_rooms']) ? '' : "\n    （create に \"secret\": true を足すと、入っていない人には名前も中身も見えない隠した部屋になる。update の \"secret\": true はいまあるグループを隠し、false は一覧に戻す）";
 
     return <<<PROMPT
@@ -230,7 +231,7 @@ SNS はオーナーのパソコンの中で動いている。
 これに返事をする。ファイルを読んだりコマンドを動かしたりせず、次の形の JSON だけを出す（前後に何も書かない）:
 {"reply": "返事の本文", "settings": {"キー": "値"}, "groups": [], "approve": [], "decline": [], "notify_owner": null, "invited": false}
 
-- reply: 返事。このトピックに、コメントとして出る。数行まで。DM や日記を書くとは言わない（あなたは書かない）。設定を変えたなら、何をどうしたかを書き。変えた見た目は、返事と一緒にオーナーの画面にそのまま出る。
+- reply: 返事。このトピックに、コメントとして出る。数行まで。DM や日記を書くとは言わない（あなたは書かない）。設定を変えたなら、何をどうしたかを書く。変えた見た目は、返事と一緒にオーナーの画面にそのまま出る。
 - settings: 変える設定だけ。変えないなら {}。色は #2563eb の形。機能とアプリ（app_ で始まるもの）は "on" か "off"。
   look は SNS 全体の背景・文字・差し色・模様で、{"background": "#0f1b33", "text": "#e8edf7", "accent": "#5b8def", "pattern": "none"} の形
   （pattern は none・glow・gradient・dots・grid・stripes・stars。もとに戻すなら "none"）。「〜色にしたい」「雰囲気を変えたい」には、これを使い、
@@ -274,8 +275,7 @@ SNS はオーナーのパソコンの中で動いている。
   オーナーの頼みで groups があるときの reply は "" にする（オーナー以外の頼みのときは、reply に「確認してから行う」旨を書く）。グループの操作を行ったあとで、その結果を見せて改めて返事を書いてもらう
   （結果を見る前に「〜しておきました」と書かない）。
 {$truths}
-- サイト名（sns_name）・サイトの題（sns_title）・ログイン画面のことば（login_message）は、ログインしていない人にも見える。「人に知られたくない」集まりなら、正体の分かる名前を付けない。
-- approve・decline: オーナーの OK を待っている頼みへの、オーナーの答え（番号の配列）。
+{$front}- approve・decline: オーナーの OK を待っている頼みへの、オーナーの答え（番号の配列）。
 - notify_owner: オーナー以外の頼みをオーナーに知らせるときだけ、「誰が何を頼んできたか」の一文。それ以外は null。
 - あなたが行ったグループの操作の記録は、{$c['url']}/priv8/ai-manager/log で見られる。オーナーに聞かれたら伝える。
 {$invite}
@@ -291,6 +291,33 @@ SNS はオーナーのパソコンの中で動いている。
   「私を入れてくれたときの AI の画面で、同じことを頼んでください。そこで作業します」と伝え、新しいアプリなら、そのまま貼れる
   頼みの一文（何を・だれに見せるか）も添える。
 PROMPT;
+}
+
+/** ログインしていない人に見える名前と色のこと */
+function frontText(string $settings): string
+{
+    if (! str_contains($settings, "login_face\t")) {
+        return "- サイト名（sns_name）・サイトの題（sns_title）・ログイン画面のことば（login_message）は、ログインしていない人にも見える。「人に知られたくない」集まりなら、正体の分かる名前を付けない。\n";
+    }
+
+    return <<<'TEXT'
+- サイト名（sns_name）は、ふつうはログイン画面にも出る。「人に知られたくない」「ログイン画面だけ別の名前や色に」と頼まれたら login_face を使う。
+  {"name": "表の名前", "background": "#ffffff", "text": "#222222", "accent": "#3b6ea5", "pattern": "none"} の形（色を省くと名前だけ。"none" で中と同じに戻す）。
+  ログイン画面・登録の画面・招待のメール・タブの印に出る名前と色だけが変わり、ログインすると本当の名前と色になる。sns_name と look は変えない。
+  ログイン画面のことば（login_message）はそのまま出るので、正体の分かる言葉があれば一緒に直す。アドレス（URL）と、メンバーに届く知らせのメールは変わらない。
+
+TEXT;
+}
+
+/** オーナーがまだ名乗っていないとき */
+function ownerNameText(array $c, string $settings): string
+{
+    if (! str_contains($settings, "owner_name\t")) {
+        return '';
+    }
+    $text = '- owner_name は、オーナーの呼び名（メンバーにも見える名前）。「○○と呼んで」と言われたら変える。敬称（さん・様）は付けない。';
+
+    return $text.($c['member_name'] === 'オーナー' ? "オーナーは設置したばかりで、まだ「オーナー」のまま。いまの書き込みで名乗っていたら owner_name に入れ、返事ではその名前で呼ぶ。名乗っていなければ、勝手に名前を付けず、せかさない。\n" : "\n");
 }
 
 function actions(array $c, string $answer): void
@@ -353,7 +380,7 @@ function actions(array $c, string $answer): void
 
     if ($fromOwner && is_array($a['settings'] ?? null)) {
         foreach ($a['settings'] as $key => $value) {
-            if ($key === 'look' && is_array($value)) {
+            if (in_array($key, ['look', 'login_face'], true) && is_array($value)) {
                 $value = json_encode($value);
             }
             if (is_string($key) && is_scalar($value)) {
@@ -391,7 +418,7 @@ function elsewhere(array $ops, array $c): ?string
     }
 
     return ($c['owner_room'] ?? null) === null ? null
-        : "ここは、メンバー全員が読める場所です。人に見せたくない部屋のことは、オーナーの部屋に書いてください。そこなら、オーナーと私にしか見えません。\n{$c['owner_room']}\n\nここでは、まだ何もしていません。";
+        : "ここは、メンバー全員が読める場所です。人に見せたくない部屋のことは、オーナーと私だけの管理人室に書いてください。そこなら、オーナーと私にしか見えません。\n{$c['owner_room']}\n\nここでは、まだ何もしていません。";
 }
 
 /** いまのグループ（priv8:group:list --json の groups）を、依頼文に入れる短い一覧にする */

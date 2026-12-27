@@ -3,6 +3,7 @@ import { AtSign, CalendarDays, ClipboardList, Hash, Library, Link2, MapPinned, M
 import { PageThings } from '@/components/priv8-page-things';
 import { dummyLandscape } from '@/lib/priv8-basic-page';
 import type { KitCard } from '@/lib/priv8-kit';
+import { Priv8LookLandscape } from '@/components/priv8-look-landscape';
 import { SiteNotice } from '@/pages/home/site-notice';
 import { SITE_APPS } from '@/site/apps';
 import type { PageProps, PersonTile } from '@/types';
@@ -19,6 +20,7 @@ interface LinkCategory {
 }
 
 interface TopProps extends PageProps {
+    drawnPicture: boolean;
     site: { name: string; title: string | null };
     memberCount: number;
     /** 一覧に出しているグループの数（トップに選んだ数ではない） */
@@ -137,7 +139,7 @@ export default function Top() {
         <Column>
             <Head title={p.site.name} />
             <KeyVisual
-                image={dummyLandscape(0)}
+                image={p.drawnPicture ? <Priv8LookLandscape /> : dummyLandscape(0)}
                 title={p.site.name}
                 bio={p.site.title}
                 line={`メンバー ${p.memberCount}人 ・ グループ ${p.groupCount}`}

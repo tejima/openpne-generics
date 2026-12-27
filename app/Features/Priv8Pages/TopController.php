@@ -7,6 +7,7 @@ use App\Features\Priv8Flow\FlowLayout;
 use App\Features\Priv8Flow\UnreadChannels;
 use App\Features\Priv8GroupAdmins\Fixed;
 use App\Features\Priv8GroupFlags\GroupFlags;
+use App\Features\Priv8Look\Look;
 use App\Features\Priv8Nav\TopLinks;
 use App\Features\Priv8Site\SiteApps;
 use App\Features\Priv8Tickets\TicketAccess;
@@ -68,6 +69,8 @@ class TopController extends Controller
         }
 
         return Inertia::render('priv8/top', [
+            // 色か見た目を選んであれば、大きな絵を写真の代わりにその色で描く（look-reach）
+            'drawnPicture' => (bool) config('priv8.look_reach') && (brand_color() !== null || (Look::enabled() && Look::for($viewer)['css'] !== '')),
             'site' => ['name' => sns_name(), 'title' => $title !== '' && $title !== sns_name() ? $title : null],
             'memberCount' => Member::query()->where('is_login_rejected', false)->count(),
             'groupCount' => $groupCount,

@@ -1,0 +1,49 @@
+/*
+ * priv8: 選んだ色で描く、ホームの大きな絵（look-reach、resources/js/components/priv8-look-landscape.tsx）。
+ * 地の色と差し色だけから作るので、見た目を変えるとその場で塗り変わる。明るい地では手前ほど濃く、暗い地では手前ほど暗い。
+ */
+.priv8-land {
+    --land-sky: color-mix(in oklab, var(--primary) 14%, var(--background));
+    --land-glow: color-mix(in oklab, var(--primary) 32%, var(--background));
+    --land-sun: color-mix(in oklab, var(--primary) 6%, white);
+    --land-1: color-mix(in oklab, var(--primary) 40%, var(--background));
+    --land-2: color-mix(in oklab, var(--primary) 52%, var(--background));
+    --land-3: color-mix(in oklab, var(--primary) 74%, var(--foreground));
+    --land-4: color-mix(in oklab, var(--primary) 48%, var(--foreground));
+    --land-star: transparent;
+}
+:is(.dark, [data-look='dark']) .priv8-land {
+    --land-sky: color-mix(in oklab, var(--primary) 8%, var(--background));
+    --land-glow: color-mix(in oklab, var(--primary) 62%, var(--background));
+    --land-sun: color-mix(in oklab, var(--primary) 78%, white);
+    --land-1: color-mix(in oklab, var(--primary) 44%, var(--background));
+    --land-2: color-mix(in oklab, var(--primary) 30%, var(--background));
+    --land-3: color-mix(in oklab, var(--primary) 18%, var(--background));
+    --land-4: color-mix(in oklab, var(--primary) 8%, var(--background));
+    --land-star: color-mix(in oklab, var(--foreground) 70%, transparent);
+}
+.priv8-land-sky {
+    stop-color: var(--land-sky);
+}
+.priv8-land-glow {
+    stop-color: var(--land-glow);
+}
+.priv8-land-sun {
+    fill: var(--land-sun);
+    stop-color: var(--land-sun);
+}
+.priv8-land-star {
+    fill: var(--land-star);
+}
+.priv8-land-1 {
+    fill: var(--land-1);
+}
+.priv8-land-2 {
+    fill: var(--land-2);
+}
+.priv8-land-3 {
+    fill: var(--land-3);
+}
+.priv8-land-4 {
+    fill: var(--land-4);
+}

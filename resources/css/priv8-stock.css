@@ -5,7 +5,7 @@
 
 html.priv8-stock-root,
 html.priv8-stock-root body {
-    background: #fff;
+    background: var(--stock-paper, #fff);
     color-scheme: light;
 }
 
@@ -23,7 +23,7 @@ html.priv8-stock-root body {
     --stock-sans: sans-serif;
 
     min-height: 100dvh;
-    background: #fff;
+    background: var(--stock-paper, #fff);
     color: var(--stock-text);
     font-family: var(--stock-sans);
     font-size: 16px;
@@ -76,7 +76,7 @@ html.priv8-stock-root body {
     color: var(--stock-text);
 }
 .stock-menu-button:hover {
-    background: rgba(0, 24, 73, 0.03);
+    background: var(--stock-hover, rgba(0, 24, 73, 0.03));
 }
 .stock-main-menu {
     position: absolute;
@@ -85,7 +85,7 @@ html.priv8-stock-root body {
     z-index: 30;
     min-width: 200px;
     padding: 12px 16px;
-    background: #fff;
+    background: var(--stock-paper, #fff);
     border: 1px solid var(--stock-border);
     border-radius: 2px;
     box-shadow: 0 2px 2px rgba(0, 0, 0, 0.2);
@@ -132,7 +132,7 @@ html.priv8-stock-root body {
     border: 1px solid var(--stock-border);
     border-radius: 2px 0 0 2px;
     font-size: 14px;
-    background: #fff;
+    background: var(--stock-paper, #fff);
 }
 .stock-search input:focus,
 .stock-search-page input:focus,
@@ -204,7 +204,7 @@ html.priv8-stock-root body {
         z-index: 20;
         max-width: none;
         padding-top: calc(8px + env(safe-area-inset-top));
-        background: #fff;
+        background: var(--stock-paper, #fff);
         border-bottom: 1px solid var(--stock-border-subtle);
     }
     .stock-header-menu {
@@ -261,7 +261,7 @@ html.priv8-stock-root body {
     padding: 0 4px;
     border: 1px solid var(--stock-border-subtle);
     border-radius: 2px;
-    background: #fff;
+    background: var(--stock-paper, #fff);
 }
 .stock-toc-top {
     font-weight: normal;
@@ -420,7 +420,7 @@ html.priv8-stock-root body {
     font-variant-ligatures: none;
     font-family: monospace, monospace;
     background: var(--stock-bg-subtle);
-    border: 1px solid #eaecf0;
+    border: 1px solid var(--stock-line-soft, #eaecf0);
     border-radius: 2px;
 }
 .mw-parser-output code {
@@ -434,7 +434,7 @@ html.priv8-stock-root body {
 .mw-parser-output blockquote {
     margin: 1em 0;
     padding: 0 1.6em;
-    border-left: 4px solid #eaecf0;
+    border-left: 4px solid var(--stock-line-soft, #eaecf0);
 }
 .mw-parser-output hr {
     height: 1px;
@@ -458,7 +458,7 @@ html.priv8-stock-root body {
     padding: 0.2em 0.4em;
 }
 .mw-parser-output table.wikitable > * > tr > th {
-    background: #eaecf0;
+    background: var(--stock-line-soft, #eaecf0);
     text-align: center;
 }
 .mw-parser-output table.wikitable > caption {
@@ -475,7 +475,7 @@ html.priv8-stock-root body {
     margin-left: 3.2em;
 }
 .mw-parser-output ol.references li:target {
-    background: #eaf3ff;
+    background: var(--stock-tint, #eaf3ff);
 }
 .mw-parser-output .mw-cite-backlink {
     margin-right: 0.3em;
@@ -490,7 +490,7 @@ html.priv8-stock-root body {
     font-weight: bold;
 }
 .mw-parser-output .stock-error {
-    color: #d33;
+    color: var(--stock-link-new, #d33);
 }
 
 /* グループと同じ名前のページの印（priv8-stock-group-pages） */
@@ -581,11 +581,11 @@ html.priv8-stock-root body {
     margin: 6px 0 0 1.6em;
 }
 .stock-notice.warning {
-    background: #fef6e7;
+    background: var(--stock-notice, #fef6e7);
     border-color: #fc3;
 }
 .stock-notice.error {
-    background: #fee7e6;
+    background: var(--stock-notice-error, #fee7e6);
     border-color: #d33;
 }
 .stock-button {
@@ -602,15 +602,15 @@ html.priv8-stock-root body {
     cursor: pointer;
 }
 .stock-button:hover:not(:disabled) {
-    background: #fff;
+    background: var(--stock-paper, #fff);
 }
 .stock-button.primary {
     background: var(--stock-link);
     border-color: var(--stock-link);
-    color: #fff;
+    color: var(--stock-on-button, #fff);
 }
 .stock-button.primary:hover:not(:disabled) {
-    background: #447ff5;
+    background: var(--stock-button-hover, #447ff5);
 }
 .stock-button:disabled {
     opacity: 0.6;
@@ -644,7 +644,7 @@ html.priv8-stock-root body {
 }
 .stock-toolbar button:hover {
     border-color: var(--stock-border);
-    background: #fff;
+    background: var(--stock-paper, #fff);
 }
 .stock-toolbar-hint {
     margin-left: auto;
@@ -654,7 +654,7 @@ html.priv8-stock-root body {
 }
 .stock-editor {
     border: 1px solid var(--stock-border-subtle);
-    background: #fff;
+    background: var(--stock-paper, #fff);
 }
 .stock-editor .cm-editor {
     min-height: 420px;
@@ -679,7 +679,7 @@ html.priv8-stock-root body {
 .stock-edit-options {
     margin-top: 8px;
     padding: 10px 12px;
-    background: #eaecf0;
+    background: var(--stock-line-soft, #eaecf0);
     border: 1px solid var(--stock-border-subtle);
     border-top: 0;
     font-size: 14px;
@@ -698,7 +698,7 @@ html.priv8-stock-root body {
     padding: 4px 8px;
     border: 1px solid var(--stock-border);
     border-radius: 2px;
-    background: #fff;
+    background: var(--stock-paper, #fff);
 }
 .stock-scope {
     display: flex;
@@ -735,7 +735,7 @@ html.priv8-stock-root body {
 }
 .stock-preview-note {
     padding: 8px 12px;
-    background: #fef6e7;
+    background: var(--stock-notice, #fef6e7);
     border: 1px solid #fc3;
     font-size: 14px;
 }
@@ -756,7 +756,7 @@ html.priv8-stock-root body {
     align-items: center;
     gap: 2px 8px;
     padding: 3px 0;
-    border-bottom: 1px solid #eaecf0;
+    border-bottom: 1px solid var(--stock-line-soft, #eaecf0);
 }
 .stock-history-links {
     color: var(--stock-text-subtle);
@@ -771,13 +771,13 @@ html.priv8-stock-root body {
     color: var(--stock-text-subtle);
 }
 .stock-size-diff.pos {
-    color: #006400;
+    color: var(--stock-plus, #006400);
 }
 .stock-size-diff.neg {
-    color: #8b0000;
+    color: var(--stock-minus, #8b0000);
 }
 .stock-size-diff.null {
-    color: #a2a9b1;
+    color: var(--stock-border, #a2a9b1);
 }
 .stock-size-diff.strong {
     font-weight: bold;
@@ -818,7 +818,7 @@ html.priv8-stock-root body {
 .stock-diff .diff-deletedline,
 .stock-diff .diff-addedline {
     padding: 2px 6px;
-    border: 1px solid #eaecf0;
+    border: 1px solid var(--stock-line-soft, #eaecf0);
     border-left-width: 4px;
     border-radius: 0.33em;
     font-family: monospace, monospace;
@@ -833,10 +833,10 @@ html.priv8-stock-root body {
     color: var(--stock-text);
 }
 .stock-diff .diff-deletedline {
-    border-color: #ffe49c;
+    border-color: var(--stock-del-line, #ffe49c);
 }
 .stock-diff .diff-addedline {
-    border-color: #a3d3ff;
+    border-color: var(--stock-ins-line, #a3d3ff);
 }
 .stock-diff del,
 .stock-diff ins {
@@ -845,10 +845,10 @@ html.priv8-stock-root body {
     padding: 0.25em 0;
 }
 .stock-diff del {
-    background: #feeec8;
+    background: var(--stock-del, #feeec8);
 }
 .stock-diff ins {
-    background: #d8ecff;
+    background: var(--stock-ins, #d8ecff);
 }
 .stock-diff .diff-empty {
     background: transparent;
@@ -898,7 +898,7 @@ html.priv8-stock-root body {
 }
 .stock-search-meta {
     font-size: 13px;
-    color: #14866d;
+    color: var(--stock-plus, #14866d);
 }
 
 /* ── フッター ─────────────────────────────────────── */
@@ -1050,7 +1050,7 @@ html.priv8-stock-root body {
     height: var(--stock-tabs-height, 38px);
     box-sizing: border-box;
     border-bottom: 1px solid var(--stock-border);
-    background: #fff;
+    background: var(--stock-paper, #fff);
     font-size: 14px;
     white-space: nowrap;
     overflow-x: auto;
@@ -1095,7 +1095,7 @@ html.priv8-stock-root body {
     background: var(--stock-bg-subtle);
 }
 .stock-visual-toolbar button.is-active {
-    background: #eaecf0;
+    background: var(--stock-line-soft, #eaecf0);
     border-color: var(--stock-border-subtle);
 }
 .stock-visual-toolbar .stock-visual-source {
@@ -1123,13 +1123,13 @@ html.priv8-stock-root body {
 }
 .priv8-stock .stock-button-primary,
 .stock-visual-toolbar button.stock-button-primary {
-    background: #36c;
-    border-color: #36c;
-    color: #fff;
+    background: var(--stock-button, #36c);
+    border-color: var(--stock-button, #36c);
+    color: var(--stock-on-button, #fff);
     font-weight: bold;
 }
 .stock-visual-toolbar button.stock-button-primary:hover {
-    background: #447ff5;
+    background: var(--stock-button-hover, #447ff5);
 }
 .stock-visual-toolbar button:disabled {
     opacity: 0.6;
@@ -1167,7 +1167,7 @@ html.priv8-stock-root body {
     margin: 0;
 }
 .stock-visual-editor table .selectedCell {
-    background: rgba(51, 102, 204, 0.12);
+    background: var(--stock-tint, rgba(51, 102, 204, 0.12));
 }
 .stock-visual-editor .tableWrapper {
     overflow-x: auto;
@@ -1185,7 +1185,7 @@ html.priv8-stock-root body {
 .stock-visual-editor .stock-raw.is-selected > .stock-raw-content > *,
 .stock-visual-editor .stock-atom.is-selected,
 .stock-visual-editor .stock-image.is-selected img {
-    outline: 2px solid #36c;
+    outline: 2px solid var(--stock-button, #36c);
     outline-offset: 1px;
 }
 .stock-raw-tools {
@@ -1206,7 +1206,7 @@ html.priv8-stock-root body {
     padding: 0 8px;
     border: 1px solid var(--stock-border);
     border-radius: 2px;
-    background: #fff;
+    background: var(--stock-paper, #fff);
     color: var(--stock-text);
     font-size: 13px;
     cursor: pointer;
@@ -1254,7 +1254,7 @@ html.priv8-stock-root body {
     display: flex;
 }
 .stock-image-bar button.is-active {
-    background: #eaecf0;
+    background: var(--stock-line-soft, #eaecf0);
     font-weight: bold;
 }
 .mw-parser-output figure.stock-image figcaption.is-empty {
@@ -1288,7 +1288,7 @@ html.priv8-stock-root body {
     list-style: none;
     border: 1px solid var(--stock-border);
     border-radius: 2px;
-    background: #fff;
+    background: var(--stock-paper, #fff);
     box-shadow: 0 2px 6px rgb(0 0 0 / 15%);
     font-size: 14px;
 }
@@ -1300,7 +1300,7 @@ html.priv8-stock-root body {
     cursor: pointer;
 }
 .stock-picker li.is-active {
-    background: #eaf3ff;
+    background: var(--stock-tint, #eaf3ff);
 }
 .stock-picker small {
     color: var(--stock-text-subtle);
@@ -1318,7 +1318,7 @@ html.priv8-stock-root body {
     position: sticky;
     right: 0;
     padding-left: 6px;
-    background: #fff;
+    background: var(--stock-paper, #fff);
 }
 @media (max-width: 640px) {
     .stock-tabs,
@@ -1348,8 +1348,8 @@ html.priv8-stock-root body {
     height: 88px;
     padding: 0;
     border: 0;
-    background: #36c;
-    color: #fff;
+    background: var(--stock-button, #36c);
+    color: var(--stock-on-button, #fff);
     clip-path: polygon(0 0, 100% 0, 100% 100%);
     cursor: pointer;
     filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.25));
@@ -1367,7 +1367,7 @@ html.priv8-stock-root body {
     text-align: center;
 }
 .stock-corner-save:hover {
-    background: #447ff5;
+    background: var(--stock-button-hover, #447ff5);
 }
 .stock-corner-save:focus-visible {
     outline: none;
@@ -1414,8 +1414,8 @@ html.priv8-stock-root body {
     width: 8px;
     height: 8px;
     margin-top: -6px;
-    border-right: 2px solid #54595d;
-    border-bottom: 2px solid #54595d;
+    border-right: 2px solid var(--stock-text-subtle, #54595d);
+    border-bottom: 2px solid var(--stock-text-subtle, #54595d);
     transform: rotate(-45deg);
     transition: transform 120ms;
 }
@@ -1463,4 +1463,59 @@ html.priv8-stock-root body {
 }
 .stock-reading[hidden] {
     display: none;
+}
+
+/*
+ * SNS の見た目（App\Features\Priv8Look）を選んであるときは、Stock も同じ色で読む（look-reach、2026-12-27）。
+ * 形は Vector 2022 のまま、紙・文字・線・リンクの色だけを入れ替える。色は LookStyle が読める濃さに寄せてある。
+ * 見た目を選んでいないサイトと、設定 PRIV8_LOOK_REACH がオフのサイトには data-look-reach が無く、今までどおり白い紙。
+ */
+html.priv8-stock-root[data-look-reach][data-look],
+html.priv8-stock-root[data-look-reach][data-look] .priv8-stock {
+    --stock-paper: var(--background);
+    --stock-text: var(--foreground);
+    --stock-text-subtle: var(--muted-foreground);
+    --stock-bg-subtle: var(--muted);
+    --stock-line-soft: var(--accent);
+    --stock-border: var(--input);
+    --stock-border-subtle: var(--border);
+    --stock-hover: var(--accent);
+    --stock-link: var(--link);
+    --stock-link-visited: color-mix(in oklab, var(--link) 70%, var(--foreground));
+    --stock-link-new: #c62828;
+    --stock-link-new-visited: #a55858;
+    --stock-button: var(--primary);
+    --stock-button-hover: color-mix(in oklab, var(--primary) 85%, var(--foreground));
+    --stock-on-button: var(--primary-foreground);
+    --stock-tint: color-mix(in oklab, var(--primary) 22%, var(--background));
+    --stock-notice: color-mix(in oklab, #fc3 18%, var(--background));
+    --stock-notice-error: color-mix(in oklab, #d33 18%, var(--background));
+    --stock-del: color-mix(in oklab, #f0a000 38%, var(--background));
+    --stock-ins: color-mix(in oklab, #3b8bff 38%, var(--background));
+    --stock-del-line: color-mix(in oklab, #f0a000 60%, var(--background));
+    --stock-ins-line: color-mix(in oklab, #3b8bff 60%, var(--background));
+}
+html.priv8-stock-root[data-look-reach][data-look='dark'],
+html.priv8-stock-root[data-look-reach][data-look='dark'] .priv8-stock {
+    --stock-link-new: #ff8a80;
+    --stock-link-new-visited: #d99a94;
+    --stock-plus: #6bd68f;
+    --stock-minus: #ff8a80;
+}
+html.priv8-stock-root[data-look-reach][data-look='dark'],
+html.priv8-stock-root[data-look-reach][data-look='dark'] body {
+    color-scheme: dark;
+}
+/* 塗りのボタンの文字。塗りはブランドの色、文字はその上で読める色 */
+html.priv8-stock-root[data-look-reach][data-look] .stock-button.primary {
+    background: var(--stock-button);
+    border-color: var(--stock-button);
+}
+/* 書いた人が本文の中で明るい地の色を付けた所は、その色のまま。文字は紙の色に合わせず、濃い色で読ませる */
+html.priv8-stock-root[data-look-reach][data-look='dark'] .mw-parser-output [style*='background']:not([style*='transparent']),
+html.priv8-stock-root[data-look-reach][data-look='dark'] .mw-parser-output [bgcolor] {
+    --stock-link: #36c;
+    --stock-link-visited: #6b4ba1;
+    --stock-link-new: #d73333;
+    color: #202122;
 }

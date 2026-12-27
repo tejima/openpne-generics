@@ -77,6 +77,12 @@ export function wearBrand(from: Document): void {
         else now.style.removeProperty(name);
     }
     if (next.dataset.themeColorLight) now.dataset.themeColorLight = next.dataset.themeColorLight;
+    // タブの印は、名前の頭文字と色でできている
+    for (const link of document.head.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="apple-touch-icon"]')) {
+        const same = [...from.head.querySelectorAll<HTMLLinkElement>(`link[rel="${link.rel}"]`)].find((l) => l.type === link.type);
+        const href = same?.getAttribute('href');
+        if (href && href !== link.getAttribute('href')) link.setAttribute('href', href);
+    }
 }
 
 /** 管理人が色や見た目を変えたあと、開いたままの画面をその場で着替えさせる（manager-local） */
@@ -90,10 +96,20 @@ export async function redress(): Promise<void> {
 }
 
 /** 画面を移るたびに帯を合わせる。ほかの人が変えた見た目は、画面を移ったとき（1 分に 1 回まで）に届く */
-export function installLook(router: { on(event: 'navigate', callback: () => void): unknown }): void {
+export function installLook(router: { on(event: 'navigate', callback: (event: { detail: { page: { props: unknown } } }) => void): unknown }): void {
     let asked = 0;
-    router.on('navigate', () => {
+    let inside: boolean | null = null;
+    router.on('navigate', (event) => {
         if (!styleTag()) return;
+        // ログインとログアウトは、画面を読み直さずに中と表を行き来する。表だけの色（App\Features\Priv8LoginFace）を持ち込まない
+        const now = Boolean((event.detail.page.props as { auth?: { user?: unknown } }).auth?.user);
+        const crossed = inside !== null && inside !== now;
+        inside = now;
+        if (crossed) {
+            asked = Date.now();
+            void redress();
+            return;
+        }
         if (!trying && Date.now() - asked < 60_000) return;
         asked = Date.now();
         void refreshLook();

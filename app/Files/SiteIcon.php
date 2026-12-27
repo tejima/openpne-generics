@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Files;
 
+use App\Features\Priv8LoginFace\LoginFace;
 use App\Services\SnsSettingService;
 use App\Support\FaviconFallback;
 use App\Support\SnsSettingKey;
@@ -18,7 +19,7 @@ class SiteIcon
 
     public function state(): SiteIconState
     {
-        if ((string) $this->settings->get(SnsSettingKey::BrandFaviconFile) !== '') {
+        if ($this->token() !== '') {
             return SiteIconState::Uploaded;
         }
 
@@ -29,11 +30,17 @@ class SiteIcon
 
     public function appIconUrl(int $size): string
     {
-        $token = (string) $this->settings->get(SnsSettingKey::BrandFaviconFile);
+        $token = $this->token();
 
         return $token === ''
             ? route('site_icon', ['size' => $size, 'v' => $this->generated->urlVersion()])
             : route('app_icon', ['token' => $token, 'size' => $size]);
+    }
+
+    /** priv8: 表の顔のときは、中のアイコンの代わりに、表の名前の頭文字を出す（App\Features\Priv8LoginFace） */
+    private function token(): string
+    {
+        return LoginFace::worn() !== null ? '' : (string) $this->settings->get(SnsSettingKey::BrandFaviconFile);
     }
 
     public function version(): string

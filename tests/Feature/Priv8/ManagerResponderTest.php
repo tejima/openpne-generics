@@ -47,7 +47,7 @@ class ManagerResponderTest extends TestCase
         $this->assertStringContainsString('ほかのメンバーには見えない隠した部屋', $private);
         $this->assertStringContainsString('http://localhost/groups/5', $shared);
 
-        // 全員が読める所で頼まれたら、作らずにオーナーの部屋へ案内する
+        // 全員が読める所で頼まれたら、作らずに、オーナーだけの管理人室へ案内する
         $answer = (string) json_encode(['reply' => '奥の間を作ります', 'groups' => [['op' => 'create', 'name' => '奥の間', 'secret' => true]], 'settings' => []]);
         $did = fn (bool $private): string => $this->responder('actions', (string) json_encode(['context' => ['private' => $private] + $here + $this->context(), 'answer' => $answer]))->output();
         $this->assertStringContainsString("group\t", $did(true));
@@ -58,6 +58,24 @@ class ManagerResponderTest extends TestCase
         $this->assertContains('--secret', $args(['op' => 'create', 'name' => '奥の間', 'secret' => true]));
         $this->assertNotContains('--secret', $args(['op' => 'create', 'name' => '写真部']));
         $this->assertContains('--secret=on', $args(['op' => 'update', 'group' => '奥の間', 'secret' => true]));
+    }
+
+    public function test_the_front_name_and_the_owners_name_are_offered_only_where_the_settings_list_has_them(): void
+    {
+        $prompt = fn (array $c): string => $this->responder('prompt', (string) json_encode($c + $this->context()))->output();
+        $settings = "sns_name\tSNS の名前\t\"黒曜結社\"\nlogin_face\tログインしていない人に見せる名前と色\tnull\nowner_name\tオーナーの呼び名\t\"オーナー\"\n";
+        $this->assertStringContainsString('正体の分かる名前を付けない', $before = $prompt([]));
+        $this->assertStringNotContainsString('login_face', $before);
+
+        $new = $prompt(['settings' => $settings, 'member_name' => 'オーナー']);
+        $this->assertStringContainsString('login_face を使う', $new);
+        $this->assertStringContainsString('まだ「オーナー」のまま', $new);
+        $this->assertStringNotContainsString('まだ「オーナー」のまま', $prompt(['settings' => $settings, 'member_name' => '総帥']));
+
+        $answer = (string) json_encode(['reply' => 'はい', 'settings' => ['login_face' => ['name' => '駅前将棋同好会'], 'owner_name' => '総帥']], JSON_UNESCAPED_UNICODE);
+        $done = $this->responder('actions', (string) json_encode(['context' => $this->context(), 'answer' => $answer]))->output();
+        $this->assertStringContainsString("setting\tlogin_face\t".base64_encode((string) json_encode(['name' => '駅前将棋同好会'])), $done);
+        $this->assertStringContainsString("setting\towner_name\t".base64_encode('総帥'), $done);
     }
 
     public function test_the_first_diary_is_suggested_only_once(): void

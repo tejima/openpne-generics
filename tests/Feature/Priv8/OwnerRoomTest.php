@@ -3,18 +3,24 @@
 namespace Tests\Feature\Priv8;
 
 use App\Features\AiAccount\Actions\CreateAiAccount;
+use App\Features\Priv8AiManager\GroupOperation;
+use App\Features\Priv8AiManager\Lookup;
 use App\Features\Priv8Manager\ManagerDesk;
+use App\Features\Priv8Manager\ManagerRefused;
 use App\Features\Priv8Manager\ManagerRoom;
 use App\Features\Priv8Manager\OwnerRoom;
 use App\Features\Priv8Manager\Welcome\ManagerTopic;
+use App\Features\Priv8Manager\Welcome\OwnerName;
 use App\Features\Priv8Nav\NavMenu;
 use App\Features\Priv8SecretRoom\SecretRooms;
+use App\Models\Group;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Support\SnsSettingKey;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /** priv8: 設置した直後の相談を、オーナーと管理人だけの部屋で行う（manager-owner-room、App\Features\Priv8Manager\OwnerRoom） */
@@ -109,5 +115,47 @@ class OwnerRoomTest extends TestCase
         $this->assertSame($old->id, ManagerTopic::topicFor(Member::factory()->create())?->id);
         $this->assertSame(1, GroupTopic::query()->where('group_id', OwnerRoom::id())->count());
         $this->assertTrue(SecretRooms::is((int) OwnerRoom::id()));
+    }
+
+    public function test_both_rooms_are_called_the_same_and_each_says_who_reads_it(): void
+    {
+        config(['priv8.manager_ask_name' => true]);
+        $this->start();
+        $this->actingAs($this->owner);
+        $room = Group::query()->findOrFail(OwnerRoom::id());
+        $this->assertSame([ManagerRoom::NAME, ManagerRoom::NAME], [$room->name, Group::query()->findOrFail(ManagerRoom::id())->name]);
+        // 名前で頼まれた操作は、みんなの管理人室に当たる
+        $this->assertSame(ManagerRoom::id(), (int) Lookup::group(ManagerRoom::NAME)->getKey());
+        $this->assertSame([ManagerRoom::NAME], GroupOperation::query()->where('group_id', $room->id)->distinct()->pluck('group_name')->all());
+
+        $this->get("/topics/{$this->topic()->id}")->assertInertia(fn ($page) => $page->where('priv8ManagerReaders', 'owner'));
+        $this->assertStringContainsString('何とお呼びしましょう', $this->topic()->body);
+        $shared = GroupTopic::factory()->create(['group_id' => ManagerRoom::id(), 'member_id' => $this->owner->id]);
+        $this->get("/topics/{$shared->id}")->assertInertia(fn ($page) => $page->where('priv8ManagerReaders', 'all'));
+        $elsewhere = GroupTopic::factory()->create(['member_id' => $this->owner->id]);
+        $this->get("/topics/{$elsewhere->id}")->assertInertia(fn ($page) => $page->where('priv8ManagerReaders', null));
+    }
+
+    public function test_a_room_with_the_first_name_is_renamed_and_one_the_owner_named_is_left(): void
+    {
+        $this->start();
+        $stored = fn (): string => (string) DB::table('groups')->where('id', OwnerRoom::id())->value('name');
+        DB::table('groups')->where('id', OwnerRoom::id())->update(['name' => 'オーナーの部屋']);
+        $this->start();
+        $this->assertStringStartsWith(ManagerRoom::NAME.'-', $stored());
+
+        DB::table('groups')->where('id', OwnerRoom::id())->update(['name' => '司令室']);
+        $this->start();
+        $this->assertSame('司令室', $stored());
+    }
+
+    public function test_the_owner_is_called_by_the_name_they_give(): void
+    {
+        config(['priv8.manager_ask_name' => true]);
+        $this->assertTrue(OwnerName::unknown($this->owner));
+        OwnerName::put($this->owner, ' 総帥 ');
+        $this->assertSame([false, '総帥'], [OwnerName::unknown($this->owner), $this->owner->refresh()->name]);
+        $this->expectException(ManagerRefused::class);
+        OwnerName::put($this->owner, '');
     }
 }

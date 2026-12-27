@@ -5,6 +5,7 @@
 @import './priv8-maps.css';
 @import './priv8-stock.css';
 @import './priv8-login.css';
+@import './priv8-look-landscape.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Compat\PluginStylesheets;
 use App\Compat\RouteParityRegistry;
+use App\Features\Priv8LoginFace\LoginFace;
 use App\Files\ImageProcessor;
 use App\Files\SiteIcon;
 use App\Models\Banner;
@@ -24,7 +25,8 @@ if (! function_exists('sns_name')) {
     /** Site SNS name (header/logo, page titles, mail), or the configured app name by default. */
     function sns_name(): string
     {
-        return (string) app(SnsSettingService::class)->get(SnsSettingKey::SnsName);
+        // priv8: ログインしていない人の画面では、表の名前（App\Features\Priv8LoginFace）
+        return LoginFace::worn()['name'] ?? (string) app(SnsSettingService::class)->get(SnsSettingKey::SnsName);
     }
 }
 
@@ -32,7 +34,7 @@ if (! function_exists('sns_title')) {
     /** Site title for the document <title> (both surfaces); empty by default (callers fall back to sns_name()). */
     function sns_title(): string
     {
-        return (string) app(SnsSettingService::class)->get(SnsSettingKey::SnsTitle);
+        return LoginFace::worn() !== null ? '' : (string) app(SnsSettingService::class)->get(SnsSettingKey::SnsTitle);
     }
 }
 
@@ -52,6 +54,10 @@ if (! function_exists('brand_color')) {
      */
     function brand_color(): ?string
     {
+        $face = LoginFace::worn();
+        if ($face !== null && ($color = LoginFace::color($face)) !== null) {
+            return $color;
+        }
         $value = (string) app(SnsSettingService::class)->get(SnsSettingKey::BrandColor);
 
         return BrandColor::isValid($value) ? $value : null;
@@ -66,6 +72,9 @@ if (! function_exists('brand_logo')) {
      */
     function brand_logo(SnsSettingKey $key, SnsSettingKey $darkKey): ?array
     {
+        if (LoginFace::worn() !== null) {
+            return null; // priv8: 中のロゴを、表に出さない
+        }
         $settings = app(SnsSettingService::class);
         $token = (string) $settings->get($key);
         $darkToken = (string) $settings->get($darkKey);

@@ -194,6 +194,15 @@ return Priv8SiteSettings::apply([
     // manager_local と secret_room も動いているときだけ
     'manager_owner_room' => (bool) env('PRIV8_MANAGER_OWNER_ROOM', false),
 
+    // 管理人が最初のトピックで、オーナーの呼び名を聞く（owner-name、App\Features\Priv8Manager\Welcome\OwnerName）。manager_local が動いているときだけ
+    'manager_ask_name' => (bool) env('PRIV8_MANAGER_ASK_NAME', false),
+
+    // ログインしていない人に見せる画面だけ、別の名前と色にできるようにする（login-face、App\Features\Priv8LoginFace）。オフにすると中と同じに戻る
+    'login_face' => (bool) env('PRIV8_LOGIN_FACE', false),
+
+    // 選んだ色を、ホームの大きな絵と Stock の画面にも通す（look-reach）。色も見た目も変えていないサイトでは、今までどおり
+    'look_reach' => (bool) env('PRIV8_LOOK_REACH', false),
+
     // 管理人に、アプリ（Stock・Map・Form など）の出し入れを頼む（manager-apps、App\Features\Priv8Site\SiteApps）。manager_power も動いているときだけ頼める。
     // オフにすると、出し入れは無かったことになり、上の設定のまま動く
     'manager_apps' => (bool) env('PRIV8_MANAGER_APPS', false),

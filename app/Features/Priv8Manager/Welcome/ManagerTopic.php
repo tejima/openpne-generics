@@ -55,6 +55,7 @@ final class ManagerTopic
         if (! LocalReader::enabled() || ! SiteAdmin::is($owner)) {
             return false;
         }
+        OwnerRoom::rename();
         if (self::topic() !== null) {
             $this->moveIn($owner);
 
@@ -140,6 +141,14 @@ final class ManagerTopic
         $waiting = ManagerRead::query()->where('topic_id', $topicId)->whereIn('status', [ManagerRead::WAITING, ManagerRead::TAKEN])->exists();
 
         return $waiting ? (LocalReader::alive() ? 'reading' : 'asleep') : 'idle';
+    }
+
+    /** 管理人と話すトピックを、だれが読めるか: owner（オーナーと管理人だけ）・all（メンバー全員）。ほかのトピックなら null。2 つの管理人室は名前が同じなので、画面に出す */
+    public static function readers(int $topicId): ?string
+    {
+        $groupId = LocalReader::enabled() ? (int) GroupTopic::query()->whereKey($topicId)->value('group_id') : 0;
+
+        return $groupId === 0 || OwnerRoom::id() === null || ! self::listensIn($groupId) ? null : ($groupId === OwnerRoom::id() ? 'owner' : 'all');
     }
 
     /** 呼びかけたオーナーを、まだトピックへ通していなければ、そのトピック（1 度だけ） */
@@ -258,15 +267,20 @@ final class ManagerTopic
         if ($room === null) {
             return;
         }
-        $topic = ($this->create)($manager, $room, new GroupTopicFormData(self::LATER, "@{$owner->name} オーナーと私だけの部屋を用意しました。ここで話したことは、ほかのメンバーには見えません。\n\nこれからの頼みごとは、このトピックのコメントに書いてください。これまでの管理人室は、みんなが頼みごとをする場所としてそのまま使えます。"));
+        $topic = ($this->create)($manager, $room, new GroupTopicFormData(self::LATER, "@{$owner->name} オーナーと私だけの管理人室を用意しました。ここで話したことは、ほかのメンバーには見えません。\n\nこれからの頼みごとは、このトピックのコメントに書いてください。これまでの管理人室は、みんなが頼みごとをする場所としてそのまま使えます（名前は同じですが、ここには 🗝️ が付いています）。"));
         self::remember(['topic' => (int) $topic->getKey(), 'shared' => $before === null ? null : (int) $before->getKey()] + (self::state() ?? []));
     }
 
     private function hello(Member $owner, bool $words): string
     {
-        $hello = "@{$owner->name}、いらっしゃいませ。この SNS の管理人です。\n\nいまは、日記やグループなど、はじめからある機能だけにしてあります。ほかの道具は、必要になったら私が出します。\n\nどんな SNS にしますか。\n\n";
+        $askName = $words && OwnerName::unknown($owner);
+        $hello = ($askName ? '@'.$owner->name.' ' : "@{$owner->name}、")."いらっしゃいませ。この SNS の管理人です。\n\nいまは、日記やグループなど、はじめからある機能だけにしてあります。ほかの道具は、必要になったら私が出します。\n\n".($askName ? '' : "どんな SNS にしますか。\n\n");
 
         $hello .= OwnerRoom::id() === null ? '' : "ここで話すことは、あなたと私にしか見えません。\n\n";
+
+        if ($askName) {
+            return $hello."はじめに、2 つ教えてください。下のコメントに、ひとことずつで大丈夫です。\n\n・何とお呼びしましょう。いまは「".OwnerName::FIRST."」と出ていて、あとから来る人にもそう見えます。本名でなくてかまいません\n・だれと、何をする場所にしたいですか。名前も色も、そこから一緒に決めていきましょう";
+        }
 
         return $hello.($words ? 'だれと、何をする場所にしたいか、下のコメントにひとことで書いてください。名前も色も、そこから一緒に決めていきましょう。'
             : 'いまは、私の考える AI がつながっていないので、ここに書かれても返事ができません。私を入れてくれたときの AI の画面で、どんな場所にしたいかを話してください。');

@@ -3,6 +3,7 @@
 namespace App\Features\Priv8Look;
 
 use App\Models\Member;
+use App\Support\ScriptPolicy;
 
 /** priv8: 最初に開いたときの見た目を <head> に書く（manager-look）。描く前に当てるので、もとの色が一瞬見えることは無い */
 final class LookHead
@@ -20,9 +21,13 @@ final class LookHead
         $look = Look::for($member instanceof Member ? $member : null);
         // css は Color が確かめた色と、決まった模様だけでできている（LookStyle）
         $html = '<style>'.self::BAR.'</style><style id="priv8-look">'.$look['css'].'</style>';
+        $run = ScriptPolicy::attribute(); // 無いと、画面の決まり（CSP）で動かない
+        if (config('priv8.look_reach')) {
+            $html .= "<script {$run}>document.documentElement.dataset.lookReach='1'</script>"; // Stock にも通す（resources/css/priv8-stock.css の終わり）
+        }
         if ($look['scheme'] !== null) {
             $dark = $look['scheme'] === 'dark' ? 'true' : 'false';
-            $html .= "<script>document.documentElement.dataset.look='{$look['scheme']}';document.documentElement.classList.toggle('dark',{$dark})</script>";
+            $html .= "<script {$run}>document.documentElement.dataset.look='{$look['scheme']}';document.documentElement.classList.toggle('dark',{$dark})</script>";
         }
 
         return $html;

@@ -103,7 +103,7 @@ enable_features() {
   [ -z "$(tail -c 1 .env)" ] || echo >> .env
   for key in PRIV8_FLOW_TIME_SLOTS PRIV8_FLOW_SLOT_SCROLL PRIV8_MANAGER_APPS PRIV8_MANAGER_ASK PRIV8_MANAGER_LOOK \
     PRIV8_MANAGER_ROOM PRIV8_MANAGER_LOCAL PRIV8_MANAGER_CARE PRIV8_KIT_MCP PRIV8_KIT_FUSION \
-    PRIV8_SECRET_ROOM PRIV8_MANAGER_OWNER_ROOM; do
+    PRIV8_SECRET_ROOM PRIV8_MANAGER_OWNER_ROOM PRIV8_MANAGER_ASK_NAME PRIV8_LOGIN_FACE PRIV8_LOOK_REACH; do
     grep -q "^$key=" .env || printf '%s=true\n' "$key" >> .env
   done
 }
@@ -284,7 +284,8 @@ SETTINGS='sns_name sns_title brand_color home_notice login_message feature_diary
 cmd_setting() {
   key=${1:-}
   if [ -z "$key" ]; then
-    php_in -e KEYS="$SETTINGS" app php artisan tinker --execute='
+    read -r owner_id _ai < "$IDS"
+    php_in -e KEYS="$SETTINGS" -e OWNER="$owner_id" app php artisan tinker --execute='
       $s = app(App\Services\SnsSettingService::class);
       foreach (explode(" ", getenv("KEYS")) as $k) { $e = App\Support\SnsSettingKey::from($k); $v = $s->get($e);
         echo $k, "\t", $e->label(), "\t", json_encode(is_bool($v) ? $v : (string) (is_object($v) ? $v->value : $v), JSON_UNESCAPED_UNICODE), "\n"; }
@@ -293,10 +294,15 @@ cmd_setting() {
         echo "app_", $app, "\t", $name, "（アプリ）\t", json_encode(App\Features\Priv8Site\SiteApps::on($app)), "\n"; }
       foreach (App\Features\Priv8Manager\Care\ManagerCare::enabled() ? app(App\Features\Priv8Manager\Care\ManagerCare::class)->switches() : [] as $k => $on) {
         echo "care_", $k, "\t", ["greet" => "新しい人の出迎え", "rounds" => "毎日の見回り"][$k], "\t", json_encode($on), "\n"; }
-      echo "look\t全体の見た目（背景・文字・差し色・模様）\t", json_encode(App\Features\Priv8Look\Look::currentSpec()), "\n";'
+      echo "look\t全体の見た目（背景・文字・差し色・模様）\t", json_encode(App\Features\Priv8Look\Look::currentSpec()), "\n";
+      if (App\Features\Priv8LoginFace\LoginFace::enabled()) {
+        echo "login_face\tログインしていない人に見せる名前と色\t", json_encode(App\Features\Priv8LoginFace\LoginFace::current(), JSON_UNESCAPED_UNICODE), "\n"; }
+      echo "owner_name\tオーナーの呼び名\t", json_encode(App\Models\Member::find((int) getenv("OWNER"))?->name, JSON_UNESCAPED_UNICODE), "\n";'
     return
   fi
   if [ "$key" = look ]; then cmd_look "${2:-$(cat)}"; return; fi
+  if [ "$key" = login_face ]; then cmd_login_face "${2:-$(cat)}"; return; fi
+  if [ "$key" = owner_name ]; then cmd_owner_name "${2:-$(cat)}"; return; fi
   case "$key" in care_greet|care_rounds) artisan priv8:manager:care switch "${key#care_}" "${2:-$(cat)}"; return ;; esac
   case "$key" in app_*) cmd_app "${key#app_}" "${2:-$(cat)}"; return ;; esac
   case " $SETTINGS " in *" $key "*) ;; *) echo "変えられない設定: $key（openpne-ai setting で一覧）" >&2; exit 1 ;; esac
@@ -325,6 +331,31 @@ cmd_look() {
       if ($v !== "none" && ! is_array($spec)) { throw new RuntimeException("look は JSON か none で"); }
       App\Features\Priv8Look\Look::wear($v === "none" ? null : App\Features\Priv8Look\Look::spec($spec), "管理人が選んだ見た目", App\Models\Member::findOrFail((int) getenv("OWNER")));
       echo "look を変えた\n";
+    } catch (Throwable $e) { echo "NG: ", $e->getMessage(), "\n"; }')
+  echo "$out"
+  case "$out" in NG:*) exit 1 ;; esac
+}
+
+# ログインしていない人に見せる画面だけの、名前と色（none で中と同じに戻す）
+cmd_login_face() {
+  out=$(php_in -e V="$1" app php artisan tinker --execute='
+    $v = trim(getenv("V")); $face = json_decode($v, true);
+    try {
+      if ($v !== "none" && ! is_array($face)) { throw new RuntimeException("login_face は JSON か none で"); }
+      App\Features\Priv8LoginFace\LoginFace::put($v === "none" ? null : $face);
+      echo "login_face を変えた\n";
+    } catch (Throwable $e) { echo "NG: ", $e->getMessage(), "\n"; }')
+  echo "$out"
+  case "$out" in NG:*) exit 1 ;; esac
+}
+
+# オーナーの呼び名（メンバーにも見える名前）
+cmd_owner_name() {
+  read -r owner_id _ai < "$IDS"
+  out=$(php_in -e V="$1" -e OWNER="$owner_id" app php artisan tinker --execute='
+    try {
+      App\Features\Priv8Manager\Welcome\OwnerName::put(App\Models\Member::findOrFail((int) getenv("OWNER")), getenv("V"));
+      echo "owner_name を変えた\n";
     } catch (Throwable $e) { echo "NG: ", $e->getMessage(), "\n"; }')
   echo "$out"
   case "$out" in NG:*) exit 1 ;; esac
@@ -411,7 +442,7 @@ respond() {
         "settings" => getenv("SETTINGS"), "now" => getenv("NOW"), "url" => getenv("URL"),
         "groups" => $g = json_decode(getenv("GROUPS"), true)["groups"] ?? [],
         "pending" => json_decode(getenv("PENDING"), true) ?: [],
-        "invite_allowed" => getenv("INVITED") !== "true" && count(array_filter($g, fn ($x) => empty($x["fixed"]) && ! in_array($x["name"], ["管理人室", "オーナーの部屋"], true))) >= '"$INVITE_AFTER_GROUPS"'],
+        "invite_allowed" => getenv("INVITED") !== "true" && count(array_filter($g, fn ($x) => empty($x["fixed"]) && $x["name"] !== "管理人室")) >= '"$INVITE_AFTER_GROUPS"'],
         JSON_UNESCAPED_UNICODE);')
 
   # 考えるのは claude か codex（道具を持たせないか読み取り専用で、このチェックアウトの外で。MCP は持たせない）
@@ -479,7 +510,14 @@ respond() {
         ;;
       setting)
         value=$(printf '%s' "$b" | base64 -d)
-        cmd_setting "$a" "$value" >/dev/null 2>&1 </dev/null && log "設定 $a を変えた" || log "設定 $a は変えなかった"
+        if (cmd_setting "$a" "$value") > "$work/setting.txt" 2>&1 </dev/null; then
+          log "設定 $a を変えた"
+        else
+          # 変えられなかったのに「変えました」と返さないよう、グループの操作と同じく、結果を見せて返事を書き直させる
+          echo "- 設定（$a）は変えられなかった: $(sed -n '$s/^NG: //;$p' "$work/setting.txt")" >> "$work/failed.txt"
+          grouped=true
+          log "設定 $a は変えなかった"
+        fi
         ;;
       reply)
         # グループを操作したら、その結果を見せてもう一度考えさせ、返事を書かせる（結果を見る前に「しておきました」と書かせない）

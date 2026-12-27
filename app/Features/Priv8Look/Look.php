@@ -2,6 +2,7 @@
 
 namespace App\Features\Priv8Look;
 
+use App\Features\Priv8LoginFace\LoginFace;
 use App\Features\Priv8Manager\ManagerAsk;
 use App\Features\Priv8Manager\ManagerDesk;
 use App\Features\Priv8Manager\ManagerRefused;
@@ -142,7 +143,8 @@ final class Look
     public static function for(?Member $member): array
     {
         $trial = self::trial($member);
-        $spec = $trial === null ? self::currentSpec() : $trial['spec'];
+        // ログインしていない人には、決めてあれば表の色（App\Features\Priv8LoginFace）
+        $spec = $trial === null ? (($member === null ? LoginFace::worn()['look'] ?? null : null) ?? self::currentSpec()) : $trial['spec'];
 
         return [
             'css' => $spec === null ? '' : LookStyle::css($spec),

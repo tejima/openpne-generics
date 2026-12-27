@@ -97,11 +97,11 @@ export interface GroupBadge {
     href: string;
 }
 
-export function KeyVisual({ image, title, bio, line, chips, badges }: { image: string; title: string; bio: string | null; line?: ReactNode; chips?: string[]; badges?: GroupBadge[] }) {
+export function KeyVisual({ image, title, bio, line, chips, badges }: { image: ReactNode; title: string; bio: string | null; line?: ReactNode; chips?: string[]; badges?: GroupBadge[] }) {
     return (
         <section className="overflow-hidden rounded-none bg-card shadow-sm sm:rounded-2xl">
             <div className="relative h-64 sm:h-80">
-                <img src={image} alt="" className="absolute inset-0 size-full object-cover" />
+                {typeof image === 'string' ? <img src={image} alt="" className="absolute inset-0 size-full object-cover" /> : image}
             </div>
             {/* 写真に弧で食い込む白い面に名前 */}
             <div className="relative -mt-16 priv8-kv-arc bg-card px-5 pt-6 pb-5 text-center">

@@ -56,7 +56,8 @@ export function StockShell({
     useEffect(() => {
         const root = document.documentElement;
         const wasDark = root.classList.contains('dark');
-        root.classList.remove('dark');
+        // SNS の見た目を通すとき（look-reach）は、明るさもその見た目のまま
+        if (!(root.dataset.lookReach && root.dataset.look)) root.classList.remove('dark');
         root.classList.add('priv8-stock-root');
         return () => {
             root.classList.remove('priv8-stock-root');
