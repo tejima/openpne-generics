@@ -5,8 +5,8 @@ test('a line put in the calendar is seen and changed by another member', async (
     const { page: theirs, ...ken } = await newMember('Ken');
     const group = newGroup('Matinee club', uma, ken);
 
-    await page.goto(`/groups/${group}`);
-    await page.getByRole('link', { name: 'Calendar' }).filter({ visible: true }).last().click();
+    // priv8: a group's page does not lead to its calendar, and the menu leads to that of every group.
+    await page.goto(`/groups/${group}/calendar`);
     await page.getByRole('textbox', { name: /What is planned/ }).fill('19:00〜21:00 An old comedy');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByRole('status').getByText(/Added "An old comedy"/)).toBeVisible();

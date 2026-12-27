@@ -64,8 +64,9 @@ test('what was said in talk is kept as a topic, and only one\'s own words as a d
     await expect(bar.getByRole('button', { name: 'Make a diary' })).toBeEnabled();
     await bar.getByRole('button', { name: 'Cancel' }).click();
     await expect(page).not.toHaveURL(/keep=1/);
-    await page.getByRole('link', { name: 'Timeline' }).first().click();
-    await page.waitForURL(/\/timeline/);
+    // priv8: the menu has no timeline, so the page between is the diaries.
+    await page.getByRole('link', { name: 'Diaries' }).first().click();
+    await page.waitForURL(/\/diary\/list/);
     await page.getByRole('link', { name: 'Post diary' }).click();
     await page.waitForURL(/\/diary\/new/);
     await expect(page.getByLabel('Title')).toBeVisible();
