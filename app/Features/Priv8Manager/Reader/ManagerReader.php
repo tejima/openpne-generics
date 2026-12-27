@@ -13,6 +13,7 @@ use App\Features\Priv8Manager\ManagerDesk;
 use App\Features\Priv8Manager\ManagerRefused;
 use App\Features\Priv8Manager\ManagerRoom;
 use App\Features\Priv8Manager\Mcp\ProposeChangeTool;
+use App\Features\Priv8Manager\OwnerRoom;
 use App\Features\Priv8Manager\Power\ManagerPower;
 use App\Features\Priv8Manager\Power\PowerActs;
 use App\Features\Priv8Manager\Site\AppChanges;
@@ -100,6 +101,34 @@ class ManagerReader
 
             return null;
         }
+
+        return self::seeing($read, fn (): ?array => $this->job($read));
+    }
+
+    /**
+     * オーナーと管理人だけの管理人室（OwnerRoom）は隠した部屋なので、そこの頼みは管理人の目で読む
+     *
+     * @template T
+     *
+     * @param  callable(): T  $do
+     * @return T
+     */
+    private static function seeing(ManagerRead $read, callable $do): mixed
+    {
+        if ((int) $read->group_id !== OwnerRoom::id()) {
+            return $do();
+        }
+        SecretRooms::actAs($read->manager);
+        try {
+            return $do();
+        } finally {
+            SecretRooms::actAs(null);
+        }
+    }
+
+    /** @return array<string, mixed>|null 係に渡す 1 件 */
+    private function job(ManagerRead $read): ?array
+    {
         $message = GroupMessage::query()->find($read->message_id);
         if ($message === null || $read->group === null || $read->requester === null) {
             $read->update(['status' => ManagerRead::FAILED]);
@@ -127,7 +156,7 @@ class ManagerReader
             'can' => ManagerDesk::help(),
             'drawing' => $this->drawing($message),
             'look' => Look::enabled() ? ['now' => Look::currentSpec() ?? Look::PLAIN, 'trying' => Look::trial($read->requester)['spec'] ?? null, 'patterns' => LookStyle::PATTERNS] : null,
-            'more' => [...self::more(ManagerRoom::is($read->group)), ...WelcomeTour::context($read->requester, $message)],
+            'more' => [...self::more(ManagerRoom::takes($read->group), (int) $read->group_id === OwnerRoom::id()), ...WelcomeTour::context($read->requester, $message)],
             'site' => rtrim((string) config('app.url'), '/'),
             'screens' => PowerCatalog::screens(),
             'site_admin_id' => (int) PowerActs::siteAdmin()->getKey(),
@@ -165,6 +194,16 @@ class ManagerReader
     public function answer(int $id, array $answer): void
     {
         $read = $this->taken($id);
+        self::seeing($read, fn () => $this->put($read, $answer));
+    }
+
+    /**
+     * @param  array<string, mixed>  $answer
+     *
+     * @throws ManagerRefused
+     */
+    private function put(ManagerRead $read, array $answer): void
+    {
         $message = GroupMessage::query()->find($read->message_id);
         if ($message === null || $read->group === null || $read->manager === null || $read->requester === null) {
             $read->update(['status' => ManagerRead::FAILED]);
@@ -233,7 +272,8 @@ class ManagerReader
     /** 読めなかった */
     public function fail(int $id): void
     {
-        $this->giveUp($this->taken($id));
+        $read = $this->taken($id);
+        self::seeing($read, fn () => $this->giveUp($read));
     }
 
     private function giveUpOld(): void
@@ -241,7 +281,7 @@ class ManagerReader
         $old = now()->subMinutes(self::ANSWER_MINUTES);
         ManagerRead::query()->where(fn ($q) => $q->where('status', ManagerRead::TAKEN)->where('taken_at', '<', $old))
             ->orWhere(fn ($q) => $q->where('status', ManagerRead::WAITING)->where('created_at', '<', now()->subHours(self::KEEP_HOURS)))->get()
-            ->each(fn (ManagerRead $read) => $this->giveUp($read));
+            ->each(fn (ManagerRead $read) => self::seeing($read, fn () => $this->giveUp($read)));
     }
 
     private function giveUp(ManagerRead $read): void
@@ -285,17 +325,21 @@ class ManagerReader
      *
      * @return list<string>
      */
-    private static function more(bool $inRoom): array
+    private static function more(bool $inRoom, bool $ownerOnly): array
     {
         return [
             '察しのよい管理人でいる: 言葉どおりでなく、何をしてほしいのかを会話の流れ（before）と groups・group.members から考える。ぼんやりした頼み（「なんか寂しい」「もっと楽しく」）にも、合いそうな形を 1 つ決めて changes で見せる。'
             .'見せるだけでは何も変わらず、違えば「やめておく」を押せるので、迷ったら聞き返すより案を出す。聞き返すのは、どれを指すか本当に分からないときだけ、選べるように候補を挙げて 1 つだけ',
             '話しかけられただけ、相談、感想、質問なら、変更にせずふつうに話す。できないことは、できないと正直に言い、近いことができれば勧める。何ができるかを聞かれたら can から、その人に合いそうなものを 3 つほど。'
-            .'「はい」「それで」のような返事には、前に見せたものの「やる」のボタンを押してもらうよう伝える（あなたは押せない）。say は会話の言葉で 1〜3 文',
+            .'「はい」「それで」のような返事には、前に見せたものの「やる」のボタンを押してもらうよう伝える（あなたは押せない）。say は会話の言葉で 1〜3 文。はじめに短く相槌を打ってから本題に入る（「了解です！」「いいですね、」など。毎回同じにしない）',
             '速く答える: groups と group.members にあることは読み直さない。look は、足りないことを 1 度にまとめて読む',
             ...($inRoom ? ['いまのグループは、管理人に頼むためだけの部屋（管理人室）。グループへの変更には必ず、頼みが指すグループの番号を付ける。名前は言いまちがいや略し方でもよく、直前に話していたグループのこともある。'
                 .'「ここ」と言われたら、この部屋のことではなく、直前の話のグループのことと考える。管理人室そのものは変えられない',
                 '書き込みへのリンク（/flow/グループの番号?m=書き込みの番号）が貼られていたら、その書き込みのこと'] : []),
+            ...($ownerOnly ? ['いまの部屋には、オーナーとあなたしかいない。ほかのメンバーには部屋があることも見えないので、みんなに言えない相談も受けてよい。'
+                .'隠した部屋（入っていない人には名前も中身も見えないグループ）を頼まれたら {"kind":"create","value":"部屋の名前","secret":true}'] : [
+                    '隠した部屋（入っていない人には名前も見えないグループ）は、ここでは作れない。頼まれたら、オーナーと管理人だけの「管理人室」（🗝️）で書いてもらうよう話す',
+                ]),
             '決まった形（name・description・icon・category・event）を、いまのグループではないグループに使うときは、"group":グループの番号 を足す',
             '人や AI（管理人自身も）のニックネームは do に {"type":"rename","id":5,"name":"新しい名前"}。undo は null でよい',
             ...(PictureChanges::enabled() ? [
@@ -311,6 +355,7 @@ class ManagerReader
                 '図の描き方: いちばん下に地の色を端まで敷く。丸や小さく切られても分かるように、主役を 1 つ、真ん中に大きく。光の向きを決め、グラデーションと影と明るい縁で立体に見せる。色は 5 色くらいにまとめ、いまの見た目（look）に合わせる。細い線や細かい字は入れない',
             ] : []),
             ...(AppChanges::enabled() ? [
+                'アプリを入れる案を出すときは、say に、それが何をするものかを初めての人に分かる言葉で 1〜2 文紹介する。名前だけを出さない',
                 'アプリの出し入れは {"kind":"app","app":"map","on":false}。app は flow・stock（前の名前は Wiki。Wiki と言われたら stock のこと）・map・form（アンケート）・ticket。外しても中身は消えない。日記・タイムラインなど SNS の機能は setting の feature_… を使う',
             ] : []),
         ];

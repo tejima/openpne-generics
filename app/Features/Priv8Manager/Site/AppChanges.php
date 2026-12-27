@@ -9,6 +9,15 @@ use App\Features\Priv8Site\SiteValues;
 /** priv8: 管理人への「Map を外して」「Stock を入れて」（manager-apps）。変更の形は ['kind' => 'app', 'value' => 呼び名, 'app' => 印, 'on' => bool] */
 final class AppChanges
 {
+    /** 初めて入れる人への紹介（2026-12-27。名前だけ出されても、何のアプリか分からない） */
+    private const ABOUT = [
+        'flow' => 'チャットのように、いまの話をどんどん書けます',
+        'stock' => 'ウィキペディアのような見た目で、長く残したい文章をみんなで書けます',
+        'map' => '地図や会場図に、みんなで印や付箋を付けられます',
+        'form' => 'アンケートや申し込みを作って、答えを集められます',
+        'ticket' => '催しの参加の受付と、定員の管理ができます',
+    ];
+
     public function __construct(private readonly SiteApps $apps) {}
 
     public static function enabled(): bool
@@ -71,7 +80,7 @@ final class AppChanges
     public static function line(array $change): string
     {
         return 'アプリ：'.$change['value'].match (true) {
-            $change['on'] => ' を入れる（前に使っていたなら、中身もそのまま戻ります）',
+            $change['on'] => ' を入れる。'.self::ABOUT[$change['app']].'（前に使っていたなら、中身もそのまま戻ります）',
             $change['app'] === 'flow' => ' を外す（メニューから消えます。書き込みは残り、この会話はこのまま開けます）',
             default => ' を外す（みんなの画面から消えて、開けなくなります。中身は消えず、入れ直せば戻ります）',
         };

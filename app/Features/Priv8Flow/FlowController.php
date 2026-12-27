@@ -11,6 +11,7 @@ use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Priv8GroupIcon\GroupIcon;
 use App\Features\Priv8Kit\KitMoments;
 use App\Features\Priv8Manager\ManagerRoom;
+use App\Features\Priv8Manager\OwnerRoom;
 use App\Features\Priv8Manager\Reader\LocalReader;
 use App\Features\Priv8Manager\Welcome\WelcomeTour;
 use App\Features\Priv8MemberNames\MemberNames;
@@ -72,6 +73,8 @@ class FlowController extends Controller
         $isPrivate = $private !== null && $private->is($group);
         // 管理人に頼む場所（manager-room）。プライベートチャンネルよりも上に、いつも同じ所に出す
         $managerRoom = app(ManagerRoom::class)->ensure($member);
+        // オーナーと管理人だけの管理人室（manager-owner-room）。その 2 人にだけ、管理人室の下に出す
+        $ownerRoom = app(OwnerRoom::class)->visit($member);
         // お知らせの通知・メールのリンク（?m=）から開いたら、そのお知らせを読んだことにする
         if (is_numeric($request->query('m'))) {
             FlowAnnouncements::markReadByMessage($member, (int) $request->query('m'));
@@ -93,6 +96,7 @@ class FlowController extends Controller
             'privateChannel' => $private === null ? null : ['id' => (int) $private->getKey(), 'name' => $private->name, 'emoji' => PrivateChannels::ICON, 'imageUrl' => null],
             'managerRoom' => $managerRoom === null ? null : ['id' => (int) $managerRoom->getKey(), 'name' => $managerRoom->name, 'emoji' => GroupIcon::of((int) $managerRoom->getKey()), 'imageUrl' => null,
                 'picture' => GroupIcon::usesPicture((int) $managerRoom->getKey()) ? $managerRoom->image?->thumbnailUrl(120, 120, square: true) : null],
+            'ownerRoom' => $ownerRoom === null ? null : ['id' => (int) $ownerRoom->getKey(), 'name' => $ownerRoom->name, 'emoji' => GroupIcon::of((int) $ownerRoom->getKey()), 'imageUrl' => null],
             // 最初の案内（manager-welcome）を、はじめから受けるボタン
             'canWelcome' => $managerRoom !== null && $managerRoom->is($group) && WelcomeTour::enabled() && SiteAdmin::is($member),
             // 画像の差し替えを頼めない形（manager-local）では、画像の例を出さない
@@ -228,7 +232,7 @@ class FlowController extends Controller
         return [
             'canArrange' => true,
             'arrangeable' => Inertia::optional(fn () => self::sections(FlowLayout::arrange(
-                Group::query()->with('image')->orderBy('id')->get()->reject(fn (Group $g) => $g->is(PrivateChannels::of($member)) || ManagerRoom::is($g))->values(),
+                Group::query()->with('image')->orderBy('id')->get()->reject(fn (Group $g) => $g->is(PrivateChannels::of($member)) || ManagerRoom::takes($g))->values(),
                 keepEmpty: true,
             ))),
         ];
@@ -287,7 +291,7 @@ class FlowController extends Controller
     /** 一覧に並べるグループ（いちばん上に別に出すものを除く） */
     private function listed(Member $member, ?Group $private): Collection
     {
-        return $this->groupsOf($member, $private)->reject(fn (Group $g): bool => ManagerRoom::is($g))->values();
+        return $this->groupsOf($member, $private)->reject(fn (Group $g): bool => ManagerRoom::takes($g))->values();
     }
 
     private function member(Request $request): Member

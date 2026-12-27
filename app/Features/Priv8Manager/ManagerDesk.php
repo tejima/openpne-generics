@@ -144,14 +144,14 @@ class ManagerDesk
                 return;
             }
             $text = AskReader::calling((string) $message->body);
-            if (ManagerRoom::enabled() && ! ManagerRoom::is($group)) {
+            if (ManagerRoom::enabled() && ! ManagerRoom::takes($group)) {
                 if ($text !== null && ! $answered) {
                     $this->lead($group, $message, $event->author);
                 }
 
                 return;
             }
-            if (ManagerRoom::is($group)) {
+            if (ManagerRoom::takes($group)) {
                 if (! $answered && ($text !== null || $this->forManager($message))) {
                     $this->think($group, $message, $event->author);
                 }
@@ -339,7 +339,7 @@ class ManagerDesk
             return;
         }
         $changes = $powers === [] ? AskReader::read($text, CarbonImmutable::now()) : $powers;
-        $room = $powers === [] && (ManagerPower::on() || ManagerRoom::is($group)) ? PowerReader::room($text) : null;
+        $room = $powers === [] && (ManagerPower::on() || ManagerRoom::takes($group)) ? PowerReader::room($text) : null;
         if ($room !== null && ! $room->is($group)) {
             // 「写真グループの名前を…」のように、ほかのグループのこと
             $changes = array_map(fn (array $c): array => $c['kind'] === 'create' ? $c : $c + ['room' => (int) $room->getKey()], $changes);
@@ -487,7 +487,7 @@ class ManagerDesk
             }
             $links = implode('', array_map(fn (array $c): string => $c['kind'] === 'create' ? "\n".route('priv8.flow.show', $c['id']) : '', $done));
             $deciders = array_column($this->deciders($group, $done, (int) $requester->getKey()), 'id');
-            $result = $this->ask($manager, $group, "変えました。違ったら、いつでも戻せます。{$links}", [self::UNDO], $deciders, $reply);
+            $result = $this->ask($manager, $group, "了解です、変えました。違ったら、いつでも戻せます。{$links}", [self::UNDO], $deciders, $reply);
             $ask->update(['result_message_id' => $result->getKey()]);
 
             return;

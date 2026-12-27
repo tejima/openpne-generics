@@ -55,6 +55,12 @@ final class ManagerRoom
         return (int) $group->getKey() === self::id();
     }
 
+    /** 書いたことが、そのまま頼みになる場所か（みんなの管理人室と、オーナーと管理人だけの管理人室） */
+    public static function takes(Group $group): bool
+    {
+        return self::is($group) || (int) $group->getKey() === OwnerRoom::id();
+    }
+
     /** 管理人室。無ければ作る。いま開いた人が入っていなければ入れる */
     public function ensure(?Member $member = null): ?Group
     {
@@ -127,7 +133,7 @@ final class ManagerRoom
      */
     public static function aimless(Group $group, array $changes): bool
     {
-        if (! self::is($group)) {
+        if (! self::takes($group)) {
             return false;
         }
         $id = (int) $group->getKey();

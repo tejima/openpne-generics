@@ -63,7 +63,7 @@ class ProposeChangeTool extends TalkTool
         if ($group === null || $asked?->author === null || ! GroupTalkAccess::canPost($group, $member)) {
             return $this->refused();
         }
-        if (ManagerRoom::enabled() && ! ManagerRoom::is($group)) {
+        if (ManagerRoom::enabled() && ! ManagerRoom::takes($group)) {
             return Response::error('Changes are taken only in the manager\'s room (group_id '.(ManagerRoom::id() ?? 'not made yet').'). Tell the person to ask there.');
         }
         $target = isset($data['target_group_id']) && (int) $data['target_group_id'] !== (int) $group->getKey() ? (int) $data['target_group_id'] : null;
@@ -103,7 +103,8 @@ class ProposeChangeTool extends TalkTool
             throw new ManagerRefused((string) $checked->errors()->first());
         }
 
-        return ['kind' => $c['kind'], 'value' => Str::trim($c['value'])] + ($c['kind'] === 'event' ? ['at' => $c['starts_at'], 'minutes' => (int) ($c['minutes'] ?? 60)] : []);
+        return ['kind' => $c['kind'], 'value' => Str::trim($c['value'])] + ($c['kind'] === 'event' ? ['at' => $c['starts_at'], 'minutes' => (int) ($c['minutes'] ?? 60)] : [])
+            + ($c['kind'] === 'create' && ($c['secret'] ?? false) === true ? ['secret' => true] : []);
     }
 
     /**

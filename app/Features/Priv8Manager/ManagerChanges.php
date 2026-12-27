@@ -16,6 +16,7 @@ use App\Features\Priv8Manager\Power\PowerActs;
 use App\Features\Priv8Manager\Site\AppChanges;
 use App\Features\Priv8Manager\Site\PictureChanges;
 use App\Features\Priv8Manager\Welcome\WelcomeFriends;
+use App\Features\Priv8SecretRoom\SecretRooms;
 use App\Features\Priv8SiteAdminMembers\SiteAdmin;
 use App\Models\Group;
 use App\Models\GroupMessage;
@@ -85,6 +86,7 @@ final class ManagerChanges
     /** できないなら、そのわけ */
     public static function problem(Group $group, array $change): ?string
     {
+        $here = $group;
         $group = self::room($group, $change);
         $value = (string) $change['value'];
         if ($change['kind'] === 'power') {
@@ -103,6 +105,9 @@ final class ManagerChanges
 
         return match (true) {
             $change['kind'] === 'look' && ! Look::enabled() => 'いまは、見た目を変えられません。',
+            ($change['secret'] ?? false) && ! SecretRooms::enabled() => 'いまは、隠した部屋を作れません。',
+            // 全員が読む所で受けると、作る前から名前が知られてしまう
+            ($change['secret'] ?? false) && ! SecretRooms::closed((int) $here->getKey()) => 'ここはみんなが読むので、隠した部屋は作れません。オーナーと管理人だけの「'.OwnerRoom::NAME.'」（🗝️）で、オーナーが頼んでください。',
             $value === '' => self::LABEL[$change['kind']].'の中身がありません。',
             in_array($change['kind'], ['name', 'create'], true) && mb_strlen($value) > 64 => 'グループの名前は64文字までです。',
             in_array($change['kind'], ['name', 'create', 'category'], true) && Priv8Emoji::has($value) => '名前に絵文字は使えません。',
@@ -146,6 +151,10 @@ final class ManagerChanges
         }
         $from = array_key_exists('from', $change) ? $change['from'] : self::current($group, $change);
         $label = (isset($change['room']) ? "「{$group->name}」の" : '').self::LABEL[$change['kind']].'：';
+
+        if ($change['secret'] ?? false) {
+            return '隠した部屋：'.$change['value'].'（入っていない人には、名前も中身も見えません）';
+        }
 
         return match ($change['kind']) {
             'event' => $label.self::when($change).'　'.$change['value'],
@@ -221,7 +230,7 @@ final class ManagerChanges
                 $change['id'] = (int) app(WelcomeFriends::class)->invite($change['key'], $context->requestedBy)->getKey();
                 break;
             case 'create':
-                $result = $this->groups->create($context, $value, $context->requestedBy, members: [$manager])[0];
+                $result = $this->groups->create($context, $value, $context->requestedBy, members: [$manager], secret: $change['secret'] ?? false)[0];
                 if (! $result->ok()) {
                     throw new ManagerRefused($result->message);
                 }

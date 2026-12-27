@@ -15,6 +15,9 @@ final class AskReader
 {
     private const ZONE = 'Asia/Tokyo';
 
+    /** 隠した部屋（SecretRooms）の頼み方 */
+    private const SECRET = '(?:隠した|隠し|かくした|秘密の|ひみつの|内緒の|ないしょの)';
+
     private const TO = '(?:に|へ)\s*(?:して|変え|変更|直し|改名|替え|かえ|しよう|したい|してほしい|お願い|$)';
 
     /** 管理人あてなら、呼びかけを除いた中身（呼んだだけなら空文字）。管理人あてでなければ null */
@@ -45,7 +48,11 @@ final class AskReader
         $q = '[「『"“](?<v>[^」』"”]+)[」』"”]';
 
         // 新しいグループ（ほかの読み取りより先に、その部分を除く）
-        if (preg_match('/'.$q.'\s*(?:という|っていう|って|の)?\s*(?:名前の)?\s*(?:新しい)?\s*(?:グループ|チャンネル|部屋|場所)\s*を?\s*(?:作|つく|立て|ひら|開)/u', $text, $m)
+        if (preg_match('/'.$q.'\s*(?:という|っていう|って|の)?\s*(?:名前の)?\s*(?:新しい)?\s*'.self::SECRET.'\s*(?:グループ|チャンネル|部屋|場所)\s*を?\s*(?:作|つく|立て|ひら|開)/u', $text, $m) === 1
+            || preg_match('/'.self::SECRET.'\s*(?:グループ|チャンネル|部屋)\s*'.$q.'\s*を\s*(?:作|つく|立て|ひら|開)/u', $text, $m) === 1) {
+            $changes[] = ['kind' => 'create', 'value' => Str::trim($m['v']), 'secret' => true];
+            $text = str_replace($m[0], '', $text);
+        } elseif (preg_match('/'.$q.'\s*(?:という|っていう|って|の)?\s*(?:名前の)?\s*(?:新しい)?\s*(?:グループ|チャンネル|部屋|場所)\s*を?\s*(?:作|つく|立て|ひら|開)/u', $text, $m)
             || preg_match('/(?:グループ|チャンネル|部屋)\s*'.$q.'\s*を\s*(?:作|つく|立て|ひら|開)/u', $text, $m)) {
             $changes[] = ['kind' => 'create', 'value' => Str::trim($m['v'])];
             $text = str_replace($m[0], '', $text);

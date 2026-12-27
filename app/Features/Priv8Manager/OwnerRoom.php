@@ -2,14 +2,18 @@
 
 namespace App\Features\Priv8Manager;
 
+use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\Priv8AiManager\GroupOperation;
 use App\Features\Priv8AiManager\GroupOperator;
 use App\Features\Priv8AiManager\OperationContext;
 use App\Features\Priv8GroupIcon\GroupIcon;
+use App\Features\Priv8Manager\Reader\LocalReader;
 use App\Features\Priv8SecretRoom\SecretRooms;
 use App\Features\Priv8Site\SiteValues;
+use App\Features\Priv8SiteAdminMembers\SiteAdmin;
 use App\Models\Group;
 use App\Models\Member;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -29,7 +33,11 @@ final class OwnerRoom
     /** はじめの版の名前。前に作った部屋は rename で今の名前にする */
     private const BEFORE = 'オーナーの部屋';
 
-    public function __construct(private readonly GroupOperator $groups) {}
+    private const HELLO = "オーナーだけの管理人室を用意しました。ここに入っているのは、あなたと私の 2 人だけです。ほかのメンバーには、この部屋があることも見えません。\n\n"
+        ."まだみんなに言えない相談や、名前を知られたくない部屋づくりは、ここに書いてください。\n\n・「幹事の相談」という隠した部屋を作って\n・背景を青にして\n\n"
+        .'みんなに見えてもいい頼みは、これまでどおり 🛎️ の管理人室でも受けます。';
+
+    public function __construct(private readonly GroupOperator $groups, private readonly CreateGroupMessage $post) {}
 
     public static function enabled(): bool
     {
@@ -66,6 +74,36 @@ final class OwnerRoom
     private static function stored(): string
     {
         return self::NAME.'-'.Str::lower(Str::random(20));
+    }
+
+    /**
+     * Flow を開いた人に見せる、オーナーの部屋。オーナー（いちばん古い、SNS の管理者）が開いたとき、無ければ作って、だれが読む所かを言う。
+     * ほかの人には null。トピックで話す形（manager-local）では、最初の相談を始めるとき（ManagerTopic）に作るので、ここでは作らない
+     */
+    public function visit(Member $member): ?Group
+    {
+        if (self::id() !== null && ($room = Group::query()->find(self::id())) !== null) {
+            return $room; // 入っていない人には見つからない
+        }
+        if (! self::enabled() || LocalReader::enabled() || ! SiteAdmin::is($member)) {
+            return null;
+        }
+        $first = Member::query()->whereNull('owner_member_id')->where('is_login_rejected', false)->orderBy('id')->get()->first(fn (Member $m): bool => SiteAdmin::is($m));
+        $manager = $member->is($first) ? app(ManagerDesk::class)->manager() : null;
+        if ($manager === null) {
+            return null;
+        }
+
+        return Cache::lock('priv8:owner-room', 30)->block(10, function () use ($member, $manager): ?Group {
+            app()->forgetInstance(SiteValues::class); // 待っている間に、別の画面が作ったかもしれない
+            $before = self::id();
+            $room = $this->ensure($member, $manager);
+            if ($room !== null && (int) $room->getKey() !== $before) {
+                ($this->post)($manager, $room, self::HELLO);
+            }
+
+            return $room;
+        });
     }
 
     /** オーナーの部屋。無ければ作る（消されていたら、作り直す） */

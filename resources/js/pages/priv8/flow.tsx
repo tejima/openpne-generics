@@ -103,6 +103,8 @@ interface FlowProps extends PageProps {
     privateChannel?: FlowSection['groups'][number] | null;
     /** 管理人に頼む部屋（manager-room）。設定がオフなら null */
     managerRoom?: FlowSection['groups'][number] | null;
+    /** オーナーと管理人だけの管理人室（manager-owner-room）。ほかの人には null */
+    ownerRoom?: FlowSection['groups'][number] | null;
     /** 最初の案内（manager-welcome）を、はじめから受けられる */
     canWelcome?: boolean;
     managerPlain?: boolean;
@@ -137,7 +139,7 @@ const POLL_MS = 4000;
 const UNREAD_POLL_MS = 15_000;
 
 export default function Flow() {
-    const { sections, canArrange, current, members, me, reactionVocabulary, name, channelUnread, unreadSnapshot, focus, mutedChannels, silencedChannels, privateChannel, managerRoom } = usePage<FlowProps>().props;
+    const { sections, canArrange, current, members, me, reactionVocabulary, name, channelUnread, unreadSnapshot, focus, mutedChannels, silencedChannels, privateChannel, managerRoom, ownerRoom } = usePage<FlowProps>().props;
     // 通知の設定（チャンネル名の右クリック・長押し、上の帯のベルで開く）。押してすぐ見た目を変え、あとで読み直す
     const [notifyMenu, setNotifyMenu] = useState<NotifyMenuAt | null>(null);
     // 通知の設定（Discord と同じ3段。'nothing' は返信・メンションも止める、priv8-flow-notify-more）
@@ -193,7 +195,7 @@ export default function Flow() {
     };
     // Ctrl+K のチャンネルへ飛ぶ小窓（polish-flow-keys）
     const [switcherOpen, setSwitcherOpen] = useState(false);
-    const channels = [...(managerRoom ? [managerRoom] : []), ...(privateChannel ? [privateChannel] : []), ...sections.flatMap((s) => s.groups)];
+    const channels = [...(managerRoom ? [managerRoom] : []), ...(ownerRoom ? [ownerRoom] : []), ...(privateChannel ? [privateChannel] : []), ...sections.flatMap((s) => s.groups)];
     useChannelKeys(channels.map((g) => g.id), current?.id ?? null, channelUnread ?? [], () => setSwitcherOpen(true));
     // 画面いっぱいに出すので、ページのスクロールバーの場所を空けない（app.css の scrollbar-gutter）
     useEffect(() => {
@@ -206,7 +208,7 @@ export default function Flow() {
             {/* 別のタブにいても気づけるよう、未読の数をタブの題に出す（polish-flow-draft） */}
             <Head title={`${titlePrefix(channelUnread ?? [], current?.id ?? null)}${current ? `#${current.name}` : 'Flow'}`} />
             {switcherOpen && <ChannelSwitcher channels={channels} onClose={() => setSwitcherOpen(false)} />}
-            <ChannelSidebar siteName={name} managerRoom={managerRoom ?? null} privateChannel={privateChannel ?? null} sections={sections} canArrange={canArrange} unread={channelUnread ?? []} current={current} me={me} members={current ? members : []} open={channelsOpen} onClose={() => setChannelsOpen(false)} isMuted={isMuted} isSilenced={(id) => levelOf(id) === 'nothing'} onMenu={setNotifyMenu} />
+            <ChannelSidebar siteName={name} managerRoom={managerRoom ?? null} ownerRoom={ownerRoom ?? null} privateChannel={privateChannel ?? null} sections={sections} canArrange={canArrange} unread={channelUnread ?? []} current={current} me={me} members={current ? members : []} open={channelsOpen} onClose={() => setChannelsOpen(false)} isMuted={isMuted} isSilenced={(id) => levelOf(id) === 'nothing'} onMenu={setNotifyMenu} />
             {notifyMenu && <NotifyMenu at={notifyMenu} level={levelOf(notifyMenu.id)} onPick={(level) => void setLevel(notifyMenu.id, level)} onClose={() => setNotifyMenu(null)} />}
             {current ? (
                 <>
@@ -409,6 +411,7 @@ function Avatar({ member, size }: { member: MemberRef | null; size: 'xs' | 'sm' 
 function ChannelSidebar({
     siteName,
     managerRoom,
+    ownerRoom,
     privateChannel,
     sections,
     canArrange,
@@ -424,6 +427,7 @@ function ChannelSidebar({
 }: {
     siteName: string;
     managerRoom: FlowSection['groups'][number] | null;
+    ownerRoom: FlowSection['groups'][number] | null;
     privateChannel: FlowSection['groups'][number] | null;
     sections: FlowSection[];
     canArrange: boolean;
@@ -545,9 +549,10 @@ function ChannelSidebar({
                 ) : (
                     // チャットを開いているときは、チャンネル一覧はペインの半分ほどまで。残りはスクロールで見る（priv8-flow-left-pane）
                     <nav aria-label="チャンネル一覧" className={`${showMembers ? 'max-h-[45%] shrink-0' : 'flex-1'} overflow-y-auto px-2 py-4`}>
-                        {(managerRoom || privateChannel) && (
+                        {(managerRoom || ownerRoom || privateChannel) && (
                             <div className="mb-4">
                                 {managerRoom && channel(managerRoom)}
+                                {ownerRoom && channel(ownerRoom)}
                                 {privateChannel && channel(privateChannel)}
                             </div>
                         )}
@@ -717,8 +722,8 @@ function MessagePane({
     muted: boolean;
     onNotifyMenu: (x: number, y: number) => void;
 }) {
-    const { me, timeSlots, kitMoments, announcements, managerRoom, canWelcome, managerPlain } = usePage<FlowProps>().props;
-    const inManagerRoom = managerRoom?.id === group.id;
+    const { me, timeSlots, kitMoments, announcements, managerRoom, ownerRoom, canWelcome, managerPlain } = usePage<FlowProps>().props;
+    const inManagerRoom = managerRoom?.id === group.id || ownerRoom?.id === group.id;
     const [messages, setMessages] = useState<FlowMessage[]>([]);
     const [hasOlder, setHasOlder] = useState(false);
     const hasOlderRef = useRef(false);
