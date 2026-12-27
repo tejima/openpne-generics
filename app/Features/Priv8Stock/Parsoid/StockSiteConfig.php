@@ -3,9 +3,12 @@
 namespace App\Features\Priv8Stock\Parsoid;
 
 use App\Features\Priv8Stock\StockTitle;
+use Illuminate\Support\Facades\File;
 use Psr\Log\NullLogger;
+use ReflectionClass;
 use Wikimedia\Parsoid\Core\LinkTarget;
 use Wikimedia\Parsoid\Mocks\MockSiteConfig;
+use Wikimedia\Parsoid\Parsoid;
 use Wikimedia\Parsoid\Utils\ConfigUtils;
 use Wikimedia\Parsoid\Utils\Title;
 
@@ -31,34 +34,28 @@ class StockSiteConfig extends MockSiteConfig
     }
 
     /**
-     * 画像の指定（[[ファイル:X|サムネイル|右|200ピクセル]]）。MediaWiki 日本語版の別名（MediaWiki の siteinfo と同じ）。
+     * 画像の指定（[[ファイル:X|サムネイル|右|200ピクセル]]）の、名前 => 日本語版の書き方。$1 を含むものは値を取る指定。
      * Mock は英語の一部（thumb・right など）しか持たず、「サムネイル」「中央」「upright」が説明文として扱われ、画像が原寸のまま出ていた。
-     * $1 を含むものは値を取る指定（getParameterizedAliasMatcher）。
+     * 一覧は MediaWiki のもの（GPL）なので、ここには写さず、Composer が入れる Parsoid に付いてくる日本語版の設定から読む。
+     *
+     * @return array<string, list<string>>
      */
-    private const IMAGE_WORDS = [
-        'img_alt' => ['代替文=$1', 'alt=$1'],
-        'img_baseline' => ['ベースライン', '下線', 'baseline'],
-        'img_border' => ['境界', 'ボーダー', 'border'],
-        'img_bottom' => ['下端', 'bottom'],
-        'img_center' => ['中央', 'center', 'centre'],
-        'img_framed' => ['フレーム', 'frame', 'framed', 'enframed'],
-        'img_frameless' => ['フレームなし', 'frameless'],
-        'img_left' => ['左', 'left'],
-        'img_link' => ['リンク=$1', 'link=$1'],
-        'img_manualthumb' => ['代替画像=$1', 'サムネイル=$1', 'thumbnail=$1', 'thumb=$1'],
-        'img_middle' => ['中心', 'middle'],
-        'img_none' => ['なし', '無し', 'none'],
-        'img_page' => ['ページ=$1', 'ページ $1', 'page=$1', 'page $1'],
-        'img_right' => ['右', 'right'],
-        'img_sub' => ['下付き', 'sub'],
-        'img_super' => ['上付き', 'super', 'sup'],
-        'img_text_bottom' => ['文下端', 'text-bottom'],
-        'img_text_top' => ['文上端', 'text-top'],
-        'img_thumbnail' => ['サムネイル', 'thumb', 'thumbnail'],
-        'img_top' => ['上端', 'top'],
-        'img_upright' => ['右上', 'upright', 'upright=$1', 'upright $1'],
-        'img_width' => ['$1ピクセル', '$1px'],
-    ];
+    private static function imageWords(): array
+    {
+        static $words = null;
+        if ($words === null) {
+            $file = dirname((string) (new ReflectionClass(Parsoid::class))->getFileName(), 2).'/baseconfig/jawiki.json';
+            $site = File::json($file, JSON_THROW_ON_ERROR);
+            $words = [];
+            foreach ($site['query']['magicwords'] as $word) {
+                if (str_starts_with($word['name'], 'img_')) {
+                    $words[$word['name']] = $word['aliases'];
+                }
+            }
+        }
+
+        return $words;
+    }
 
     /** 大きさを書かないサムネイルの幅（MediaWiki 1.40 からの既定で、取り込み元も 300px） */
     public function widthOption(): int
@@ -69,7 +66,7 @@ class StockSiteConfig extends MockSiteConfig
     protected function getMagicWords(): array
     {
         $words = parent::getMagicWords();
-        foreach (self::IMAGE_WORDS as $name => $aliases) {
+        foreach (self::imageWords() as $name => $aliases) {
             $plain = array_values(array_filter($aliases, fn (string $a) => ! str_contains($a, '$1')));
             if ($plain !== []) {
                 $words[$name] = [1, ...$plain];
@@ -83,7 +80,7 @@ class StockSiteConfig extends MockSiteConfig
     {
         $fallback = parent::getParameterizedAliasMatcher($words);
         $regexes = [];
-        foreach (self::IMAGE_WORDS as $name => $aliases) {
+        foreach (self::imageWords() as $name => $aliases) {
             $param = array_filter($aliases, fn (string $a) => str_contains($a, '$1'));
             if ($param !== [] && in_array($name, $words, true)) {
                 $regexes[$name] = '/^(?:'.implode('|', array_map(fn (string $a) => str_replace('\$1', '(.*?)', preg_quote($a, '/')), $param)).')$/uS';
@@ -91,16 +88,10 @@ class StockSiteConfig extends MockSiteConfig
         }
 
         return static function (string $text) use ($regexes, $fallback) {
-            foreach ($regexes as $name => $re) {
-                if (preg_match($re, $text, $m) === 1) {
-                    unset($m[0]);
-                    foreach ($m as $v) {
-                        if ($v !== '') {
-                            return ['k' => $name, 'v' => $v];
-                        }
-                    }
-
-                    return ['k' => $name, 'v' => ''];
+            foreach ($regexes as $name => $regex) {
+                if (preg_match($regex, $text, $found) === 1) {
+                    // 書き方が複数あれば、当たった組のほかは空になる
+                    return ['k' => $name, 'v' => implode('', array_slice($found, 1))];
                 }
             }
 

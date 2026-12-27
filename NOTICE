@@ -163,7 +163,8 @@ Stock renders its text with Parsoid (wikimedia/parsoid) and the Wikimedia
 libraries it needs, which Composer installs separately. They are licensed
 under the GNU General Public License, version 2 or later. Whoever
 distributes a copy that includes the vendor directory has to meet those
-terms for the copy as a whole.
+terms for the copy as a whole. The release workflow, whose archives include
+that directory, is stopped for this reason.
 
 The names of services and AI models that this software connects to or lists
 (for example in resources/priv8/house/residents.json) are trademarks of their

@@ -122,7 +122,7 @@ function StockHeader({ stock }: { stock: StockShared }) {
             <div className="stock-header-menu">
                 <button type="button" className="stock-menu-button" aria-label="メインメニュー" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
                     <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden>
-                        <path d="M1 3v2h18V3zm0 8h18V9H1zm0 6h18v-2H1z" fill="currentColor" />
+                        <path d="M2.5 5h15M2.5 10h15M2.5 15h15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
                     </svg>
                 </button>
                 {menu && (

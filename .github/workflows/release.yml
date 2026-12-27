@@ -42,6 +42,12 @@ jobs:
       baseline: ${{ steps.check.outputs.baseline }}
       baseline_sha: ${{ steps.check.outputs.baseline_sha }}
     steps:
+      # priv8: the archives carry vendor/, and with it Parsoid (GPL-2.0-or-later), so they cannot go out
+      # as Apache-2.0 alone (NOTICE). Remove this step only once the archives meet the GPL's terms.
+      - name: Refuse to build archives that carry GPL libraries
+        run: |
+          echo "::error::the release archives would include GPL libraries (vendor/wikimedia); see NOTICE"
+          exit 1
       # A run started from another ref would bring that ref's copy of this workflow and of the validation.
       - name: Refuse a run started from another branch
         if: github.ref != 'refs/heads/main'
