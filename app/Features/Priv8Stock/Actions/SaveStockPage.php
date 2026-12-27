@@ -5,6 +5,7 @@ namespace App\Features\Priv8Stock\Actions;
 use App\Features\Priv8Kit\KitMentions;
 use App\Features\Priv8Stock\StockAccess;
 use App\Features\Priv8Stock\StockPage;
+use App\Features\Priv8Stock\StockPublicList;
 use App\Features\Priv8Stock\StockRevision;
 use App\Features\Priv8Stock\StockTitle;
 use App\Features\Priv8Stock\StockWatches;
@@ -18,26 +19,29 @@ use Illuminate\Validation\ValidationException;
  *
  * - ページが無ければ作る（空の本文では作らない）
  * - 編集を始めたときの版（baseRevisionId）がもう最新でなければ編集競合（本文が同じなら競合にしない）
- * - 本文も公開範囲も変わっていなければ版を作らない（MediaWiki と同じ）
+ * - 本文が変わっていなければ版を作らない（MediaWiki と同じ）
+ * - 「公開ページの一覧」の保存で新しく公開になるページがあれば、その名前を確かめていないかぎり断る（版を戻したときも。StockPublicList）
  */
 class SaveStockPage
 {
-    public function save(Member $member, string $title, string $content, string $summary, ?int $baseRevisionId, ?string $scope): StockPage
+    /** @param list<string> $confirmPublish 「公開ページの一覧」の保存で、新しく公開になると分かって保存するページの題 */
+    public function save(Member $member, string $title, string $content, string $summary, ?int $baseRevisionId, array $confirmPublish = []): StockPage
     {
-        return DB::transaction(function () use ($member, $title, $content, $summary, $baseRevisionId, $scope) {
+        return DB::transaction(function () use ($member, $title, $content, $summary, $baseRevisionId, $confirmPublish) {
             $page = StockPage::query()->where('title', $title)->lockForUpdate()->first();
 
             if ($page === null) {
                 if (trim($content) === '') {
                     throw ValidationException::withMessages(['content' => '空のページは作れません。本文を書いてください。']);
                 }
+                $this->confirmPublish($title, '', $content, $confirmPublish);
                 $page = StockPage::query()->create([
                     'title' => $title,
-                    'scope' => $scope ?? StockPage::SCOPE_MEMBERS,
                     'content' => $content,
                     'created_by' => $member->getKey(),
                 ]);
                 $this->addRevision($page, null, $member, $content, $summary);
+                StockPublicList::forget($member, $title);
 
                 return $page;
             }
@@ -49,20 +53,29 @@ class SaveStockPage
                 ]);
             }
 
-            $scope ??= $page->scope;
-            if ($page->content === $content && $page->scope === $scope) {
+            if ($page->content === $content) {
                 return $page;
             }
-            if ($page->scope !== $scope) {
-                $page->scope = $scope;
-                if ($summary === '' && $page->content === $content) {
-                    $summary = $scope === StockPage::SCOPE_PUBLIC ? '公開範囲を「全体公開」にしました' : '公開範囲を「SNS の参加者だけ」にしました';
-                }
-            }
+            $this->confirmPublish($title, (string) $page->content, $content, $confirmPublish);
             $this->addRevision($page, $page->latest_revision_id, $member, $content, $summary);
 
             return $page;
         });
+    }
+
+    /** @param list<string> $confirmed */
+    private function confirmPublish(string $title, string $before, string $after, array $confirmed): void
+    {
+        if (! StockPublicList::isList($title)) {
+            return;
+        }
+        $new = array_diff(StockPublicList::pages($after), StockPublicList::pages($before), $confirmed);
+        if ($new !== []) {
+            throw ValidationException::withMessages([
+                'publish' => 'まだ保存していません。保存すると、次のページがログインしていない人にも読めるようになります: '.implode('、', $new),
+                'publishTitles' => implode('|', $new),
+            ]);
+        }
     }
 
     private function addRevision(StockPage $page, ?int $parentId, Member $member, string $content, string $summary): StockRevision

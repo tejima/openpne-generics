@@ -10,8 +10,8 @@ import type { PageProps } from '@/types';
 export default function StockPageView() {
     const date = useStockDate();
     const { stock, page, html, toc, oldRevision, lastEdited, categories, categoryMembers, file, redirectedFrom, redirectTo } = usePage<PageProps & StockPageProps>().props;
-    // 見たまま編集（今の版の、本文のあるページだけ。転送のページ・古い版・画像だけのページはソースの編集）
-    const visual = useVisualEdit({ page, html, enabled: stock.canEdit && page.exists && !oldRevision && !redirectTo });
+    // 見たまま編集（今の版の、本文のあるページだけ。転送のページ・古い版・画像だけのページと、確かめてから保存する「公開ページの一覧」はソースの編集）
+    const visual = useVisualEdit({ page, html, enabled: stock.canEdit && page.exists && !oldRevision && !redirectTo && !page.isPublicList });
 
     return (
         <StockShell

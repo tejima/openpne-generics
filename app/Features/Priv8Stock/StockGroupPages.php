@@ -113,7 +113,7 @@ class StockGroupPages
         }
         $from = self::titleFor($oldName);
         $to = self::titleFor((string) $group->name);
-        if ($from === null || $to === null || $from === $to) {
+        if ($from === null || $to === null || $from === $to || StockPublicList::isList($from) || StockPublicList::isList($to)) {
             return;
         }
         $page = StockPage::query()->where('title', $from)->first();

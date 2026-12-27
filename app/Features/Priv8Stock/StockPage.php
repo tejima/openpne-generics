@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property string $title
- * @property string $scope
+ * @property string $scope 使っていない（公開は StockPublicList が決める。前の版のコードのために列だけ残す）
  * @property string $content
  * @property int|null $latest_revision_id
  * @property int|null $created_by
@@ -24,14 +24,6 @@ use Illuminate\Support\Carbon;
 class StockPage extends Model
 {
     use StoresTimesInUtc;
-
-    /** ログインしていない人も読める */
-    public const SCOPE_PUBLIC = 'public';
-
-    /** SNS の参加者（ログインしたメンバー）だけ */
-    public const SCOPE_MEMBERS = 'members';
-
-    public const SCOPES = [self::SCOPE_PUBLIC, self::SCOPE_MEMBERS];
 
     protected $table = 'priv8_wiki_pages';
 

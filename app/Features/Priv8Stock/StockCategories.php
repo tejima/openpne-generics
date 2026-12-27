@@ -43,7 +43,7 @@ final class StockCategories
             ->where(fn ($w) => SearchCollation::orWhereContains(SearchCollation::whereContains($w, 'content', 'Category:'), 'content', 'カテゴリ:'))
             ->orderBy('title')->orderBy('id');
         if (! $membersVisible) {
-            $query->where('scope', StockPage::SCOPE_PUBLIC);
+            $query->whereIn('id', array_keys(StockPublicList::pages()));
         }
 
         return $query->get(['id', 'title', 'content'])

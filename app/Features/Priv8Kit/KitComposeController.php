@@ -146,7 +146,7 @@ class KitComposeController extends Controller
             throw ValidationException::withMessages(['title' => '同じ名前のページがもうあります。戻って、探して貼ってください。']);
         }
 
-        return (int) $save->save($member, $title, rtrim(str_replace(["\r\n", "\r"], "\n", $data['content'])), '', null, null)->id;
+        return (int) $save->save($member, $title, rtrim(str_replace(["\r\n", "\r"], "\n", $data['content'])), '', null)->id;
     }
 
     /** @return list<string> その場で作れる種類（設定がオンのもの） */

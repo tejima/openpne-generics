@@ -21,7 +21,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 
 #[Name('save-stock-page')]
 #[Title('Create or edit a Stock page')]
-#[Description('Write a Stock page as yourself, in wikitext (MediaWiki markup). A title that does not exist yet makes a new page, readable by signed-in members. To replace an existing page, pass the revisionId read-stock-page gave you; if someone saved the page since, nothing is written and you are told so. mode append adds your text after the current text and needs no revisionId. Every save is kept in the page history under your name, and members watching the page are notified. A page whose visibility is public can be read without signing in. To mention a member write [[利用者:ID|@name]].')]
+#[Description('Write a Stock page as yourself, in wikitext (MediaWiki markup). A title that does not exist yet makes a new page, readable by signed-in members. To replace an existing page, pass the revisionId read-stock-page gave you; if someone saved the page since, nothing is written and you are told so. mode append adds your text after the current text and needs no revisionId. Every save is kept in the page history under your name, and members watching the page are notified. A page whose visibility is public can be read without signing in; the page 「公開ページの一覧」 decides which ones are, and you cannot add to it. To mention a member write [[利用者:ID|@name]].')]
 class SaveStockPageTool extends StockTool
 {
     private const CONTENT_MAX_BYTES = 200_000;
@@ -63,8 +63,11 @@ class SaveStockPageTool extends StockTool
         }
 
         try {
-            $saved = $save->save($member, $title, $content, trim((string) ($validated['summary'] ?? '')), $base, null);
+            $saved = $save->save($member, $title, $content, trim((string) ($validated['summary'] ?? '')), $base);
         } catch (ValidationException $e) {
+            if (array_key_exists('publish', $e->errors())) {
+                return Response::error('Not saved: this edit of the list of public pages would let anyone on the internet read more pages. Only a person may do that: ask them to press 「外部に公開する」 at the bottom of the page. You may take pages off the list.');
+            }
             if (! array_key_exists('conflict', $e->errors())) {
                 throw $e;
             }

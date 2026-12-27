@@ -4,6 +4,7 @@ namespace App\Features\Priv8Stock\Actions;
 
 use App\Features\Priv8Stock\StockFile;
 use App\Features\Priv8Stock\StockPage;
+use App\Features\Priv8Stock\StockPublicList;
 use App\Features\Priv8Stock\StockRevision;
 use App\Features\Priv8Stock\StockTitle;
 use App\Files\FileUploader;
@@ -39,7 +40,7 @@ class ImportMediaWiki
      * @param  Closure(string): void  $log
      * @return array{pages: int, skipped: int, files: int, fileErrors: int}
      */
-    public function run(string $sourceUrl, Member $member, string $scope, bool $replace, bool $withFiles, Closure $log): array
+    public function run(string $sourceUrl, Member $member, bool $replace, bool $withFiles, Closure $log): array
     {
         $this->api = rtrim($sourceUrl, '/').'/api.php';
         $host = (string) parse_url($sourceUrl, PHP_URL_HOST);
@@ -81,7 +82,7 @@ class ImportMediaWiki
                     }
                     $content = (string) ($rev['slots']['main']['*'] ?? $rev['slots']['main']['content'] ?? '');
                     $summary = sprintf('%s から取り込み（元の最終更新: %s %s）', $host, Carbon::parse($rev['timestamp'])->setTimezone('Asia/Tokyo')->format('Y-m-d H:i'), $rev['user'] ?? '');
-                    $done = $this->savePage($title, $content, $summary, Carbon::parse($rev['timestamp']), $member, $scope, $replace);
+                    $done = $this->savePage($title, $content, $summary, Carbon::parse($rev['timestamp']), $member, $replace);
                     $done ? $stats['pages']++ : $stats['skipped']++;
                 }
                 $log("名前空間 {$nsId}（{$nsName}）: これまで {$stats['pages']} ページ");
@@ -91,7 +92,7 @@ class ImportMediaWiki
 
         // 元のメインページの名前は転送にする（[[Main Page]] のリンクが切れないように）
         if ($mainPage !== StockTitle::MAIN_PAGE) {
-            $this->savePage(StockTitle::normalize($mainPage), '#REDIRECT [['.StockTitle::MAIN_PAGE.']]', $host.' のメインページの名前', now(), $member, $scope, $replace);
+            $this->savePage(StockTitle::normalize($mainPage), '#REDIRECT [['.StockTitle::MAIN_PAGE.']]', $host.' のメインページの名前', now(), $member, $replace);
         }
 
         if ($withFiles) {
@@ -145,13 +146,14 @@ class ImportMediaWiki
         return StockTitle::normalize($local.':'.$rest);
     }
 
-    private function savePage(string $title, string $content, string $summary, Carbon $at, Member $member, string $scope, bool $replace): bool
+    private function savePage(string $title, string $content, string $summary, Carbon $at, Member $member, bool $replace): bool
     {
-        if (! StockTitle::isValid($title)) {
+        // 取り込んだページは全部非公開。よその Wiki に「公開ページの一覧」があっても、公開を決めさせない
+        if (! StockTitle::isValid($title) || StockPublicList::isList($title)) {
             return false;
         }
 
-        return DB::transaction(function () use ($title, $content, $summary, $at, $member, $scope, $replace) {
+        return DB::transaction(function () use ($title, $content, $summary, $at, $member, $replace) {
             $page = StockPage::query()->where('title', $title)->first();
             if ($page !== null && ! $replace) {
                 return false;
@@ -159,7 +161,6 @@ class ImportMediaWiki
             $page?->delete();
             $page = StockPage::query()->create([
                 'title' => $title,
-                'scope' => $scope,
                 'content' => $content,
                 'created_by' => $member->getKey(),
             ]);
@@ -176,6 +177,7 @@ class ImportMediaWiki
             $page->created_at = $at;
             $page->updated_at = $at;
             $page->save();
+            StockPublicList::forget($member, $title);
 
             return true;
         });

@@ -5,6 +5,7 @@ namespace App\Features\Priv8Stock\Parsoid;
 use App\Features\Priv8Stock\StockFile;
 use App\Features\Priv8Stock\StockMagic;
 use App\Features\Priv8Stock\StockPage;
+use App\Features\Priv8Stock\StockPublicList;
 use App\Features\Priv8Stock\StockRenderer;
 use App\Features\Priv8Stock\StockTitle;
 use Wikimedia\Parsoid\Config\PageConfig;
@@ -112,8 +113,8 @@ class StockDataAccess extends MockDataAccess
     {
         $prefix = StockTitle::NAMESPACE_NAMES[$title->getNamespace()] ?? null;
         $full = StockTitle::normalize(($prefix !== null ? $prefix.':' : '').$title->getText());
-        $page = StockPage::query()->where('title', $full)->first(['content', 'scope']);
-        if ($page === null || (! $this->membersVisible && $page->scope !== StockPage::SCOPE_PUBLIC)) {
+        $page = StockPage::query()->where('title', $full)->first(['id', 'content']);
+        if ($page === null || (! $this->membersVisible && ! StockPublicList::isPublic($page))) {
             return null;
         }
 

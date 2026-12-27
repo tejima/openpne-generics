@@ -16,7 +16,6 @@ import { attrText, STOCK_IMAGE_SIZES, type StockEditSource, type StockImageAlign
 
 export interface StockEditModelResponse extends StockEditSource {
     revisionId: number | null;
-    scope: 'public' | 'members';
     content: string;
     tail: string;
 }

@@ -4,6 +4,7 @@ namespace Tests\Feature\Priv8;
 
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -76,6 +77,14 @@ class ManagerResponderTest extends TestCase
         $done = $this->responder('actions', (string) json_encode(['context' => $this->context(), 'answer' => $answer]))->output();
         $this->assertStringContainsString("setting\tlogin_face\t".base64_encode((string) json_encode(['name' => '駅前将棋同好会'])), $done);
         $this->assertStringContainsString("setting\towner_name\t".base64_encode('総帥'), $done);
+    }
+
+    public function test_how_to_invite_is_answered_with_the_page_that_exists(): void
+    {
+        $prompt = $this->responder('prompt', (string) json_encode($this->context()))->output();
+        $this->assertStringContainsString($this->context()['url'].'/invite', $prompt);
+        $this->assertTrue(Route::has('member.invite'));
+        $this->assertSame('/invite', route('member.invite', absolute: false));
     }
 
     public function test_the_first_diary_is_suggested_only_once(): void

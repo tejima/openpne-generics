@@ -4,12 +4,12 @@ import { StockContent, StockLayout, StockShell } from '@/components/priv8-stock-
 import { xsrfHeader } from '@/lib/csrf';
 import { stockUrl } from '@/lib/priv8-stock-format';
 import type { PageProps } from '@/types';
-import type { StockEditProps, StockScope } from './types';
+import type { StockEditProps } from './types';
 import { WikitextEditor, type WikitextEditorHandle } from './wikitext-editor';
 
 /**
  * priv8: Stock のページの編集（?action=edit）。Wikipedia のソース編集と同じく、ウィキテキストの欄・編集内容の要約・
- * 「変更を公開」「プレビューを表示」「キャンセル」。priv8 で足したのは公開範囲（全体公開／SNS の参加者だけ）だけ。
+ * 保存・「プレビューを表示」・「キャンセル」。MediaWiki の「変更を公開」は、非公開のページでも外に出るように読めるので、「保存」と書く（2026-12-27）。
  */
 export default function StockEdit() {
     const { stock, page, content: initial, summary: initialSummary, baseRevisionId, fromRevision, redlink, errors, groupTags } = usePage<
@@ -28,11 +28,10 @@ export default function StockEdit() {
         }
     });
     const [summary, setSummary] = useState(initialSummary);
-    const [scope, setScope] = useState<StockScope>(page.scope ?? 'members');
     const [saving, setSaving] = useState(false);
     const [preview, setPreview] = useState<{ html: string } | null>(null);
     const [previewing, setPreviewing] = useState(false);
-    const dirty = content !== initial || scope !== (page.scope ?? 'members');
+    const dirty = content !== initial;
 
     // 書きかけのまま離れようとしたら確かめる（MediaWiki と同じ）
     useEffect(() => {
@@ -42,9 +41,12 @@ export default function StockEdit() {
         return () => window.removeEventListener('beforeunload', onBeforeUnload);
     }, [dirty, saving]);
 
-    const save = () => {
+    // 「公開ページの一覧」で新しく公開になるページがあるときは、サーバーが一度断る。ページの名前を見せて、確かめてから保存する
+    const publishTitles = errors.publishTitles ? errors.publishTitles.split('|') : [];
+
+    const save = (confirmPublish: string[] = []) => {
         setSaving(true);
-        router.post(page.url, { content, summary, baseRevisionId, scope }, { onFinish: () => setSaving(false) });
+        router.post(page.url, { content, summary, baseRevisionId, confirmPublish }, { onFinish: () => setSaving(false) });
     };
 
     const showPreview = async () => {
@@ -74,7 +76,7 @@ export default function StockEdit() {
             {preview && (
                 <div className="stock-preview">
                     <div className="stock-preview-note">
-                        <b>プレビュー</b>：これはプレビューです。変更はまだ公開されていません！ <a href="#stock-editform">→ 編集欄へ移動</a>
+                        <b>プレビュー</b>：これはプレビューです。変更はまだ保存されていません！ <a href="#stock-editform">→ 編集欄へ移動</a>
                     </div>
                     <StockContent html={preview.html} />
                     <hr />
@@ -101,6 +103,21 @@ export default function StockEdit() {
                 </div>
             )}
             {errors.content && <div className="stock-notice error">{errors.content}</div>}
+            {publishTitles.length > 0 && (
+                <div className="stock-notice warning">
+                    <p>
+                        <b>まだ保存していません。</b>保存すると、次のページがログインしていない人にも読めるようになります。
+                    </p>
+                    <ul>
+                        {publishTitles.map((t) => (
+                            <li key={t}>{t}</li>
+                        ))}
+                    </ul>
+                    <button type="button" className="stock-button primary" disabled={saving} onClick={() => save(publishTitles)}>
+                        公開して保存
+                    </button>
+                </div>
+            )}
             {errors.title && <div className="stock-notice error">{errors.title}</div>}
 
             <form
@@ -167,19 +184,15 @@ export default function StockEdit() {
                             placeholder="どこを・なぜ変えたかを短く"
                         />
                     </label>
-                    <fieldset className="stock-scope">
-                        <legend>公開範囲:</legend>
-                        <label>
-                            <input type="radio" name="scope" checked={scope === 'members'} onChange={() => setScope('members')} /> SNS の参加者だけ
-                        </label>
-                        <label>
-                            <input type="radio" name="scope" checked={scope === 'public'} onChange={() => setScope('public')} /> 全体公開（ログインしていない人も読める）
-                        </label>
-                    </fieldset>
-                    <p className="stock-edit-license">「変更を公開」を押すと、この Stock の参加者が自由に編集できる形で公開されます。</p>
+                    {page.scope === 'public' && (
+                        <p className="stock-edit-public">
+                            <b>このページは外部に公開しています。</b>保存すると、すぐログインしていない人にも見えます。
+                        </p>
+                    )}
+                    <p className="stock-edit-license">保存したページは、この SNS の参加者ならだれでも直せます。</p>
                     <div className="stock-edit-buttons">
                         <button type="submit" className="stock-button primary" disabled={saving}>
-                            {saving ? '公開しています…' : page.exists ? '変更を公開' : 'ページを公開'}
+                            {saving ? '保存しています…' : '保存'}
                         </button>
                         <button type="button" className="stock-button" onClick={showPreview} disabled={previewing}>
                             {previewing ? 'プレビューを作っています…' : 'プレビューを表示'}

@@ -20,6 +20,8 @@ export interface StockPageRef {
     /** 「ページ」から見たノート、ノートから見たページがあるか（無ければタブを赤く） */
     otherExists: boolean;
     scope?: StockScope;
+    /** どのページを外部に公開するかを決める「公開ページの一覧」か */
+    isPublicList?: boolean;
     /** グループと同じ名前のページなら、そのグループ（priv8-stock-group-pages。ログインした人にだけ） */
     group?: { id: number; name: string; url: string } | null;
     /** ウォッチリストに入っているか（タブの ☆。ログインしていなければ false） */
@@ -44,6 +46,8 @@ export interface StockShared {
     mainPage: string;
     mainPageUrl: string;
     canEdit: boolean;
+    /** 「公開ページの一覧」の住所（ログインしていなければ null） */
+    publicListUrl: string | null;
 }
 
 export interface StockCategoryRef {
@@ -110,7 +114,7 @@ export interface StockDiffProps {
 export interface StockSearchProps {
     stock: StockShared;
     query: string;
-    results: { title: string; url: string; snippet: string; size: number; updatedAt: string | null }[];
+    results: { title: string; url: string; scope: StockScope; snippet: string; size: number; updatedAt: string | null }[];
     createTitle: string | null;
 }
 

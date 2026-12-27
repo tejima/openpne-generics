@@ -6,7 +6,7 @@ import { createStockEditor, type StockEditModelResponse } from './visual-editor'
 const src = '{| class="wikitable"\n! 名前 !! 場所\n|-\n| [[Main Page]] || 会場\n|}\n';
 const html =
     '<table class="wikitable" data-block="0" data-stock-attrs="class=&quot;wikitable&quot;">\n<tbody><tr><th>名前</th><th>場所</th></tr>\n<tr>\n<td><a href="/stock/Main_Page" title="Main Page">Main Page</a></td><td>会場</td></tr>\n</tbody></table>';
-const model: StockEditModelResponse = { revisionId: 1, scope: 'members', content: src, tail: '', prefix: '', blocks: [{ kind: 'text', src, html }] };
+const model: StockEditModelResponse = { revisionId: 1, content: src, tail: '', prefix: '', blocks: [{ kind: 'text', src, html }] };
 
 const editors: { destroy(): void }[] = [];
 afterEach(() => editors.splice(0).forEach((e) => e.destroy()));

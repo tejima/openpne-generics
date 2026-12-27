@@ -16,7 +16,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
@@ -30,7 +29,9 @@ use Symfony\Component\HttpFoundation\Response;
  * - /stock/ページ名?diff=N&oldid=M      差分（diff は版の番号か prev・next・cur）
  * - /stock/特別:検索?search=語           検索（題がそのままあればそのページへ）
  *
- * 公開範囲は全体公開（ログインしていない人も読める）と SNS の参加者だけの2つ。書けるのはログインしたメンバー。
+ * 原則は非公開（SNS の参加者だけ）で、「公開ページの一覧」に載せたページだけを、ログインしていない人も読める（StockPublicList）。書けるのはログインしたメンバー。
+ * ログインしていない人に見せるのは公開ページの今の本文だけ。履歴・差分・古い版・最近の更新・書いた人の名前は SNS の中のもの
+ * （公開にする前の版に、内輪の話が残っているため。stock-public-tape、2026-12-27）。
  */
 class StockController extends Controller
 {
@@ -63,14 +64,23 @@ class StockController extends Controller
         $page = StockPage::query()->where('title', $normalized)->first();
 
         if ($page !== null && ! StockAccess::canRead($viewer, $page)) {
+            // 名前を変えた公開ページの古い住所。転送のページは一覧に載らないが、先が公開なら送る
+            $moved = StockTitle::redirectTarget($page->content);
+            if ($moved !== null && StockAccess::readable($viewer)->where('title', $moved[0])->exists()) {
+                return redirect(StockTitle::url($moved[0]).($moved[1] !== '' ? '#'.$moved[1] : ''));
+            }
+
             return $this->render('stock/missing', ['title' => $normalized, 'reason' => 'login'], 403);
         }
 
         $action = Priv8Query::text($request, 'action', 'view');
+        if ($viewer === null && $page !== null && ($action === 'history' || $request->has('diff') || $request->has('oldid'))) {
+            return redirect()->guest(route('login'));
+        }
         if ($action === 'edit' || $action === 'submit') {
             return $this->edit($request, $normalized, $page, $viewer);
         }
-        $file = $this->fileProps($normalized);
+        $file = $this->fileProps($normalized, $viewer);
         $categoryMembers = $this->categoryMembers($normalized, $viewer !== null);
         if ($page === null && ($file !== null || $categoryMembers !== null) && $action === 'view') {
             // 画像はあるが説明のページが無い（MediaWiki と同じく、画像だけのページを出す）
@@ -122,7 +132,11 @@ class StockController extends Controller
                 'previousId' => $page->revisions()->where('id', '<', $revision->id)->max('id'),
                 'nextId' => $page->revisions()->where('id', '>', $revision->id)->min('id'),
             ] : null,
-            'lastEdited' => $latest !== null ? $this->revisionProps($latest) : null,
+            'lastEdited' => match (true) {
+                $latest === null => null,
+                $viewer === null => ['member' => null, 'summary' => ''] + $this->revisionProps($latest),
+                default => $this->revisionProps($latest),
+            },
         ]);
     }
 
@@ -138,7 +152,8 @@ class StockController extends Controller
             'content' => ['present', 'nullable', 'string', 'max:2000000'],
             'summary' => ['nullable', 'string', 'max:500'],
             'baseRevisionId' => ['nullable', 'integer'],
-            'scope' => ['nullable', Rule::in(StockPage::SCOPES)],
+            'confirmPublish' => ['nullable', 'array', 'max:1000'],
+            'confirmPublish.*' => ['string', 'max:255'],
         ]);
         $content = str_replace(["\r\n", "\r"], "\n", (string) ($data['content'] ?? ''));
         $content = rtrim($content);
@@ -150,19 +165,22 @@ class StockController extends Controller
             $content,
             $summary,
             isset($data['baseRevisionId']) ? (int) $data['baseRevisionId'] : null,
-            $data['scope'] ?? null,
+            array_values($data['confirmPublish'] ?? []),
         );
 
         return redirect(StockTitle::url($page->title));
     }
 
-    /** 画像の中身（/stock-file/名前.jpg）。MediaWiki と同じく、画像はだれでも見られる */
+    /** 画像の中身（/stock-file/名前.jpg）。ログインしていない人には、公開ページで使っている画像だけ（StockPublicFiles） */
     public function file(Request $request, string $name, FileResponse $responses): Response
     {
         $stockFile = StockFile::query()->where('name', StockTitle::fileName('ファイル:'.$name) ?? $name)->with('file')->first();
         abort_unless($stockFile?->file !== null && FileResponse::isRaster($stockFile->file), 404);
+        $viewer = $this->viewerOrGuest();
+        abort_unless(StockPublicFiles::canRead($viewer, $stockFile->name), 404);
 
-        return $responses->send($request, $stockFile->file, ['Cache-Control' => 'public, max-age=86400']);
+        // 途中の置き場（Cloudflare など）に残すと、メンバーが開いた画像が外の人にも返る。メンバーの分は手元のブラウザにだけ残す
+        return $responses->send($request, $stockFile->file, ['Cache-Control' => $viewer !== null ? 'private, max-age=86400' : 'no-cache, private']);
     }
 
     /** 編集画面のプレビュー（保存しない） */
@@ -191,7 +209,6 @@ class StockController extends Controller
 
         return response()->json([
             'revisionId' => $page->latest_revision_id,
-            'scope' => $page->scope,
             'content' => $page->content,
         ] + $model->build($page->title, $page->content, true));
     }
@@ -244,7 +261,7 @@ class StockController extends Controller
         }
 
         return $this->render('stock/edit', [
-            'page' => $page !== null ? $this->pageProps($page) : $this->titleProps($title, false) + ['scope' => StockPage::SCOPE_MEMBERS],
+            'page' => $page !== null ? $this->pageProps($page) : $this->titleProps($title, false) + ['scope' => 'members'],
             'content' => $content,
             'summary' => $summary,
             'baseRevisionId' => $page?->latest_revision_id,
@@ -326,8 +343,12 @@ class StockController extends Controller
         if (preg_match('#^(?:移動|MovePage)/(.+)$#u', $name, $m) === 1) {
             return $this->moveForm(trim($m[1]));
         }
-        // 特別:最近の更新（MediaWiki の RecentChanges。2026-12-20 提案 2）
+        // 特別:最近の更新（MediaWiki の RecentChanges。2026-12-20 提案 2）。だれがいつ直したかは SNS の中のもの
         if (in_array($name, ['最近の更新', 'RecentChanges'], true)) {
+            if ($this->viewerOrGuest() === null) {
+                return redirect()->guest(route('login'));
+            }
+
             return $this->recentChanges($request);
         }
         // 特別:ウォッチリスト（MediaWiki の Watchlist。priv8-stock-features の (2)）。ウォッチしたページの最近の更新と、ウォッチしているページ
@@ -378,10 +399,12 @@ class StockController extends Controller
                 ->get();
             // 題に語を含むページを先に（MediaWiki も題の一致を上に出す）
             $needle = mb_strtolower($q);
+            $public = StockPublicList::pages();
             $results = $found->sortBy(fn (StockPage $p) => str_contains(mb_strtolower($p->title), $needle) ? 0 : 1)
                 ->map(fn (StockPage $p) => [
                     'title' => $p->title,
                     'url' => StockTitle::url($p->title),
+                    'scope' => isset($public[(int) $p->id]) ? 'public' : 'members',
                     'snippet' => $this->snippet($p->content, $q),
                     'size' => strlen($p->content),
                     'updatedAt' => $p->updated_at?->toIso8601String(),
@@ -425,6 +448,19 @@ class StockController extends Controller
         $moved = $mover($member, $page, $to, trim((string) ($data['reason'] ?? '')), (bool) ($data['leaveRedirect'] ?? true));
 
         return redirect(StockTitle::url((string) $moved->title));
+    }
+
+    /** 外部に公開する・公開をやめる（POST /stock-api/publish）。「公開ページの一覧」に行を足す・消す。戻る先は元の画面 */
+    public function publish(Request $request): RedirectResponse
+    {
+        $member = $this->member();
+        abort_unless(StockAccess::canEdit($member), 403);
+        $data = $request->validate(['title' => ['required', 'string', 'max:255'], 'public' => ['required', 'boolean']]);
+        $page = StockPage::query()->where('title', StockTitle::normalize($data['title']))->firstOrFail();
+        abort_if(StockPublicList::isList((string) $page->title), 422);
+        StockPublicList::set($member, $page, (bool) $data['public']);
+
+        return redirect(SameOriginReferer::or($request, StockTitle::url((string) $page->title)));
     }
 
     /** タブの ☆（POST /stock-api/watch）。ウォッチリストに入れる・外す。戻る先は元の画面 */
@@ -541,14 +577,14 @@ class StockController extends Controller
      *
      * @return array{name: string, url: string, width: int|null, height: int|null, size: int, mime: string}|null
      */
-    private function fileProps(string $title): ?array
+    private function fileProps(string $title, ?Member $viewer): ?array
     {
         $name = StockTitle::fileName($title);
         if ($name === null) {
             return null;
         }
         $stockFile = StockFile::query()->where('name', $name)->with('file')->first();
-        if ($stockFile?->file === null) {
+        if ($stockFile?->file === null || ! StockPublicFiles::canRead($viewer, $stockFile->name)) {
             return null;
         }
 
@@ -565,7 +601,10 @@ class StockController extends Controller
     /** @return array<string, mixed> */
     private function pageProps(StockPage $page): array
     {
-        return $this->titleProps($page->title, true) + ['scope' => $page->scope];
+        return $this->titleProps($page->title, true) + [
+            'scope' => StockPublicList::isPublic($page) ? 'public' : 'members',
+            'isPublicList' => StockPublicList::isList((string) $page->title),
+        ];
     }
 
     /**
@@ -587,7 +626,7 @@ class StockController extends Controller
             'isTalk' => $isTalk,
             'subjectUrl' => StockTitle::url($subject),
             'talkUrl' => StockTitle::url($talk),
-            'otherExists' => StockPage::query()->where('title', $other)->exists(),
+            'otherExists' => StockAccess::readable($this->viewerOrGuest())->where('title', $other)->exists(),
             // グループと同じ名前のページなら、そのグループ（ログインした人にだけ）
             'group' => request()->user() instanceof Member ? StockGroupPages::refFor($title) : null,
             // ウォッチリストに入っているか（タブの ☆。ログインした人だけ）
@@ -630,6 +669,8 @@ class StockController extends Controller
                 'mainPage' => StockTitle::MAIN_PAGE,
                 'mainPageUrl' => StockTitle::url(StockTitle::MAIN_PAGE),
                 'canEdit' => $viewer instanceof Member,
+                // どのページを外部に公開するかを決める一覧（参加者だけが読める）
+                'publicListUrl' => $viewer instanceof Member ? StockTitle::url(StockPublicList::TITLE) : null,
             ],
         ])->toResponse(request())->setStatusCode($status);
     }

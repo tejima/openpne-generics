@@ -24,6 +24,7 @@ use App\Features\Priv8Stock\Mcp\ListStockPagesTool;
 use App\Features\Priv8Stock\Mcp\ReadStockPageTool;
 use App\Features\Priv8Stock\Mcp\SaveStockPageTool;
 use App\Features\Priv8Stock\StockPage;
+use App\Features\Priv8Stock\StockPublicList;
 use App\Features\Priv8Stock\StockRevision;
 use App\Features\Priv8Tickets\Mcp\ListMyTicketsTool;
 use App\Features\Priv8Tickets\Mcp\ListTicketEventsTool;
@@ -153,14 +154,30 @@ class KitMcpTest extends McpTestCase
     public function test_a_stock_redirect_names_its_target_and_editing_keeps_the_visibility(): void
     {
         $me = Member::factory()->create();
-        $page = StockPage::query()->create(['title' => '旧', 'scope' => StockPage::SCOPE_PUBLIC, 'content' => '#REDIRECT [[新]]']);
+        $page = StockPage::query()->create(['title' => '旧', 'content' => '#REDIRECT [[新]]']);
         $page->update(['latest_revision_id' => StockRevision::query()->create(['page_id' => $page->id, 'content' => $page->content, 'summary' => '', 'size' => 1])->id]);
+        StockPublicList::set($me, $page, true);
         $this->actAs($me);
 
         OpenPneServer::tool(ReadStockPageTool::class, ['title' => '旧'])
             ->assertStructuredContent(fn ($json) => $json->where('page.redirectTo', '新')->where('page.lastEditedBy', null)->etc());
         OpenPneServer::tool(SaveStockPageTool::class, ['title' => '旧', 'content' => '追記', 'mode' => 'append'])->assertOk();
-        $this->assertSame(StockPage::SCOPE_PUBLIC, $page->fresh()->scope);
+        $this->assertTrue(StockPublicList::isPublic($page));
+    }
+
+    public function test_an_ai_can_take_a_page_off_the_public_list_but_not_put_one_on(): void
+    {
+        $me = Member::factory()->create();
+        $page = StockPage::query()->create(['title' => '内輪', 'content' => 'メモ']);
+        $this->actAs($me);
+
+        OpenPneServer::tool(SaveStockPageTool::class, ['title' => StockPublicList::TITLE, 'content' => '* [[内輪]]'])->assertHasErrors(['Only a person may do that']);
+        $this->assertFalse(StockPublicList::isPublic($page));
+
+        StockPublicList::set($me, $page, true);
+        $revision = (int) StockPublicList::page()?->latest_revision_id;
+        OpenPneServer::tool(SaveStockPageTool::class, ['title' => StockPublicList::TITLE, 'content' => 'なし', 'revision_id' => $revision])->assertOk();
+        $this->assertFalse(StockPublicList::isPublic($page));
     }
 
     public function test_a_form_is_listed_read_answered_and_answered_again(): void

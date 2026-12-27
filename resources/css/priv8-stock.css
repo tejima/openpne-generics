@@ -45,6 +45,49 @@ html.priv8-stock-root body {
     color: var(--stock-link-new-visited);
 }
 
+/* ── 外部に公開しているページの虎縄（どの見た目でも同じ黄色と黒） ───────── */
+.stock-public-tape {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 30px;
+    padding: 4px 12px;
+    background: repeating-linear-gradient(-45deg, #f5c400 0 16px, #1a1a1a 16px 32px);
+}
+.stock-public-tape.is-bottom {
+    position: sticky;
+    bottom: 0;
+    z-index: 15;
+    margin-top: 24px;
+    padding-bottom: calc(4px + env(safe-area-inset-bottom));
+}
+.stock-public-tape.is-top {
+    padding-top: calc(4px + env(safe-area-inset-top));
+}
+.stock-public-tape span {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 1px 12px;
+    background: #f5c400;
+    color: #1a1a1a;
+    font-size: 14px;
+    line-height: 20px;
+    white-space: nowrap;
+}
+.stock-public-tape small {
+    font-size: 12px;
+}
+.stock-public-mark {
+    margin-left: 8px;
+    padding: 1px 6px;
+    background: #f5c400;
+    color: #1a1a1a;
+    font-size: 12px;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
 /* ── ヘッダー ─────────────────────────────────────── */
 .stock-header {
     display: flex;
@@ -700,21 +743,16 @@ html.priv8-stock-root body {
     border-radius: 2px;
     background: var(--stock-paper, #fff);
 }
-.stock-scope {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 16px;
-    margin: 10px 0 0;
+.stock-edit-public {
+    margin: 12px 0 0;
+    padding: 8px 12px;
+    border: 2px solid #f5c400;
 }
-.stock-scope legend {
-    float: left;
-    font-weight: bold;
-    margin-right: 8px;
-}
-.stock-scope label {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
+.stock-publish-ask {
+    margin: 8px 0;
+    padding: 8px 12px;
+    border: 2px solid #f5c400;
+    font-size: 14px;
 }
 .stock-edit-license {
     margin: 10px 0;

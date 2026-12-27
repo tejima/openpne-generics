@@ -33,7 +33,7 @@ final class StockDpl
 
         $query = StockPage::query()->orderBy('title')->orderBy('id');
         if (! $membersVisible) {
-            $query->where('scope', StockPage::SCOPE_PUBLIC);
+            $query->whereIn('id', array_keys(StockPublicList::pages()));
         }
         $titles = [];
         foreach ($query->get(['title', 'content']) as $page) {

@@ -203,7 +203,7 @@ class KitMaker
         if (strlen($content) > 200_000) {
             throw ValidationException::withMessages(['content' => '本文が長すぎます。']);
         }
-        $this->saveStock->save($member, $title, $content, '管理人が下書きを作りました', null, null);
+        $this->saveStock->save($member, $title, $content, '管理人が下書きを作りました', null);
 
         return [OperationResult::DONE, "Stock のページ「{$title}」を作りました。", url(StockTitle::url($title))];
     }

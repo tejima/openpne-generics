@@ -6,6 +6,7 @@ namespace App\Features\Priv8Stock\Mcp;
 
 use App\Features\Priv8Kit\Mcp\KitTool;
 use App\Features\Priv8Stock\StockPage;
+use App\Features\Priv8Stock\StockPublicList;
 use App\Features\Priv8Stock\StockTitle;
 
 /** priv8: Stock を MCP から使う道具の土台（kit-mcp）。 */
@@ -20,7 +21,7 @@ abstract class StockTool extends KitTool
     {
         return [
             'title' => (string) $page->title,
-            'visibility' => (string) $page->scope,
+            'visibility' => StockPublicList::isPublic($page) ? 'public' : 'members',
             'bytes' => strlen((string) $page->content),
             'updatedAt' => $page->updated_at?->toIso8601String(),
             'url' => url(StockTitle::url((string) $page->title)),

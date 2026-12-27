@@ -151,7 +151,7 @@ class FlowEventThingsTest extends TestCase
         $slot = $this->slot('2026-12-20 13:00');
         $attached = $this->form();
         $this->add($this->admin, $slot, '2026-12-20 13:00', "/forms/{$attached->id}")->assertOk();
-        $stock = StockPage::query()->create(['title' => '川の日のまとめ', 'scope' => StockPage::SCOPE_MEMBERS, 'content' => '本文', 'created_by' => $this->member->id]);
+        $stock = StockPage::query()->create(['title' => '川の日のまとめ', 'content' => '本文', 'created_by' => $this->member->id]);
         $url = StockTitle::url($stock->title);
         $this->travelTo(CarbonImmutable::parse('2026-12-20 13:30:00'));
         $during = $this->form(['title' => '次はどこ']);

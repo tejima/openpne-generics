@@ -206,7 +206,7 @@ export function useVisualEdit({ page, html, enabled }: { page: StockPageRef; htm
         setStatus(null);
         router.post(
             page.url,
-            { content, summary, baseRevisionId: m.revisionId, scope: m.scope },
+            { content, summary, baseRevisionId: m.revisionId },
             {
                 preserveScroll: true,
                 onSuccess: () => {

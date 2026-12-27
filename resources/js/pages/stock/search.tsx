@@ -35,6 +35,7 @@ export default function StockSearch() {
                     <li key={r.title}>
                         <div className="stock-search-title">
                             <Link href={r.url}>{r.title}</Link>
+                            {stock.canEdit && r.scope === 'public' && <span className="stock-public-mark">外部に公開中</span>}
                         </div>
                         <div className="stock-search-snippet" dangerouslySetInnerHTML={{ __html: r.snippet }} />
                         <div className="stock-search-meta">

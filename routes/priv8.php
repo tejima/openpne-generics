@@ -79,6 +79,7 @@ Route::middleware([EnsureStockEnabled::class])->controller(StockController::clas
         Route::get('/stock-api/edit', 'editModel')->name('priv8.stock.edit-model');
         Route::post('/stock-api/upload', 'upload')->name('priv8.stock.upload');
         Route::post('/stock-api/move', 'move')->name('priv8.stock.move');
+        Route::post('/stock-api/publish', 'publish')->name('priv8.stock.publish');
         Route::post('/stock-api/watch', 'watch')->name('priv8.stock.watch');
         Route::post('/stock/{title}', 'save')->where('title', '.+')->name('priv8.stock.save');
     });

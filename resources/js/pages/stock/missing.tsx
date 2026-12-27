@@ -13,7 +13,8 @@ export default function StockMissing() {
         <StockShell stock={stock} page={reason === 'none' ? page : undefined} heading={title}>
             <Head title={title} />
             <div className="stock-notice">
-                {reason === 'none' && (
+                {reason === 'none' && stock.publicListUrl === url && <p>いま外部に公開しているページはありません。ページのいちばん下の「外部に公開する」を押すと、ここに載ります。</p>}
+                {reason === 'none' && stock.publicListUrl !== url && (
                     <>
                         <p>
                             <b>この Stock には現在この名前のページはありません。</b>

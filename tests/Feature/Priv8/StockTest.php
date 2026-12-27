@@ -6,6 +6,7 @@ use App\Features\Priv8Stock\StockBlocks;
 use App\Features\Priv8Stock\StockDiff;
 use App\Features\Priv8Stock\StockFile;
 use App\Features\Priv8Stock\StockPage;
+use App\Features\Priv8Stock\StockPublicList;
 use App\Features\Priv8Stock\StockRefs;
 use App\Features\Priv8Stock\StockRenderer;
 use App\Features\Priv8Stock\StockTitle;
@@ -63,7 +64,7 @@ class StockTest extends TestCase
 
         $this->save($member, '湖畔の会場', "== 行き方 ==\n電車で行く", ['summary' => '新規作成'])->assertRedirect('/stock/'.rawurlencode('湖畔の会場'));
         $page = StockPage::query()->where('title', '湖畔の会場')->firstOrFail();
-        $this->assertSame(StockPage::SCOPE_MEMBERS, $page->scope);
+        $this->assertFalse(StockPublicList::isPublic($page));
 
         $this->save($member, '湖畔の会場', "== 行き方 ==\n車で行く", ['summary' => '車に直した']);
         $page->refresh();
@@ -125,7 +126,8 @@ class StockTest extends TestCase
     public function test_guests_read_only_public_pages_and_cannot_edit(): void
     {
         $member = Member::factory()->create();
-        $this->save($member, '公開', '外の人も読める', ['scope' => StockPage::SCOPE_PUBLIC]);
+        $this->save($member, '公開', '外の人も読める');
+        StockPublicList::set($member, StockPage::query()->where('title', '公開')->firstOrFail(), true);
         $this->save($member, '内輪', '参加者だけ');
         $this->app['auth']->forgetGuards(); // ここからはログインしていない人
 
@@ -384,7 +386,7 @@ class StockTest extends TestCase
         $member = Member::factory()->create();
         $this->save($member, 'Center Camp', '一版目');
         $this->save($member, 'Center Camp', '二版目です', ['summary' => '追記']);
-        $this->save($member, '公開', '外の人も読める', ['scope' => StockPage::SCOPE_PUBLIC]);
+        $this->save($member, '公開', '外の人も読める');
 
         $this->actingAs($member)->get(StockTitle::url('特別:最近の更新'))->assertOk()
             ->assertInertia(fn ($p) => $p->component('stock/recent-changes')->where('days', 7)->has('changes', 3)
@@ -393,8 +395,7 @@ class StockTest extends TestCase
                 ->where('changes.1.sizeDiff', strlen('二版目です') - strlen('一版目')));
 
         auth()->logout();
-        $this->get(StockTitle::url('特別:最近の更新'))->assertOk()
-            ->assertInertia(fn ($p) => $p->has('changes', 1)->where('changes.0.title', '公開'));
+        $this->get(StockTitle::url('特別:最近の更新'))->assertRedirect(route('login'));
     }
 
     public function test_moving_a_page_keeps_its_history_and_leaves_a_redirect(): void

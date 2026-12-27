@@ -56,7 +56,7 @@ class StockRenderer
             return ['html' => '<pre class="stock-error">'.e($wikitext).'</pre>', 'toc' => [], 'categories' => [], 'redirect' => null];
         }
 
-        return $this->clean($html);
+        return $this->clean($html, $membersVisible);
     }
 
     /**
@@ -79,7 +79,7 @@ class StockRenderer
     /**
      * @return array{html: string, toc: list<array{level: int, id: string, text: string}>, categories: list<array{name: string, url: string, exists: bool}>, redirect: ?string}
      */
-    private function clean(string $html): array
+    private function clean(string $html, bool $membersVisible): array
     {
         $doc = HTMLDocument::createFromString('<!DOCTYPE html><html><body>'.$html.'</body></html>', LIBXML_NOERROR);
         $body = $doc->body;
@@ -115,7 +115,15 @@ class StockRenderer
         foreach (iterator_to_array($body->querySelectorAll('a')) as $a) {
             $this->rewriteLink($a, $members, $groups);
         }
-        $this->decorateSns($body, $members, $groups);
+        if ($membersVisible) {
+            $this->decorateSns($body, $members, $groups);
+        } else {
+            // ログインしていない人には、メンバーの今の名前・写真とグループへのリンクを出さず、本文に書いてある字だけにする
+            foreach (array_merge(...array_values($members), ...array_values($groups)) as $a) {
+                $a->removeAttribute('href');
+                $a->removeAttribute('class');
+            }
+        }
 
         // 画像の枠（Parsoid は typeof で表す）を class にして残す（priv8-stock.css が MediaWiki と同じに並べる）
         foreach (iterator_to_array($body->querySelectorAll('[typeof*="mw:File"]')) as $el) {

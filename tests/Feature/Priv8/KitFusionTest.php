@@ -70,7 +70,7 @@ class KitFusionTest extends TestCase
 
     private function stock(string $title, string $content = '本文'): StockPage
     {
-        return StockPage::query()->create(['title' => $title, 'scope' => StockPage::SCOPE_MEMBERS, 'content' => $content, 'created_by' => $this->hanako->id]);
+        return StockPage::query()->create(['title' => $title, 'content' => $content, 'created_by' => $this->hanako->id]);
     }
 
     /** @param  array<string, mixed>  $over */

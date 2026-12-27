@@ -67,16 +67,19 @@ export function StockShell({
 
     const hasToc = (toc?.length ?? 0) > 0;
     const date = useStockDate();
+    // 虎縄は、SNS の中の人にだけ見せる
+    const taped = stock.canEdit && page?.scope === 'public';
 
     return (
         <div className="priv8-stock">
+            {taped && <StockPublicTape place="top" />}
             <StockHeader stock={stock} />
             <div className={`stock-page-container ${hasToc ? 'has-toc' : ''}`}>
                 {hasToc && <StockToc toc={toc ?? []} />}
                 <main className="stock-main" id="content">
                     <header className="stock-title-bar">
                         <h1 className="stock-firstHeading">{heading ?? page?.title}</h1>
-                        {toolbar ?? (page && <StockTabs stock={stock} page={page} tab={tab} onEdit={onEdit} />)}
+                        {toolbar ?? (page && stock.canEdit && <StockTabs stock={stock} page={page} tab={tab} onEdit={onEdit} />)}
                     </header>
                     {hasToc && <StockTocInline toc={toc ?? []} />}
                     <div className="stock-body">
@@ -91,9 +94,7 @@ export function StockShell({
                     </div>
                     <footer className="stock-footer">
                         {lastEdited?.createdAt && <p>このページの最終更新日時は {date(lastEdited.createdAt)} です。</p>}
-                        {page?.scope && (
-                            <p>{page.scope === 'public' ? 'このページは全体に公開されています（ログインしていない人も読めます）。' : 'このページは SNS の参加者だけが読めます。'}</p>
-                        )}
+                        {page?.scope && page.exists && stock.canEdit && tab !== 'edit' && <StockPublicity key={`${page.title}:${page.scope}`} stock={stock} page={page} />}
                         <p>
                             <Link href={stock.mainPageUrl}>Stock について</Link>
                             <span aria-hidden> · </span>
@@ -102,6 +103,76 @@ export function StockShell({
                     </footer>
                 </main>
             </div>
+            {taped && <StockPublicTape place="bottom" />}
+        </div>
+    );
+}
+
+/**
+ * ページの下の、公開か非公開か。「外部に公開する」は、もう一度確かめてから「公開ページの一覧」に載せる（stock-public-list）。
+ */
+function StockPublicity({ stock, page }: { stock: StockShared; page: StockPageRef }) {
+    const [asking, setAsking] = useState(false);
+    const [sending, setSending] = useState(false);
+    const send = (open: boolean) =>
+        router.post('/stock-api/publish', { title: page.title, public: open }, { preserveScroll: true, onStart: () => setSending(true), onFinish: () => setSending(false) });
+    const list = stock.publicListUrl && <Link href={stock.publicListUrl}>公開ページの一覧</Link>;
+
+    if (page.isPublicList) {
+        return <p>この一覧そのものは非公開です（SNS の参加者だけが読めます）。</p>;
+    }
+    if (page.scope === 'public') {
+        return (
+            <p>
+                このページは外部に公開しています（ログインしていない人も読めます）。{' '}
+                <button type="button" className="stock-link-button" disabled={sending} onClick={() => send(false)}>
+                    公開をやめる
+                </button>
+                <span aria-hidden> · </span>
+                {list}
+            </p>
+        );
+    }
+    if (asking) {
+        return (
+            <div className="stock-publish-ask">
+                <p>「{page.title}」の今の本文と、使っている画像を、ログインしていない人も読めるようになります。これからの編集も、保存するとすぐ外から見えます。</p>
+                <p>
+                    <button type="button" className="stock-button primary" disabled={sending} onClick={() => send(true)}>
+                        外部に公開する
+                    </button>{' '}
+                    <button type="button" className="stock-button" disabled={sending} onClick={() => setAsking(false)}>
+                        やめる
+                    </button>
+                </p>
+            </div>
+        );
+    }
+
+    return (
+        <p>
+            このページは非公開です（SNS の参加者だけが読めます）。{' '}
+            <button type="button" className="stock-link-button" onClick={() => setAsking(true)}>
+                外部に公開する
+            </button>
+            <span aria-hidden> · </span>
+            {list}
+        </p>
+    );
+}
+
+/**
+ * 外部に公開しているページの目印: 黄色と黒の虎縄の帯（stock-public-tape、2026-12-27）。
+ * 上の帯はページの先頭、下の帯は画面の下にとどまるので、長いページのどこを見ていても必ず目に入る。
+ * 中の人のための目印なので、ログインしていない人には出さない（同日）。
+ */
+function StockPublicTape({ place }: { place: 'top' | 'bottom' }) {
+    return (
+        <div className={`stock-public-tape is-${place}`} role={place === 'top' ? 'note' : undefined} aria-hidden={place === 'bottom' || undefined}>
+            <span>
+                <b>外部に公開中</b>
+                <small>だれでも読めます</small>
+            </span>
         </div>
     );
 }
@@ -136,9 +207,16 @@ function StockHeader({ stock }: { stock: StockShared }) {
                             <li>
                                 <Link href={stockUrl('特別:検索')}>検索</Link>
                             </li>
-                            <li>
-                                <Link href={stockUrl('特別:最近の更新')}>最近の更新</Link>
-                            </li>
+                            {stock.canEdit && (
+                                <li>
+                                    <Link href={stockUrl('特別:最近の更新')}>最近の更新</Link>
+                                </li>
+                            )}
+                            {stock.publicListUrl && (
+                                <li>
+                                    <Link href={stock.publicListUrl}>公開ページの一覧</Link>
+                                </li>
+                            )}
                             <li>
                                 <Link href={stockUrl('ヘルプ:ウィキテキストの書き方')}>ヘルプ</Link>
                             </li>

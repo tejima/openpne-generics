@@ -4,6 +4,7 @@ namespace App\Features\Priv8Stock\Actions;
 
 use App\Features\Priv8Stock\StockGroupPages;
 use App\Features\Priv8Stock\StockPage;
+use App\Features\Priv8Stock\StockPublicList;
 use App\Features\Priv8Stock\StockRevision;
 use App\Features\Priv8Stock\StockTitle;
 use App\Features\Priv8Stock\StockWatches;
@@ -43,6 +44,10 @@ class MoveStockPage
             if ($to === $from) {
                 throw ValidationException::withMessages(['to' => '今と同じ名前です。']);
             }
+            // 一覧の名前が変わると、公開しているページが全部非公開になる。ほかのページが一覧になると、思わぬページが公開になる
+            if (StockPublicList::isList($from) || StockPublicList::isList($to)) {
+                throw ValidationException::withMessages(['to' => '「'.StockPublicList::TITLE.'」は、公開するページを決めるための名前です。変えたり、ほかのページに使ったりできません。']);
+            }
             if (StockPage::query()->where('title', $to)->exists()) {
                 throw ValidationException::withMessages(['to' => "「{$to}」というページがもうあります。先にそのページを消すか、別の名前にしてください。"]);
             }
@@ -50,13 +55,15 @@ class MoveStockPage
 
             $fresh->title = $to;
             $this->revision($fresh, $member, (string) $fresh->content, $summary);
+            // 新しい名前が前から一覧に載っていても、それでは公開にしない。公開していたページなら、一覧の行も新しい名前にする
+            StockPublicList::forget($member, $to);
+            StockPublicList::follow($member, $from, $to);
             // ウォッチリスト: 旧名をウォッチしていた人は、新しい名前もウォッチする（MediaWiki と同じ）
             StockWatches::follow($from, $to);
 
             if ($leaveRedirect) {
                 $redirect = StockPage::query()->create([
                     'title' => $from,
-                    'scope' => $fresh->scope,
                     'content' => "#REDIRECT [[{$to}]]",
                     'created_by' => $member->getKey(),
                 ]);
