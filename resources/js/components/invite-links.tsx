@@ -1,5 +1,5 @@
-import { router, useForm } from '@inertiajs/react';
-import { Check, Copy, X } from 'lucide-react';
+import { Link, router, useForm } from '@inertiajs/react';
+import { Check, Copy, Printer, X } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { canCopyLink } from '@/components/row/row-sheet';
@@ -156,6 +156,11 @@ export function InviteLinkItem({ link }: { link: InviteLink }) {
                     <figcaption className="text-sm text-muted-foreground">{t('Scan it with the phone or tablet of the person you invite.')}</figcaption>
                 </figure>
             )}
+            {/* priv8: QR コードを大きく刷って、掲示板に貼る（App\Features\Priv8InvitePoster） */}
+            <Link href={`/invite/links/${link.id}/poster`} className="inline-flex items-center gap-1.5 text-sm hover:underline">
+                <Printer className="size-4" aria-hidden />
+                QR コードの貼り紙を作る
+            </Link>
             <div className="flex items-baseline justify-between gap-3 text-sm text-muted-foreground">
                 <span>
                     {t('Expires :time', { time: absolute(link.expiresAt) })}

@@ -178,6 +178,8 @@ class HandleInertiaRequests extends Middleware
             'priv8NameSigns' => fn () => (object) ($user instanceof Member && config('priv8.name_signs') ? app(MemberNames::class)->all() : []),
             // priv8: アンケート（/forms）をナビに出すか
             'priv8Forms' => $user !== null && (bool) config('priv8.forms'),
+            // priv8: 回覧板（/circulars）をナビに出すか
+            'priv8Circulars' => $user !== null && (bool) config('priv8.circulars'),
             // priv8: ログインの画面に「Discord でログイン」を出すか（App\Features\Priv8DiscordLogin）
             'priv8DiscordLogin' => $user === null && DiscordClient::enabled(),
             // priv8: Discord から登録に来た人の名前（Discord のサーバーでの名前）。登録の画面でパスワードの欄を消し、名前を入れておく

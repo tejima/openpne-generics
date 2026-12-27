@@ -2,6 +2,7 @@
 
 namespace App\Features\Priv8Kit;
 
+use App\Features\Priv8Circulars\CircularKitSource;
 use App\Features\Priv8Forms\FormKitSource;
 use App\Features\Priv8Maps\MapKitSource;
 use App\Features\Priv8Stock\StockKitSource;
@@ -19,6 +20,7 @@ final class KitSources
         TicketKitSource::class,
         MapKitSource::class,
         StockKitSource::class,
+        CircularKitSource::class,
     ];
 
     /** @return array<string, KitSource> 種類 → 設定がオンのアプリ */

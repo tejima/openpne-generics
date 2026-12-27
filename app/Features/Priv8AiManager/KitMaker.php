@@ -2,6 +2,9 @@
 
 namespace App\Features\Priv8AiManager;
 
+use App\Features\Priv8Circulars\Circular;
+use App\Features\Priv8Circulars\CircularAccess;
+use App\Features\Priv8Circulars\Circulars;
 use App\Features\Priv8Forms\Actions\CreateForm;
 use App\Features\Priv8Forms\Actions\SaveForm;
 use App\Features\Priv8Forms\Actions\SetFormStatus;
@@ -40,7 +43,7 @@ use Illuminate\Validation\ValidationException;
 class KitMaker
 {
     /** 種類 => 出し入れの印（SiteApps::APPS） */
-    public const KINDS = ['form' => 'form', 'tickets' => 'ticket', 'stock' => 'stock', 'map' => 'map'];
+    public const KINDS = ['form' => 'form', 'tickets' => 'ticket', 'stock' => 'stock', 'map' => 'map', 'circular' => 'circular'];
 
     public function __construct(
         private readonly CreateForm $createForm,
@@ -57,7 +60,7 @@ class KitMaker
     {
         $title = Str::trim(is_scalar($spec['title'] ?? null) ? (string) $spec['title'] : '');
         $refused = match (true) {
-            ! isset(self::KINDS[$kind]) => '作れるのは form・tickets・stock・map のどれかです。',
+            ! isset(self::KINDS[$kind]) => '作れるのは form・tickets・stock・map・circular のどれかです。',
             $title === '' || mb_strlen($title) > 200 => '題は 1〜200 文字で決めてください。',
             ! $this->appReady($context->requestedBy, self::KINDS[$kind]) => "「{$title}」は作れませんでした。このサイトでは、そのアプリを外しています。",
             default => null,
@@ -72,6 +75,7 @@ class KitMaker
                 'tickets' => $this->tickets($context->requestedBy, $title, $spec, $group),
                 'stock' => $this->stock($context->requestedBy, $title, $spec),
                 'map' => $this->map($context->requestedBy, $title, $spec, $group),
+                'circular' => $this->circular($context->requestedBy, $title, $spec, $group),
             });
         } catch (ValidationException $e) {
             return $this->record($context, $kind, $group, $title, OperationResult::REFUSED, "「{$title}」は作れませんでした。".implode(' ', $e->validator->errors()->all()));
@@ -236,6 +240,28 @@ class KitMaker
         }
 
         return [OperationResult::DONE, "マップ「{$title}」を作りました。", route('priv8.maps.show', $map)];
+    }
+
+    /**
+     * @param  array<string, mixed>  $spec
+     * @return array{0: string, 1: string, 2: string|null}
+     */
+    private function circular(Member $member, string $title, array $spec, ?Group $group): array
+    {
+        if (! CircularAccess::canSend($member, $group)) {
+            throw ValidationException::withMessages(['title' => $group === null
+                ? '全員に回覧を回せるのは、サイトの管理者だけです。'
+                : 'グループに回覧を回せるのは、そのグループに入っている管理者・副管理者です。']);
+        }
+        $body = validator($spec, ['content' => ['required', 'string', 'max:10000']], [], ['content' => '本文'])->validate()['content'];
+        $same = Circular::query()->where('owner_id', $member->getKey())->where('group_id', $group?->getKey())
+            ->where('title', $title)->where('body', $body)->first();
+        if ($same !== null) {
+            return [OperationResult::UNCHANGED, "回覧「{$title}」は、もう回してあります。", url($same->url())];
+        }
+        $circular = Circulars::send($member, $title, $body, $group);
+
+        return [OperationResult::DONE, "回覧「{$title}」を、".($group === null ? 'メンバー全員' : "「{$group->name}」").'（回した人のほかに '.$circular->recipients()->count().' 人）に回しました。まだ見ていない人は、開くと分かります。', url($circular->url())];
     }
 
     /** グループの中だけのものは、見える人を結果に書く（「全員が答えられます」と、うその返事をさせないため） */

@@ -37,6 +37,8 @@ class RawPaletteGuardTest extends TestCase
         'components/priv8-discord-sign-in.tsx',
         // priv8: AI の家は、部屋ごとに床の色を変えて見分ける（6 部屋ぶんの色の印は、共通の色に無い）
         'pages/priv8/house.tsx',
+        // priv8: 招待の貼り紙は印刷する紙なので、画面が暗い色でも白地に黒（色が反転した QR コードは読めない機種がある）
+        'pages/priv8/invite-poster.tsx',
     ];
 
     /** @return list<string> */

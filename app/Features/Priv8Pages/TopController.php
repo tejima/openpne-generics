@@ -3,6 +3,8 @@
 namespace App\Features\Priv8Pages;
 
 use App\Features\Home\Serializers\PageSections;
+use App\Features\Priv8Circulars\CircularAccess;
+use App\Features\Priv8Circulars\Circulars;
 use App\Features\Priv8Flow\FlowLayout;
 use App\Features\Priv8Flow\UnreadChannels;
 use App\Features\Priv8GroupAdmins\Fixed;
@@ -97,6 +99,8 @@ class TopController extends Controller
             'flowOn' => Feature::GroupTalk->enabled() && SiteApps::on('flow'),
             'stockOn' => (bool) config('priv8.stock'),
             'formsOn' => (bool) config('priv8.forms'),
+            // 回覧板。オンなら、まだ見ていない数（オフなら null）
+            'circulars' => CircularAccess::enabled() ? Circulars::waitingFor($viewer) : null,
             'mapsOn' => (bool) config('priv8.maps'),
             'ticketsOn' => TicketAccess::showEntry($viewer),
             // ジェネリックアプリの物（kit-fusion-pages）。設定がオフなら null

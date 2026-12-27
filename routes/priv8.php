@@ -4,6 +4,8 @@ use App\Features\Group\GroupController;
 use App\Features\Home\HomeController;
 use App\Features\Priv8AiManager\OperationLogController;
 use App\Features\Priv8CheckLogin\CheckLoginController;
+use App\Features\Priv8Circulars\CircularController;
+use App\Features\Priv8Circulars\EnsureCircularsEnabled;
 use App\Features\Priv8DiscordLogin\DiscordLoginController;
 use App\Features\Priv8Flow\FlowAnnouncementController;
 use App\Features\Priv8Flow\FlowChoiceController;
@@ -15,6 +17,7 @@ use App\Features\Priv8Forms\FormController;
 use App\Features\Priv8House\HouseController;
 use App\Features\Priv8House\HouseKey;
 use App\Features\Priv8House\Mcp\HouseServer;
+use App\Features\Priv8InvitePoster\InvitePosterController;
 use App\Features\Priv8Kit\KitComposeController;
 use App\Features\Priv8Kit\KitController;
 use App\Features\Priv8Kit\KitMomentsController;
@@ -39,6 +42,7 @@ use App\Features\Priv8Tickets\EnsureTicketsEnabled;
 use App\Features\Priv8Tickets\TicketController;
 use App\Features\Profile\ProfileController;
 use App\Http\Middleware\EnsureFeatureEnabled;
+use App\Http\Middleware\EnsureMemberInviteAllowed;
 use App\Http\Middleware\RedirectOpenpne2Urls;
 use App\Http\Middleware\RefuseLongMcpBody;
 use App\Models\Member;
@@ -110,6 +114,24 @@ Route::middleware(['auth', 'auth.session', EnsureFormsEnabled::class])
         Route::get('/{form}/results.csv', 'csv')->whereNumber('form')->name('priv8.forms.csv');
         Route::post('/{form}/responses/{response}/delete', 'destroyResponse')->whereNumber(['form', 'response'])->name('priv8.forms.responses.delete');
     });
+
+// 回覧板（App\Features\Priv8Circulars、/circulars）。ログインしたメンバーだけ
+Route::middleware(['auth', 'auth.session', EnsureCircularsEnabled::class])
+    ->prefix('circulars')
+    ->controller(CircularController::class)
+    ->group(function () {
+        Route::get('/', 'index')->name('priv8.circulars.index');
+        Route::post('/', 'store')->middleware('throttle:posting')->name('priv8.circulars.store');
+        Route::get('/{circular}', 'show')->whereNumber('circular')->name('priv8.circulars.show');
+        Route::post('/{circular}/seen', 'seen')->whereNumber('circular')->name('priv8.circulars.seen');
+        Route::post('/{circular}/remind', 'remind')->whereNumber('circular')->name('priv8.circulars.remind');
+        Route::post('/{circular}/delete', 'destroy')->whereNumber('circular')->name('priv8.circulars.delete');
+    });
+
+// 招待リンクの貼り紙（App\Features\Priv8InvitePoster）。招待の画面を開ける人だけ
+Route::middleware(['auth', 'auth.session', EnsureMemberInviteAllowed::class])
+    ->get('/invite/links/{inviteLink}/poster', InvitePosterController::class)
+    ->whereNumber('inviteLink')->name('priv8.invite.poster');
 
 // チケット購入（App\Features\Priv8Tickets、/tickets）。ログインしたメンバーだけ。決済は Pay.jp
 Route::middleware(['auth', 'auth.session', EnsureTicketsEnabled::class])

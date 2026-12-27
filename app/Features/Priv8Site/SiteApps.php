@@ -19,6 +19,7 @@ final class SiteApps
         'stock' => ['Stock', 'stock', '/stock', 'stock|ストック|wiki|ウィキ'],
         'map' => ['Map', 'maps', '/map', 'map|マップ|地図'],
         'form' => ['Form', 'forms', '/forms', 'form|フォーム|アンケート'],
+        'circular' => ['回覧板', 'circulars', '/circulars', '回覧板|回覧'],
         'ticket' => ['チケット', 'tickets', null, 'ticket|チケット'],
     ];
 

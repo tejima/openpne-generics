@@ -50,7 +50,7 @@ export interface KitMemberRef {
 }
 
 /** ジェネリックアプリの物の種類（App\Features\Priv8Kit\KitSource） */
-export type KitKind = 'form' | 'map' | 'stock' | 'ticket' | SiteAppKind;
+export type KitKind = 'form' | 'map' | 'stock' | 'ticket' | 'circular' | SiteAppKind;
 
 /** このサイトだけのアプリの種類（resources/js/site/apps.ts） */
 export type SiteAppKind = `site-${string}`;
