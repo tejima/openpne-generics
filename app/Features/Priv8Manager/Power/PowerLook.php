@@ -6,6 +6,7 @@ use App\Database\StoredTime;
 use App\Features\Priv8CheckLogin\CheckLogin;
 use App\Features\Priv8Manager\AskReader;
 use App\Features\Priv8Manager\ManagerDesk;
+use App\Features\Priv8SecretRoom\SecretRooms;
 use App\Models\Group;
 use App\Models\Member;
 use App\Support\Database\SearchCollation;
@@ -67,7 +68,7 @@ final class PowerLook
 
     private static function groups(): string
     {
-        $groups = Group::query()->whereNotIn('id', DB::table('priv8_private_channels')->select('group_id'))->withCount('members')->orderByDesc('members_count')->orderBy('id')->get();
+        $groups = Group::query()->whereNotIn('id', SecretRooms::closedIds())->withCount('members')->orderByDesc('members_count')->orderBy('id')->get();
 
         return "グループは {$groups->count()} あります。\n\n".$groups->take(40)->map(fn (Group $g): string => "・{$g->name}（{$g->members_count} 人）")->implode("\n")
             .($groups->count() > 40 ? "\nほか ".($groups->count() - 40) : '');
@@ -81,15 +82,15 @@ final class PowerLook
      */
     private static function rows(?string $word = null, ?int $by = null, array $kinds = []): Collection
     {
-        $private = DB::table('priv8_private_channels')->select('group_id');
+        $private = SecretRooms::closedIds();
         $sources = [
             '日記' => [DB::table('diaries as t'), 'member_id', 'title', 'body', 'diary/%d'],
             '日記のコメント' => [DB::table('diary_comments as t'), 'member_id', null, 'body', null],
             'DM' => [DB::table('direct_messages as t')->where('is_draft', false), 'sender_id', 'subject', 'body', null],
             'タイムライン' => [DB::table('timeline_posts as t'), 'member_id', null, 'body', 'timeline/%d'],
-            'トピック' => [DB::table('group_topics as t'), 'member_id', 'name', 'body', 'topics/%d'],
-            'トピックのコメント' => [DB::table('group_topic_comments as t'), 'member_id', null, 'body', null],
-            'イベント' => [DB::table('group_events as t'), 'member_id', 'name', 'body', 'events/%d'],
+            'トピック' => [DB::table('group_topics as t')->whereNotIn('t.group_id', $private), 'member_id', 'name', 'body', 'topics/%d'],
+            'トピックのコメント' => [DB::table('group_topic_comments as t')->whereNotIn('t.group_topic_id', DB::table('group_topics')->whereIn('group_id', $private)->select('id')), 'member_id', null, 'body', null],
+            'イベント' => [DB::table('group_events as t')->whereNotIn('t.group_id', $private), 'member_id', 'name', 'body', 'events/%d'],
             'Flow' => [DB::table('group_messages as t')->whereNotIn('t.group_id', $private), 'member_id', null, 'body', null],
             'Stock' => [DB::table('priv8_wiki_pages as t'), 'created_by', 'title', 'content', null],
         ];

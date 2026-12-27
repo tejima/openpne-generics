@@ -4,7 +4,7 @@ namespace App\Features\Priv8Flow;
 
 use App\Features\GroupTalk\TalkReadCursor;
 use App\Features\Member\MemberDisplayName;
-use App\Features\Priv8PrivateChannel\PrivateChannels;
+use App\Features\Priv8SecretRoom\SecretRooms;
 use App\Features\Priv8SiteAdminMembers\SiteAdmin;
 use App\Models\Group;
 use App\Models\GroupMessage;
@@ -96,7 +96,7 @@ class FlowAnnouncements
     public static function announce(Member $author, GroupMessage $message, ?CarbonImmutable $now = null): FlowAnnouncement
     {
         $now ??= CarbonImmutable::now();
-        if (! self::canAnnounce($author) || PrivateChannels::isPrivate((int) $message->group_id)) {
+        if (! self::canAnnounce($author) || SecretRooms::closed((int) $message->group_id)) {
             throw new RuntimeException('forbidden');
         }
         if ((int) $message->member_id !== (int) $author->getKey()) {

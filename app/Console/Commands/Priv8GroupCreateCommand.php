@@ -21,6 +21,7 @@ class Priv8GroupCreateCommand extends Command
         {--member=* : ただのメンバーとして入れる人（何人でも。AI アカウントなど）}
         {--description= : 説明}
         {--approval : 参加を承認制にする（省くと誰でも参加できる）}
+        {--secret : 隠した部屋にする（入っていない人には、名前も中身も見えない）}
         {--category= : カテゴリ（id か名前）}'.self::COMMON_OPTIONS;
 
     protected $description = 'priv8: グループを作り、管理者とメンバーを決める（記録が残る）';
@@ -42,7 +43,7 @@ class Priv8GroupCreateCommand extends Command
         }
 
         return $this->report($operator->create($context, $name, $admin, $this->option('description') ?: null,
-            $this->option('approval') ? JoinPolicy::Approval : JoinPolicy::Open, $categoryId, $members));
+            $this->option('approval') ? JoinPolicy::Approval : JoinPolicy::Open, $categoryId, $members, (bool) $this->option('secret')));
     }
 
     private function category(): ?int

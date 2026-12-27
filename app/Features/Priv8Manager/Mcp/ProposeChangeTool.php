@@ -9,7 +9,7 @@ use App\Features\Priv8Manager\ManagerChanges;
 use App\Features\Priv8Manager\ManagerDesk;
 use App\Features\Priv8Manager\ManagerRefused;
 use App\Features\Priv8Manager\ManagerRoom;
-use App\Features\Priv8PrivateChannel\PrivateChannels;
+use App\Features\Priv8SecretRoom\SecretRooms;
 use App\Mcp\McpAbilities;
 use App\Mcp\Tools\TalkTool;
 use App\Models\Group;
@@ -67,7 +67,7 @@ class ProposeChangeTool extends TalkTool
             return Response::error('Changes are taken only in the manager\'s room (group_id '.(ManagerRoom::id() ?? 'not made yet').'). Tell the person to ask there.');
         }
         $target = isset($data['target_group_id']) && (int) $data['target_group_id'] !== (int) $group->getKey() ? (int) $data['target_group_id'] : null;
-        if ($target !== null && (Group::query()->whereKey($target)->doesntExist() || PrivateChannels::isPrivate($target))) {
+        if ($target !== null && (Group::query()->whereKey($target)->doesntExist() || SecretRooms::closed($target))) {
             return $this->refused();
         }
         if ($asked->author->isAiAccount()) {

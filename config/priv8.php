@@ -186,6 +186,14 @@ return Priv8SiteSettings::apply([
     // 見回りは知らせるだけで、消したり止めたりしない
     'manager_care' => (bool) env('PRIV8_MANAGER_CARE', false),
 
+    // 隠した部屋を作れるようにする（secret-room、App\Features\Priv8SecretRoom）。入っていない人には、一覧・検索・プロフィール・通知のどこにも出ない。
+    // オフにしても、すでに隠した部屋は隠れたまま
+    'secret_room' => (bool) env('PRIV8_SECRET_ROOM', false),
+
+    // 設置した直後の相談とオーナーへの知らせを、オーナーと管理人だけの部屋で行う（manager-owner-room、App\Features\Priv8Manager\OwnerRoom）。
+    // manager_local と secret_room も動いているときだけ
+    'manager_owner_room' => (bool) env('PRIV8_MANAGER_OWNER_ROOM', false),
+
     // 管理人に、アプリ（Stock・Map・Form など）の出し入れを頼む（manager-apps、App\Features\Priv8Site\SiteApps）。manager_power も動いているときだけ頼める。
     // オフにすると、出し入れは無かったことになり、上の設定のまま動く
     'manager_apps' => (bool) env('PRIV8_MANAGER_APPS', false),

@@ -5,7 +5,7 @@ namespace App\Features\Priv8Manager\Site;
 use App\Features\Priv8Manager\ManagerRefused;
 use App\Features\Priv8Manager\ManagerRoom;
 use App\Features\Priv8Manager\Power\PowerReader;
-use App\Features\Priv8PrivateChannel\PrivateChannels;
+use App\Features\Priv8SecretRoom\SecretRooms;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\GroupMessageImage;
@@ -104,7 +104,7 @@ final class PictureReader
         $text = (string) preg_replace('/\s+/u', '', $text);
 
         return Group::query()->get(['id', 'name'])->filter(fn (Group $g): bool => mb_strlen((string) $g->name) > 1 && str_contains($text, (string) preg_replace('/\s+/u', '', (string) $g->name))
-            && ! PrivateChannels::isPrivate((int) $g->getKey()))->sortByDesc(fn (Group $g): int => mb_strlen((string) $g->name))->first();
+            && ! SecretRooms::closed((int) $g->getKey()))->sortByDesc(fn (Group $g): int => mb_strlen((string) $g->name))->first();
     }
 
     private function source(GroupMessage $message, Member $by): ?int

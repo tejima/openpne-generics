@@ -35,6 +35,31 @@ class ManagerResponderTest extends TestCase
         $this->assertStringNotContainsString('この SNS を公開して', $second);
     }
 
+    public function test_a_secret_room_is_offered_only_where_nobody_else_reads(): void
+    {
+        $here = ['secret_rooms' => true, 'private' => true, 'owner_room' => 'http://localhost/groups/5'];
+        $private = $this->responder('prompt', (string) json_encode($here + $this->context()))->output();
+        $shared = $this->responder('prompt', (string) json_encode(['private' => false] + $here + $this->context()))->output();
+
+        $this->assertStringNotContainsString('グループは隠せない', $private);
+        $this->assertStringContainsString('"secret": true', $private);
+        $this->assertStringNotContainsString('http://localhost/groups/5', $private);
+        $this->assertStringContainsString('ほかのメンバーには見えない隠した部屋', $private);
+        $this->assertStringContainsString('http://localhost/groups/5', $shared);
+
+        // 全員が読める所で頼まれたら、作らずにオーナーの部屋へ案内する
+        $answer = (string) json_encode(['reply' => '奥の間を作ります', 'groups' => [['op' => 'create', 'name' => '奥の間', 'secret' => true]], 'settings' => []]);
+        $did = fn (bool $private): string => $this->responder('actions', (string) json_encode(['context' => ['private' => $private] + $here + $this->context(), 'answer' => $answer]))->output();
+        $this->assertStringContainsString("group\t", $did(true));
+        $this->assertStringNotContainsString("group\t", $did(false));
+        $this->assertStringContainsString('http://localhost/groups/5', (string) base64_decode(explode("\t", trim($did(false)))[1]));
+
+        $args = fn (array $op): array => explode("\0", $this->responder('group-args', (string) json_encode(['op' => $op, 'context' => $this->context()]))->output());
+        $this->assertContains('--secret', $args(['op' => 'create', 'name' => '奥の間', 'secret' => true]));
+        $this->assertNotContains('--secret', $args(['op' => 'create', 'name' => '写真部']));
+        $this->assertContains('--secret=on', $args(['op' => 'update', 'group' => '奥の間', 'secret' => true]));
+    }
+
     public function test_the_first_diary_is_suggested_only_once(): void
     {
         $url = '書く画面: http://localhost/diary/new';

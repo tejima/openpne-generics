@@ -5,7 +5,7 @@ namespace App\Features\Priv8Manager\Power;
 use App\Features\Priv8Manager\ManagerDesk;
 use App\Features\Priv8Manager\ManagerRefused;
 use App\Features\Priv8Manager\ManagerRoom;
-use App\Features\Priv8PrivateChannel\PrivateChannels;
+use App\Features\Priv8SecretRoom\SecretRooms;
 use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupEvent;
@@ -91,7 +91,7 @@ final class PowerReader
     public static function room(string $text): ?Group
     {
         return Group::query()->get()->sortByDesc(fn (Group $g): int => mb_strlen((string) $g->name))
-            ->first(fn (Group $g): bool => (string) $g->name !== '' && ! PrivateChannels::isPrivate((int) $g->getKey())
+            ->first(fn (Group $g): bool => (string) $g->name !== '' && ! SecretRooms::closed((int) $g->getKey())
                 && preg_match('/'.preg_quote((string) $g->name, '/').'[」』"”]?\s*(?:という|っていう|の)?\s*(?:グループ|チャンネル|部屋)/u', $text) === 1);
     }
 

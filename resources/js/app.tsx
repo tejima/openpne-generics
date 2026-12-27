@@ -58,8 +58,12 @@ installUnsavedGuard(router);
 void createInertiaApp({
     // The head manager owns the title write (docs/internals/notifications.md, "Liveness"); auth
     // pages share no `unread`, so no prefix survives a SPA logout.
-    title: (title, page) =>
-        withUnreadPrefix(title ? `${title} - ${appName}` : appName, (page.props as PageProps).unread?.notifications ?? 0),
+    title: (title, page) => {
+        // priv8: 管理人が名前を変えたら、開いたままの画面の題も変わる
+        const siteName = (page.props as PageProps).name || appName;
+
+        return withUnreadPrefix(title ? `${title} - ${siteName}` : siteName, (page.props as PageProps).unread?.notifications ?? 0);
+    },
     http: { xsrfCookieName: currentXsrfCookieName() },
     defaults: {
         // Inertia asks this for every visit, and it is the one place a destination can decline

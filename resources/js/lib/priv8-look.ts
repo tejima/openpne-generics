@@ -68,6 +68,27 @@ function drawBar(trial: LookState['trial']): void {
     document.body.append(bar);
 }
 
+/** 名前の色（ブランドの色）は <html> に書いてあるので、いまのページを読み直して写す */
+export function wearBrand(from: Document): void {
+    const [now, next] = [document.documentElement, from.documentElement];
+    for (const name of ['--primary', '--primary-foreground']) {
+        const value = next.style.getPropertyValue(name);
+        if (value) now.style.setProperty(name, value);
+        else now.style.removeProperty(name);
+    }
+    if (next.dataset.themeColorLight) now.dataset.themeColorLight = next.dataset.themeColorLight;
+}
+
+/** 管理人が色や見た目を変えたあと、開いたままの画面をその場で着替えさせる（manager-local） */
+export async function redress(): Promise<void> {
+    const html = await fetch(window.location.href, { headers: { Accept: 'text/html' }, credentials: 'same-origin' })
+        .then((res) => (res.ok ? res.text() : null))
+        .catch(() => null);
+    if (html) wearBrand(new DOMParser().parseFromString(html, 'text/html'));
+    await refreshLook();
+    window.dispatchEvent(new Event('priv8-look'));
+}
+
 /** 画面を移るたびに帯を合わせる。ほかの人が変えた見た目は、画面を移ったとき（1 分に 1 回まで）に届く */
 export function installLook(router: { on(event: 'navigate', callback: () => void): unknown }): void {
     let asked = 0;

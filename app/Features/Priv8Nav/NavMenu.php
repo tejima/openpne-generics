@@ -58,8 +58,9 @@ class NavMenu
     {
         $categories = self::withTickets(self::fromDoc($viewer), $viewer);
         // 管理人と話すトピック（manager-local、App\Features\Priv8Manager\Welcome\ManagerTopic）へ、いつでも戻れるようにする
-        if (LocalReader::enabled() && ($topic = ManagerTopic::topic()) !== null) {
-            array_unshift($categories, ['title' => ManagerRoom::NAME, 'icon' => '🛎️', 'links' => [['label' => '管理人と話す', 'url' => '/topics/'.$topic->getKey(), 'external' => false]]]);
+        if (LocalReader::enabled() && ManagerTopic::topic() !== null) {
+            $topic = ManagerTopic::topicFor($viewer);
+            array_unshift($categories, ['title' => ManagerRoom::NAME, 'icon' => '🛎️', 'links' => [['label' => '管理人と話す', 'url' => $topic === null ? '/groups/'.ManagerRoom::id() : '/topics/'.$topic->getKey(), 'external' => false]]]);
         }
 
         // AI の家（App\Features\Priv8House）

@@ -3,6 +3,7 @@
 namespace App\Features\Priv8PrivateChannel;
 
 use App\Features\Member\Actions\WithdrawMember;
+use App\Features\Priv8SecretRoom\SecretRooms;
 use App\Models\Member;
 
 /**
@@ -14,6 +15,6 @@ class Priv8WithdrawMember extends WithdrawMember
     public function purge(Member $member, ?Member $actor = null): void
     {
         PrivateChannels::drop($member);
-        PrivateChannels::revealing(fn () => parent::purge($member, $actor));
+        PrivateChannels::revealing(fn () => SecretRooms::revealing(fn () => parent::purge($member, $actor)));
     }
 }

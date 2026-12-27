@@ -2,6 +2,7 @@
 
 namespace App\Features\Priv8AiManager;
 
+use App\Features\Priv8SecretRoom\SecretRooms;
 use App\Features\Priv8SiteAdminMembers\SiteAdmin;
 use App\Models\Member;
 use Illuminate\Http\Request;
@@ -29,6 +30,8 @@ class OperationLogController
         abort_unless(config('priv8.ai_manager') && self::canView($member), 404);
 
         $page = GroupOperation::query()
+            // 隠した部屋のことは、入っている人にだけ見せる
+            ->where(fn ($q) => $q->whereNull('group_id')->orWhereNotIn('group_id', SecretRooms::hiddenFrom((int) $member->getKey())))
             ->with(['requester:id,name', 'approver:id,name', 'target:id,name', 'group:id,name'])
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE);

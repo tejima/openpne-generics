@@ -12,6 +12,7 @@ use App\Features\Priv8CheckLogin\CheckLogin;
 use App\Features\Priv8Manager\ManagerDesk;
 use App\Features\Priv8Manager\ManagerRefused;
 use App\Features\Priv8Manager\ManagerRoom;
+use App\Features\Priv8Manager\OwnerRoom;
 use App\Features\Priv8Manager\Reader\LocalReader;
 use App\Features\Priv8Manager\Reader\ManagerRead;
 use App\Features\Priv8Site\SiteApps;
@@ -29,15 +30,18 @@ use Throwable;
  *
  * 管理人室（グループ）に「どんな SNS にしますか」というトピックを 1 つ立て、管理人とはそのコメントで話す。Flow の画面は使わない。
  * 管理人室のトピックとコメントに書かれたことは、どれも管理人への頼みとして順番待ち（ManagerRead）に入る。
+ * オーナーの部屋（OwnerRoom）があるときは、オーナーとはそこで話し、管理人室にはほかの人と話すトピックを別に立てる。
  */
 final class ManagerTopic
 {
-    /** owner・topic・door（まだ通していない）・diary（wait か、読んだ日記の番号） */
+    /** owner・topic・shared（オーナーの部屋があるとき、みんなの管理人室のトピック）・door（まだ通していない）・diary（wait か、読んだ日記の番号） */
     private const VALUE = 'manager-topic';
 
     private const FIRST = 'どんな SNS にしますか';
 
     private const LATER = '管理人への頼みごと';
+
+    private const SHARED = '管理人に聞いてみよう';
 
     public function __construct(private readonly CreateTopic $create, private readonly CreateTopicComment $comment) {}
 
@@ -48,7 +52,12 @@ final class ManagerTopic
      */
     public function open(Member $owner, bool $words = true): bool
     {
-        if (! LocalReader::enabled() || ! SiteAdmin::is($owner) || self::topic() !== null) {
+        if (! LocalReader::enabled() || ! SiteAdmin::is($owner)) {
+            return false;
+        }
+        if (self::topic() !== null) {
+            $this->moveIn($owner);
+
             return false;
         }
         $fresh = self::state() === null && self::fresh();
@@ -60,13 +69,32 @@ final class ManagerTopic
         return $fresh;
     }
 
-    /** 管理人と話すトピック。消されていたら null */
+    /** 管理人とオーナーが話すトピック（オーナーの部屋があればその中、無ければ管理人室）。消されていたら null */
     public static function topic(): ?GroupTopic
     {
-        $state = self::state();
-        $topic = $state === null ? null : GroupTopic::query()->find($state['topic']);
+        return self::at('topic');
+    }
 
-        return $topic !== null && (int) $topic->group_id === ManagerRoom::id() ? $topic : null;
+    /** この人が管理人と話すトピック。オーナーの部屋があるとき、ほかの人は管理人室のトピック（まだだれも呼んでいなければ null） */
+    public static function topicFor(Member $member): ?GroupTopic
+    {
+        $topic = self::topic();
+
+        return $topic !== null && ((int) $topic->group_id === ManagerRoom::id() || (int) $member->getKey() === (self::state()['owner'] ?? 0)) ? $topic : self::at('shared');
+    }
+
+    /** 書かれたことが管理人への頼みになるグループか */
+    public static function listensIn(int $groupId): bool
+    {
+        return in_array($groupId, array_filter([ManagerRoom::id(), OwnerRoom::id()]), true);
+    }
+
+    private static function at(string $key): ?GroupTopic
+    {
+        $id = self::state()[$key] ?? null;
+        $topic = $id === null ? null : GroupTopic::query()->find($id);
+
+        return $topic !== null && self::listensIn((int) $topic->group_id) ? $topic : null;
     }
 
     /** 管理人が、その人にメンションして話しかける。トピックが消されていたら立て直す @throws ManagerRefused */
@@ -74,7 +102,10 @@ final class ManagerTopic
     {
         $room = LocalReader::enabled() ? app(ManagerRoom::class)->ensure($member) : null;
         $owner = $member->owner_member_id === null && SiteAdmin::is($member) ? $member : Member::query()->find(self::state()['owner'] ?? 0);
-        $topic = self::topic() ?? ($owner === null ? null : $this->start($owner, false, true));
+        $topic = $owner === null ? null : match (true) {
+            self::topic() === null && $owner->is($member) => $this->start($owner, false, true),
+            default => self::topicFor($member) ?? $this->share($owner),
+        };
         if ($room === null || $topic === null) {
             throw new ManagerRefused('管理人室がありません。');
         }
@@ -102,7 +133,7 @@ final class ManagerTopic
     /** 画面に出す管理人の様子: reading（読んでいる）・asleep（止まっていて、頼みが待っている）・idle。管理人と話すトピックでなければ null */
     public static function mood(int $topicId): ?string
     {
-        if (! LocalReader::enabled() || GroupTopic::query()->whereKey($topicId)->where('group_id', ManagerRoom::id())->doesntExist()) {
+        if (! LocalReader::enabled() || GroupTopic::query()->whereKey($topicId)->whereIn('group_id', array_filter([ManagerRoom::id(), OwnerRoom::id()]))->doesntExist()) {
             return null;
         }
 
@@ -147,7 +178,7 @@ final class ManagerTopic
     private static function ask(GroupTopic $topic, ?GroupTopicComment $comment, Member $author): void
     {
         try {
-            $manager = LocalReader::enabled() && (int) $topic->group_id === ManagerRoom::id() && ! $author->isAiAccount() ? app(ManagerDesk::class)->manager() : null;
+            $manager = LocalReader::enabled() && self::listensIn((int) $topic->group_id) && ! $author->isAiAccount() ? app(ManagerDesk::class)->manager() : null;
             $body = (string) $comment?->body;
             if ($manager === null || (preg_match('/^\s*[@＠]/u', $body) === 1 && ! str_starts_with(ltrim(mb_ltrim($body), '@＠'), $manager->name))) {
                 return; // 「@ほかの人」で始まるものは、メンバーどうしの話
@@ -189,17 +220,53 @@ final class ManagerTopic
         if ($room === null || $manager === null) {
             return null;
         }
-        $body = $fresh ? $this->hello($owner, $words)
-            : "@{$owner->name} 管理人への頼みごとは、このトピックのコメントに書いてください。\n\nたとえば、\n・もう少し暗い色にして\n・「写真部」というグループを作って\n・参加アンケートを作って";
-        $topic = ($this->create)($manager, $room, new GroupTopicFormData($fresh ? self::FIRST : self::LATER, $body));
-        self::remember(['owner' => (int) $owner->getKey(), 'topic' => (int) $topic->getKey(), 'door' => $fresh, 'diary' => self::state()['diary'] ?? ($fresh ? 'wait' : null)]);
+        $room = app(OwnerRoom::class)->ensure($owner, $manager) ?? $room;
+        $topic = ($this->create)($manager, $room, new GroupTopicFormData($fresh ? self::FIRST : self::LATER, $fresh ? $this->hello($owner, $words) : self::help($owner)));
+        self::remember(['owner' => (int) $owner->getKey(), 'topic' => (int) $topic->getKey(), 'door' => $fresh, 'diary' => self::state()['diary'] ?? ($fresh ? 'wait' : null)] + (self::state() ?? []));
 
         return $topic;
+    }
+
+    private static function help(Member $owner): string
+    {
+        return "@{$owner->name} 管理人への頼みごとは、このトピックのコメントに書いてください。\n\nたとえば、\n・もう少し暗い色にして\n・「写真部」というグループを作って\n・参加アンケートを作って";
+    }
+
+    /** 管理人室に、みんなが管理人と話すトピックを立てる（はじめて、オーナーのほかの人を呼ぶとき） */
+    private function share(Member $owner): ?GroupTopic
+    {
+        $room = app(ManagerRoom::class)->ensure($owner);
+        $manager = app(ManagerDesk::class)->manager();
+        if ($room === null || $manager === null) {
+            return null;
+        }
+        $topic = ($this->create)($manager, $room, new GroupTopicFormData(self::SHARED, "この SNS の管理人です。分からないことや、ほしいものがあれば、このトピックのコメントに書いてください。\n\nここは、メンバー全員が読めます。"));
+        self::remember(['shared' => (int) $topic->getKey()] + (self::state() ?? []));
+
+        return $topic;
+    }
+
+    /** 前の版で入れて、全員が読める管理人室で話してきた SNS に、オーナーの部屋を足す（1 度だけ） */
+    private function moveIn(Member $owner): void
+    {
+        $manager = app(ManagerDesk::class)->manager();
+        if (! OwnerRoom::enabled() || OwnerRoom::id() !== null || $manager === null || (int) (self::state()['owner'] ?? 0) !== (int) $owner->getKey()) {
+            return;
+        }
+        $before = self::topic();
+        $room = app(OwnerRoom::class)->ensure($owner, $manager);
+        if ($room === null) {
+            return;
+        }
+        $topic = ($this->create)($manager, $room, new GroupTopicFormData(self::LATER, "@{$owner->name} オーナーと私だけの部屋を用意しました。ここで話したことは、ほかのメンバーには見えません。\n\nこれからの頼みごとは、このトピックのコメントに書いてください。これまでの管理人室は、みんなが頼みごとをする場所としてそのまま使えます。"));
+        self::remember(['topic' => (int) $topic->getKey(), 'shared' => $before === null ? null : (int) $before->getKey()] + (self::state() ?? []));
     }
 
     private function hello(Member $owner, bool $words): string
     {
         $hello = "@{$owner->name}、いらっしゃいませ。この SNS の管理人です。\n\nいまは、日記やグループなど、はじめからある機能だけにしてあります。ほかの道具は、必要になったら私が出します。\n\nどんな SNS にしますか。\n\n";
+
+        $hello .= OwnerRoom::id() === null ? '' : "ここで話すことは、あなたと私にしか見えません。\n\n";
 
         return $hello.($words ? 'だれと、何をする場所にしたいか、下のコメントにひとことで書いてください。名前も色も、そこから一緒に決めていきましょう。'
             : 'いまは、私の考える AI がつながっていないので、ここに書かれても返事ができません。私を入れてくれたときの AI の画面で、どんな場所にしたいかを話してください。');

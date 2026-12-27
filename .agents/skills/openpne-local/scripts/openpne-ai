@@ -102,7 +102,8 @@ set_timezone() {
 enable_features() {
   [ -z "$(tail -c 1 .env)" ] || echo >> .env
   for key in PRIV8_FLOW_TIME_SLOTS PRIV8_FLOW_SLOT_SCROLL PRIV8_MANAGER_APPS PRIV8_MANAGER_ASK PRIV8_MANAGER_LOOK \
-    PRIV8_MANAGER_ROOM PRIV8_MANAGER_LOCAL PRIV8_MANAGER_CARE PRIV8_KIT_MCP PRIV8_KIT_FUSION; do
+    PRIV8_MANAGER_ROOM PRIV8_MANAGER_LOCAL PRIV8_MANAGER_CARE PRIV8_KIT_MCP PRIV8_KIT_FUSION \
+    PRIV8_SECRET_ROOM PRIV8_MANAGER_OWNER_ROOM; do
     grep -q "^$key=" .env || printf '%s=true\n' "$key" >> .env
   done
 }
@@ -399,7 +400,8 @@ respond() {
   field() { printf '%s' "$job" | php_in -e F="$1" app php -r 'echo json_decode(stream_get_contents(STDIN), true)[getenv("F")] ?? "";'; }
   kind=$(field kind) id=$(field id) member_id=$(field member_id)
   settings=$(cmd_setting 2>/dev/null </dev/null || true)
-  groups=$(artisan priv8:group:list --json 2>/dev/null </dev/null || echo '{"groups":[]}')
+  # 隠した部屋は、オーナーとだけ話しているときにしか見せない（全員が読める管理人室で、名前を口に出さないように）
+  groups=$(artisan priv8:group:list --json $([ -z "$(field private)" ] || echo "--for=$owner_id") 2>/dev/null </dev/null || echo '{"groups":[]}')
   pending=$(cat "$PENDING" 2>/dev/null || echo '[]')
   invited=false; [ -f "$INVITED" ] && invited=true
   # 仲間を招く話は、まだしておらず、固定でないグループが 3 つ以上できてから（早すぎないように）
@@ -409,7 +411,7 @@ respond() {
         "settings" => getenv("SETTINGS"), "now" => getenv("NOW"), "url" => getenv("URL"),
         "groups" => $g = json_decode(getenv("GROUPS"), true)["groups"] ?? [],
         "pending" => json_decode(getenv("PENDING"), true) ?: [],
-        "invite_allowed" => getenv("INVITED") !== "true" && count(array_filter($g, fn ($x) => empty($x["fixed"]) && $x["name"] !== "管理人室")) >= '"$INVITE_AFTER_GROUPS"'],
+        "invite_allowed" => getenv("INVITED") !== "true" && count(array_filter($g, fn ($x) => empty($x["fixed"]) && ! in_array($x["name"], ["管理人室", "オーナーの部屋"], true))) >= '"$INVITE_AFTER_GROUPS"'],
         JSON_UNESCAPED_UNICODE);')
 
   # 考えるのは claude か codex（道具を持たせないか読み取り専用で、このチェックアウトの外で。MCP は持たせない）

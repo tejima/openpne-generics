@@ -22,7 +22,7 @@
  *   php responder.php final    標準入力の {"reply":"<一度目の返事>","answer":"<二度目の答え>","done":"…","failed":"…"} から、
  *                              送る返事を作る。二度目の答えが使えなければ、一度目の返事に結果を書き足す
  *
- * 話すのは管理人室のトピックだけ。DM も日記も書かない（2026-12-26）。文脈の kind は、管理人室の書き込み（room）か、設置したオーナーの最初の日記（diary）。
+ * 話すのは管理人室とオーナーの部屋のトピックだけ。DM も日記も書かない（2026-12-26）。文脈の kind は、管理人室の書き込み（room）か、設置したオーナーの最初の日記（diary）。
  * 書き込みは watch が行う。AI は道具を持たずに、文面と案を考えるだけ。
  * 設定を変え、グループを操作してよいのはオーナーが書いたものに答えるときだけ。オーナー以外の頼みは、オーナーに知らせるだけ
  * （2026-12-23）。グループの操作はサーバーのコマンド（priv8:group:*）で行い、記録が残る。
@@ -105,11 +105,12 @@ function answerJson(string $answer): ?array
  * 返事で事実と違うことを言わないための決まり。一度目は全部、操作の結果を見たあとの二度目（$about に頼みの本文）は、頼みに関わるものだけを入れる
  * （全部入れると、聞かれていない注意を毎回書き足す）。
  */
-function truths(?string $about = null): string
+function truths(array $c, ?string $about = null): string
 {
+    $secretRooms = ! empty($c['secret_rooms']);
     $lines = [];
     if ($about === null || preg_match('/秘密|内緒|極秘|非公開|見え|見られ|見せ|知られ|隠|こっそり|だけ|限定|専用/u', $about) === 1) {
-        $lines[] = <<<'TEXT'
+        $lines[] = $secretRooms ? secretTruth($c) : <<<'TEXT'
 - グループは隠せない。名前と説明はメンバー全員の一覧に出て、承認制でも中の会話（Flow・トピック）はメンバー全員が読める。承認制で変わるのは、入るのに
   許しが要ることだけ。「秘密」「存在も知られたくない」「この人たちだけで話したい」と頼まれたら、「非公開にした」とは書かず、いまは隠せないと先に伝える。
   見られて困る名前や説明は付けず、少人数の内緒の話はメッセージ（DM）を勧める。関係のない返事では持ち出さない。
@@ -129,6 +130,27 @@ TEXT;
     return implode("\n", $lines);
 }
 
+/** 隠した部屋を作れるときの、できることとできないこと */
+function secretTruth(array $c): string
+{
+    $text = <<<'TEXT'
+- 「秘密」「存在も知られたくない」「この人たちだけで話したい」という頼みには、隠した部屋（create の secret、いまあるグループなら update の secret）で応える。
+  隠した部屋は、入っていない人には一覧にも検索にも出ず、名前も中身も見えない（サイトの管理者にも）。入れるのは、部屋の管理者かあなたが加えた人だけ。
+  あなた（管理人）も中に入っているので、そのことは隠さず伝える。ふつうのグループと承認制のグループは、名前も中の会話もメンバー全員が読めるので、
+  「非公開」とは書かない。関係のない返事では持ち出さない。
+TEXT;
+    if (empty($c['private']) && ! fromOwner($c)) {
+        return '- 隠した部屋があるかを聞かれても、あなたにはここでは分からない。「私が案内できるのは、グループの一覧にあるものだけです」と答え、あるとも無いとも書かず、オーナーにも知らせない（notify_owner は null）。'
+            ."\n- ふつうのグループと承認制のグループは、名前も中の会話もメンバー全員が読めるので、「非公開」とは書かない。";
+    }
+    if (empty($c['private'])) {
+        $text .= "\n- いま話している管理人室は、メンバー全員が読める。隠した部屋の名前や、あることを、ここには書かない。隠したいことの頼みなら groups は [] のままにし、"
+            .(($c['owner_room'] ?? null) !== null && fromOwner($c) ? "「オーナーの部屋（{$c['owner_room']}）に書いてください。そこなら私たちにしか見えません」と伝える。" : 'ここでは受けられないと伝える。');
+    }
+
+    return $text;
+}
+
 /** 書いたのがオーナーか */
 function fromOwner(array $c): bool
 {
@@ -139,7 +161,8 @@ function fromOwner(array $c): bool
 function talk(array $c): string
 {
     $flat = fn (string $body): string => str_replace("\n", ' / ', $body);
-    $lines = ['管理人室（あなたに頼みごとをするグループ。メンバー全員が読める）のトピックでの、これまでの会話（古い順）:'];
+    $lines = [empty($c['private']) ? '管理人室（あなたに頼みごとをするグループ。メンバー全員が読める）のトピックでの、これまでの会話（古い順）:'
+        : 'あなたとオーナーの部屋（ほかのメンバーには見えない隠した部屋）のトピックでの、これまでの会話（古い順）:'];
     foreach ($c['before'] ?? [] as $m) {
         $id = (int) ($m['member_id'] ?? 0);
         $tag = $id === (int) $c['ai_id'] ? '（自分）' : ($id === (int) $c['owner_id'] ? '（オーナー）' : '');
@@ -149,9 +172,9 @@ function talk(array $c): string
     if ($c['kind'] === 'diary') {
         $lines[] = "\nいま、{$who}の「{$c['member_name']}」さんが、この SNS で最初の日記を書いた。あなたがそう勧めた:";
         $lines[] = "題: {$c['title']}\n本文: ".$flat((string) $c['body']);
-        $lines[] = '返事は日記にではなく、管理人室のトピックに書く。日記を読んだことを伝え、書かれていたことに触れ、次にすることを一つ提案するか、一つだけ聞く。';
+        $lines[] = '返事は日記にではなく、このトピックに書く。日記を読んだことを伝え、書かれていたことに触れ、次にすることを一つ提案するか、一つだけ聞く。';
     } else {
-        $lines[] = "\nいま、{$who}の「{$c['member_name']}」さんが、管理人室にこう書いた:";
+        $lines[] = "\nいま、{$who}の「{$c['member_name']}」さんが、このトピックにこう書いた:";
         $lines[] = $flat((string) $c['body']);
     }
     // 日記を勧めるのは一度だけ。もう勧めていたら、依頼文から外す
@@ -190,7 +213,8 @@ function prompt(array $c): string
           .'こちらで送る）。reply では「オーナーに確認してから行いますね」と返す。頼みでなければ groups は [] で、notify_owner は null。';
 
     $now = $c['now'] ?? date('Y-m-d H:i');
-    $truths = truths();
+    $truths = truths($c);
+    $secret = empty($c['secret_rooms']) ? '' : "\n    （create に \"secret\": true を足すと、入っていない人には名前も中身も見えない隠した部屋になる。update の \"secret\": true はいまあるグループを隠し、false は一覧に戻す）";
 
     return <<<PROMPT
 あなたは、OpenPNE（SNS）で作ったコミュニティの運営担当「{$name}」（AI）。
@@ -206,7 +230,7 @@ SNS はオーナーのパソコンの中で動いている。
 これに返事をする。ファイルを読んだりコマンドを動かしたりせず、次の形の JSON だけを出す（前後に何も書かない）:
 {"reply": "返事の本文", "settings": {"キー": "値"}, "groups": [], "approve": [], "decline": [], "notify_owner": null, "invited": false}
 
-- reply: 返事。管理人室のトピックに、コメントとして出る。数行まで。DM や日記を書くとは言わない（あなたは書かない）。設定を変えたなら、何をどうしたかを書き、「画面を再読み込みしてみてください」と添える。
+- reply: 返事。このトピックに、コメントとして出る。数行まで。DM や日記を書くとは言わない（あなたは書かない）。設定を変えたなら、何をどうしたかを書き。変えた見た目は、返事と一緒にオーナーの画面にそのまま出る。
 - settings: 変える設定だけ。変えないなら {}。色は #2563eb の形。機能とアプリ（app_ で始まるもの）は "on" か "off"。
   look は SNS 全体の背景・文字・差し色・模様で、{"background": "#0f1b33", "text": "#e8edf7", "accent": "#5b8def", "pattern": "none"} の形
   （pattern は none・glow・gradient・dots・grid・stripes・stars。もとに戻すなら "none"）。「〜色にしたい」「雰囲気を変えたい」には、これを使い、
@@ -220,7 +244,7 @@ SNS はオーナーのパソコンの中で動いている。
   「見回りをして」「やめて」と頼まれたら on か off にし、結果は {$c['url']}/priv8/manager/rounds で見られると伝える。
 - groups: グループの操作と、アプリの中身を作ること（オーナーに頼まれたときだけ。無ければ []）。上から順に行う。次の形のどれか:
   {"op": "create", "name": "グループ名", "description": "説明（省いてよい）", "admin": "管理者にする人の名前（省くとオーナー）", "approval": false}
-    （あなたもメンバーとして入る。admin はオーナーが別の人を管理者にと言ったときだけ。approval は参加を承認制にするときだけ true）
+    （あなたもメンバーとして入る。admin はオーナーが別の人を管理者にと言ったときだけ。approval は参加を承認制にするときだけ true）{$secret}
   {"op": "add", "group": "グループ名", "members": ["メンバーの名前", …]}
   {"op": "remove", "group": "グループ名", "members": ["メンバーの名前", …]}
   {"op": "role", "group": "グループ名", "member": "メンバーの名前", "role": "admin" か "sub_admin" か "member"}
@@ -276,6 +300,12 @@ function actions(array $c, string $answer): void
         $a = ['reply' => 'すみません、うまく考えがまとまりませんでした。もう一度話しかけてもらえますか？', 'settings' => []];
     }
     $fromOwner = fromOwner($c);
+
+    if (is_array($a['groups'] ?? null) && ($moved = elsewhere($a['groups'], $c)) !== null) {
+        $a = ['reply' => $moved] + $a;
+        $a['groups'] = $a['settings'] = [];
+        $a['notify_owner'] = null;
+    }
 
     $grouped = false;
     $waiting = array_map(fn ($e) => (int) $e['id'], $c['pending'] ?? []);
@@ -347,6 +377,23 @@ function actions(array $c, string $answer): void
     }
 }
 
+/**
+ * 隠した部屋の頼みを、全員が読める管理人室では受けない。行うと、返事で部屋のことを全員に知らせてしまう。受けないときの返事を返す（受けてよければ null）
+ */
+function elsewhere(array $ops, array $c): ?string
+{
+    $secret = array_filter($ops, fn ($op): bool => is_array($op) && ($op['secret'] ?? false) === true) !== [];
+    if (! $secret || ! empty($c['private'])) {
+        return null;
+    }
+    if (! fromOwner($c)) {
+        return '人に見えない部屋のことは、ここでは受けられません。オーナーに直接相談してください。';
+    }
+
+    return ($c['owner_room'] ?? null) === null ? null
+        : "ここは、メンバー全員が読める場所です。人に見せたくない部屋のことは、オーナーの部屋に書いてください。そこなら、オーナーと私にしか見えません。\n{$c['owner_room']}\n\nここでは、まだ何もしていません。";
+}
+
 /** いまのグループ（priv8:group:list --json の groups）を、依頼文に入れる短い一覧にする */
 function groupsText(array $groups): string
 {
@@ -358,7 +405,7 @@ function groupsText(array $groups): string
         $subs = implode('・', array_column($g['sub_admins'] ?? [], 'name'));
 
         return "- {$g['name']}（{$g['members']}人、管理者 ".($g['admin']['name'] ?? 'なし').($subs !== '' ? "、副管理者 {$subs}" : '')
-            .(($g['register_policy'] ?? '') === 'approval' ? '、承認制' : '').(! empty($g['fixed']) ? '、全員が入る固定のグループ' : '').'）';
+            .(($g['register_policy'] ?? '') === 'approval' ? '、承認制' : '').(! empty($g['fixed']) ? '、全員が入る固定のグループ' : '').(! empty($g['secret']) ? '、隠した部屋' : '').'）';
     }, $groups));
 }
 
@@ -392,6 +439,9 @@ function groupArgs(array $op, array $c, ?array $as = null): ?array
             if (($op['approval'] ?? false) === true) {
                 $args[] = '--approval';
             }
+            if (($op['secret'] ?? false) === true) {
+                $args[] = '--secret';
+            }
 
             return [...$args, ...$common, '--', $name];
         case 'add':
@@ -424,6 +474,9 @@ function groupArgs(array $op, array $c, ?array $as = null): ?array
             }
             if (($category = $str($op['category'] ?? null)) !== null) {
                 $args[] = '--category='.$category;
+            }
+            if (is_bool($op['secret'] ?? null)) {
+                $args[] = '--secret='.($op['secret'] ? 'on' : 'off');
             }
             if (count($args) === 1) {
                 return null;
@@ -460,7 +513,7 @@ function followup(array $c, string $answer, string $done, string $failed): strin
     $failed = trim($failed) !== '' ? trim($failed) : '（なし）';
     $first = answerJson($answer) ?? [];
     $settings = json_encode($first['settings'] ?? new stdClass, JSON_UNESCAPED_UNICODE);
-    $truths = truths((string) $c['body']);
+    $truths = truths($c, (string) $c['body']);
 
     return <<<PROMPT
 あなたは、OpenPNE（SNS）で作ったコミュニティの運営担当「{$name}」（AI）。
@@ -480,7 +533,7 @@ function followup(array $c, string $answer, string $done, string $failed): strin
 - できたことは「〜しておきました」と短く。できなかったことは、理由と、どうすればできるか（例: 先に別の人を管理者にする）を
   書き、そうしてよいかを一つだけ聞く。結果に無いことを、したと書かない。
 {$truths}
-- 数行まで。設定を変えたなら、それも書き「画面を再読み込みしてみてください」と添える。
+- 数行まで。設定を変えたなら、それも書く（変えた見た目は、返事と一緒にオーナーの画面にそのまま出る）。
 PROMPT;
 }
 
@@ -550,7 +603,7 @@ function opText(array $op): string
     $members = implode('・', array_map(fn ($m) => "{$m}さん", (array) ($op['members'] ?? [])));
 
     return match ($op['op'] ?? '') {
-        'create' => "グループ「{$op['name']}」を作る".(! empty($op['admin']) ? "（管理者は{$op['admin']}さん）" : ''),
+        'create' => (($op['secret'] ?? false) === true ? '隠した部屋' : 'グループ')."「{$op['name']}」を作る".(! empty($op['admin']) ? "（管理者は{$op['admin']}さん）" : ''),
         'add' => "「{$op['group']}」に{$members}を入れる",
         'remove' => "「{$op['group']}」から{$members}を外す",
         'role' => "「{$op['group']}」の{$op['member']}さんを".['admin' => '管理者', 'sub_admin' => '副管理者', 'member' => 'ただのメンバー'][$op['role']].'にする',
@@ -562,6 +615,7 @@ function opText(array $op): string
             isset($op['name']) ? "名前を「{$op['name']}」に" : null,
             isset($op['description']) ? '説明を' : null,
             isset($op['category']) ? 'カテゴリを' : null,
+            is_bool($op['secret'] ?? null) ? ($op['secret'] ? '見え方を、隠した部屋に' : '見え方を、一覧に出る形に') : null,
         ])).'変える',
         default => (string) json_encode($op, JSON_UNESCAPED_UNICODE),
     };

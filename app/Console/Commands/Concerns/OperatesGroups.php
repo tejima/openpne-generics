@@ -7,6 +7,8 @@ use App\Features\Priv8AiManager\Lookup;
 use App\Features\Priv8AiManager\LookupFailed;
 use App\Features\Priv8AiManager\OperationContext;
 use App\Features\Priv8AiManager\OperationResult;
+use App\Features\Priv8SecretRoom\SecretRooms;
+use App\Features\Priv8SecretRoom\SeesSecretRooms;
 
 /**
  * priv8: グループを書き換える priv8:group:* のコマンドの共通部分（App\Features\Priv8AiManager）。
@@ -14,6 +16,8 @@ use App\Features\Priv8AiManager\OperationResult;
  */
 trait OperatesGroups
 {
+    use SeesSecretRooms;
+
     private const COMMON_OPTIONS = '
         {--by= : 頼んだメンバー（id・メールアドレス・名前）。記録に残る}
         {--via= : どこで受けた頼みか（例 dm:12、diary-comment:34）。記録に残る}
@@ -42,6 +46,8 @@ trait OperatesGroups
 
             return null;
         }
+
+        SecretRooms::actAs($requester); // 隠した部屋は、頼んだ人が入っているものだけが見つかる
 
         $approver = null;
         if (($approved = trim((string) $this->option('approved-by'))) !== '') {

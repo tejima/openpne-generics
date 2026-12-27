@@ -48,6 +48,7 @@ final class Priv8InstantColumns
         'priv8_maps' => ['created_at', 'updated_at'],
         'priv8_private_channel_receipts' => ['created_at', 'updated_at'],
         'priv8_private_channels' => ['created_at', 'updated_at'],
+        'priv8_secret_rooms' => ['created_at', 'updated_at'],
         'priv8_site_values' => ['created_at', 'updated_at'],
         'priv8_talk_choices' => ['answered_at', 'created_at', 'updated_at'],
         'priv8_ticket_events' => ['starts_at', 'ends_at', 'created_at', 'updated_at', 'opened_at'],

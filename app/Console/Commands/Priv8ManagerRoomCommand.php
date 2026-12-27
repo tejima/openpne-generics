@@ -7,6 +7,8 @@ use App\Features\Priv8Manager\ManagerRefused;
 use App\Features\Priv8Manager\ManagerRoom;
 use App\Features\Priv8Manager\Reader\LocalReader;
 use App\Features\Priv8Manager\Welcome\ManagerTopic;
+use App\Features\Priv8SecretRoom\SecretRooms;
+use App\Features\Priv8SecretRoom\SeesSecretRooms;
 use App\Features\Priv8Site\SiteValues;
 use App\Models\Member;
 use Illuminate\Console\Command;
@@ -15,6 +17,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 /** priv8: 同じ PC の見張り役（openpne-ai）が、管理人室で話すための口（manager-local、LocalReader）。出すのは 1 行の JSON だけ。本文は標準入力 */
 class Priv8ManagerRoomCommand extends Command
 {
+    use SeesSecretRooms;
+
     protected $signature = 'priv8:manager:room
         {step : start（設置した直後の支度）・next（次の頼みを待つ）・reply（返事）・done（返事をせずに閉じる）・call（メンションして話しかける）}
         {id? : next で受けた頼みの番号（reply・done）}
@@ -27,6 +31,7 @@ class Priv8ManagerRoomCommand extends Command
 
     public function handle(LocalReader $reader, ManagerTopic $topic): int
     {
+        SecretRooms::actAs(app(ManagerDesk::class)->manager()); // オーナーの部屋にも、管理人として入る
         $id = (int) $this->argument('id');
         try {
             $out = match ($this->argument('step')) {

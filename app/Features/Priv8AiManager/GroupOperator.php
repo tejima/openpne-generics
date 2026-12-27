@@ -14,6 +14,8 @@ use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Priv8Flow\FlowSlots;
 use App\Features\Priv8Flow\SlotArt;
 use App\Features\Priv8GroupAdmins\Fixed;
+use App\Features\Priv8Manager\ManagerRoom;
+use App\Features\Priv8SecretRoom\SecretRooms;
 use App\Models\Group;
 use App\Models\GroupCategory;
 use App\Models\GroupMember;
@@ -41,12 +43,17 @@ class GroupOperator
     /**
      * グループを作る。管理者は $admin（ふつうは頼んだオーナー）。$members はただのメンバーとして入れる（AI アカウントなど）。
      *
+     * $secret なら、隠した部屋（SecretRooms）にする。
+     *
      * @param  list<Member>  $members
      * @return list<OperationResult> 作った結果と、メンバーを入れた結果
      */
     public function create(OperationContext $context, string $name, Member $admin, ?string $description = null,
-        JoinPolicy $policy = JoinPolicy::Open, ?int $categoryId = null, array $members = []): array
+        JoinPolicy $policy = JoinPolicy::Open, ?int $categoryId = null, array $members = [], bool $secret = false): array
     {
+        if ($secret && ! SecretRooms::enabled()) {
+            return [$this->record($context, 'create', null, '', $admin, OperationResult::REFUSED, 'このサイトでは、隠した部屋は作れません。')];
+        }
         $name = Str::trim($name);
         $validator = Validator::make(['name' => $name], [
             'name' => ['required', 'string', 'max:64', Rule::unique('groups', 'name'), Priv8Emoji::rule()],
@@ -66,22 +73,47 @@ class GroupOperator
         $group = ($this->createGroup)($admin, new GroupFormData(
             name: $name,
             description: $description,
-            registerPolicy: $policy,
+            registerPolicy: $secret ? JoinPolicy::Approval : $policy,
             categoryId: $categoryId,
             isJoinNotificationEnabled: true,
-            topicReadAccess: TopicReadAccess::Everyone,
+            topicReadAccess: $secret ? TopicReadAccess::MembersOnly : TopicReadAccess::Everyone,
             topicPostAuthority: TopicPostAuthority::Members,
         ));
+        if ($secret) {
+            SecretRooms::hide($group);
+        }
 
         $results = [$this->record($context, 'create', $group, $name, $admin, OperationResult::DONE,
-            "グループ「{$name}」を作り、{$admin->name}さんを管理者にしました。",
+            ($secret ? "隠した部屋「{$name}」を作り、" : "グループ「{$name}」を作り、")."{$admin->name}さんを管理者にしました。".($secret ? '入っていない人には、名前も中身も見えません。' : ''),
             ['admin' => $admin->getKey(), 'register_policy' => $policy->slug(), 'category_id' => $categoryId])];
 
         foreach ($members as $member) {
-            $results[] = $this->add($context, $group, $member);
+            // 作った人が中にいない部屋（管理者を別の人にした、隠した部屋）でも、はじめの人は入れる
+            $results[] = SecretRooms::revealing(fn (): OperationResult => $this->add($context, $group, $member));
         }
 
         return $results;
+    }
+
+    /** 隠した部屋にする・一覧に戻す（SecretRooms）。頼めるのは、入っている人だけ */
+    public function secret(OperationContext $context, Group $group, bool $on): OperationResult
+    {
+        $is = SecretRooms::is((int) $group->getKey());
+        $refused = match (true) {
+            $on && ! SecretRooms::enabled() => 'このサイトでは、グループを隠せません。',
+            Fixed::is($group) || ManagerRoom::is($group) => "「{$group->name}」は全員が入るグループなので、隠せません。",
+            ! GroupMembership::isMember($group, $context->requestedBy) => "「{$group->name}」に入っていない人の頼みでは、変えられません。先に参加してください。",
+            default => null,
+        };
+        if ($refused !== null || $is === $on) {
+            return $this->record($context, 'update', $group, $group->name, null, $refused === null ? OperationResult::UNCHANGED : OperationResult::REFUSED,
+                $refused ?? ($on ? "「{$group->name}」は、もう隠した部屋です。" : "「{$group->name}」は、隠した部屋ではありません。"));
+        }
+        $on ? SecretRooms::hide($group) : SecretRooms::show($group);
+
+        return $this->record($context, 'update', $group, $group->name, null, OperationResult::DONE, $on
+            ? "「{$group->name}」を隠した部屋にしました。入っていない人には、名前も中身も見えません。いま入っている人は、そのままです。"
+            : "「{$group->name}」を一覧に出しました。中を読めるのは、今までどおり入っている人だけです。");
     }
 
     /** メンバーを入れる。承認制のグループでも直接入れ、参加の申請があれば片付ける。 */

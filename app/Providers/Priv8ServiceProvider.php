@@ -47,6 +47,7 @@ use App\Features\Priv8PrivateChannel\Priv8WithdrawMember;
 use App\Features\Priv8PrivateChannel\PrivateChannelRoutes;
 use App\Features\Priv8PrivateChannel\PrivateChannels;
 use App\Features\Priv8PrivateChannel\QuietPrivateChannel;
+use App\Features\Priv8SecretRoom\SecretRooms;
 use App\Features\Priv8Site\SiteApps;
 use App\Features\Priv8Site\SiteValues;
 use App\Features\Priv8SiteAdminMembers\Priv8GroupMemberManageController;
@@ -147,6 +148,8 @@ class Priv8ServiceProvider extends ServiceProvider
         // プライベートチャンネル（App\Features\Priv8PrivateChannel）: 本人と誘った AI 以外にはグループごと無いものにし、
         // 通知の控えを残す。未読・新着は出さない
         PrivateChannels::register();
+        // 隠した部屋（App\Features\Priv8SecretRoom）: 入っていない人には、グループごと無いものにする
+        SecretRooms::register();
         Event::listen(NotificationSending::class, [QuietPrivateChannel::class, 'handle']);
         Event::listen(NotificationSent::class, [KeepReceipt::class, 'handle']);
         $router->pushMiddlewareToGroup('web', PrivateChannelRoutes::class);

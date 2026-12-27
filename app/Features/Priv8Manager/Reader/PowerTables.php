@@ -5,6 +5,7 @@ namespace App\Features\Priv8Manager\Reader;
 use App\Database\InstantColumns;
 use App\Database\StoredTime;
 use App\Features\Priv8Manager\ManagerRefused;
+use App\Features\Priv8SecretRoom\SecretRooms;
 use App\Support\Database\SearchCollation;
 use App\Support\SnsSettingKey;
 use Illuminate\Support\Facades\DB;
@@ -70,10 +71,14 @@ final class PowerTables
         foreach ((array) ($query['contains'] ?? []) as $column => $word) {
             SearchCollation::whereContains($rows, $known((string) $column), (string) $word);
         }
-        foreach (['group_messages' => 'group_id', 'groups' => 'id', 'group_members' => 'group_id'] as $of => $column) {
+        foreach (['group_messages' => 'group_id', 'groups' => 'id', 'group_members' => 'group_id', 'group_topics' => 'group_id', 'group_events' => 'group_id',
+            'priv8_group_operations' => 'group_id', 'priv8_secret_rooms' => 'group_id'] as $of => $column) {
             if ($table === $of) {
-                $rows->whereNotIn($column, DB::table('priv8_private_channels')->select('group_id'));
+                $rows->whereNotIn($column, SecretRooms::closedIds());
             }
+        }
+        if ($table === 'group_topic_comments') {
+            $rows->whereNotIn('group_topic_id', DB::table('group_topics')->whereIn('group_id', SecretRooms::closedIds())->select('id'));
         }
         if ($table === 'sns_settings') {
             $rows->where('key', '!=', SnsSettingKey::AdminMailAddress->value);

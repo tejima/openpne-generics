@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Features\Priv8SecretRoom\SecretRooms;
 use App\Files\PostAttachments;
 use App\Models\Concerns\CarriesLinkCards;
 use App\Models\Concerns\HasLinkCards;
@@ -40,7 +41,8 @@ class GroupTopic extends Model implements CarriesLinkCards
     /** @return BelongsTo<Group, $this> */
     public function group(): BelongsTo
     {
-        return $this->belongsTo(Group::class);
+        // priv8: 隠した部屋のものも、読めるかどうかは権限の判定（members-only）で断る。グループが無いことにすると、画面がエラーになる
+        return $this->belongsTo(Group::class)->withoutGlobalScope(SecretRooms::SCOPE);
     }
 
     /** @return BelongsTo<Member, $this> The author, or null once they have withdrawn. */

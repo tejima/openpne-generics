@@ -19,7 +19,7 @@ use App\Features\Priv8Manager\Site\AppChanges;
 use App\Features\Priv8Manager\Site\PictureChanges;
 use App\Features\Priv8Manager\Site\PictureReader;
 use App\Features\Priv8Manager\Welcome\WelcomeTour;
-use App\Features\Priv8PrivateChannel\PrivateChannels;
+use App\Features\Priv8SecretRoom\SecretRooms;
 use App\Features\Priv8Site\SiteApps;
 use App\Models\Group;
 use App\Models\GroupMember;
@@ -121,7 +121,7 @@ class ManagerReader
             'replied_to' => $message->in_reply_to_id === null ? null : (($to = GroupMessage::query()->find($message->in_reply_to_id)) === null ? null : $this->line($to)),
             'before' => GroupMessage::query()->where('group_id', $read->group_id)->where('id', '<', $message->getKey())->orderByDesc('id')->limit(20)->get()
                 ->reverse()->map(fn (GroupMessage $m): array => $this->line($m))->values()->all(),
-            'groups' => Group::query()->with('category')->orderBy('id')->limit(200)->get()->reject(fn (Group $g): bool => PrivateChannels::isPrivate((int) $g->getKey()))
+            'groups' => Group::query()->with('category')->orderBy('id')->limit(200)->get()->reject(fn (Group $g): bool => SecretRooms::closed((int) $g->getKey()))
                 ->map(fn (Group $g): array => ['id' => (int) $g->getKey(), 'name' => $g->name, 'icon' => GroupIcon::of((int) $g->getKey()), 'admin' => $admins[$g->getKey()] ?? null,
                     'description' => mb_substr((string) $g->description, 0, 80)])->values()->all(),
             'can' => ManagerDesk::help(),
@@ -208,7 +208,7 @@ class ManagerReader
                 continue;
             }
             $room = isset($change['group']) ? (int) $change['group'] : null;
-            if ($room !== null && (Group::query()->whereKey($room)->doesntExist() || PrivateChannels::isPrivate($room))) {
+            if ($room !== null && (Group::query()->whereKey($room)->doesntExist() || SecretRooms::closed($room))) {
                 throw new ManagerRefused('group の番号のグループはありません。');
             }
             $changes[] = ProposeChangeTool::change($change) + ($room === null || $room === (int) $read->group_id ? [] : ['room' => $room]);

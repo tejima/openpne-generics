@@ -1,13 +1,15 @@
 import { router, usePage } from '@inertiajs/react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { redress } from '@/lib/priv8-look';
 import type { PageProps } from '@/types';
 
 const READING_MS = 3_000;
 const IDLE_MS = 20_000;
 
-/** priv8: 管理人と話すトピック（manager-local）で、管理人が読んでいる間の印を出し、返事が来たら画面に出す。ほかのトピックでは何もしない */
+/** priv8: 管理人と話すトピック（manager-local）で、管理人が読んでいる間の印を出し、返事が来たら、変えた見た目と一緒に画面に出す。ほかのトピックでは何もしない */
 export function Priv8ManagerMood() {
-    const mood = usePage<PageProps & { priv8ManagerMood?: 'reading' | 'asleep' | 'idle' | null }>().props.priv8ManagerMood ?? null;
+    const { priv8ManagerMood, name } = usePage<PageProps & { priv8ManagerMood?: 'reading' | 'asleep' | 'idle' | null }>().props;
+    const mood = priv8ManagerMood ?? null;
 
     useEffect(() => {
         if (mood === null) {
@@ -21,6 +23,26 @@ export function Priv8ManagerMood() {
 
         return () => window.clearInterval(timer);
     }, [mood]);
+
+    // 返事が来たら、変わったかもしれない色・名前・入口を、開いたままの画面に出す（人に再読み込みをさせない）
+    const before = useRef(mood);
+    useEffect(() => {
+        const answered = before.current === 'reading' && mood === 'idle';
+        before.current = mood;
+        if (answered) {
+            void redress();
+            router.reload();
+        }
+    }, [mood]);
+
+    // 画面の題は、ページの題が変わらないかぎり描き直されないので、SNS の名前が変わったら後ろを付けかえる
+    const named = useRef(name);
+    useEffect(() => {
+        if (named.current !== name && document.title.endsWith(named.current)) {
+            document.title = document.title.slice(0, -named.current.length) + name;
+        }
+        named.current = name;
+    }, [name]);
 
     if (mood !== 'reading' && mood !== 'asleep') {
         return null;
