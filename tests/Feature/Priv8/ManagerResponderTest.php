@@ -92,6 +92,27 @@ class ManagerResponderTest extends TestCase
         $this->assertStringContainsString('公開をやめて', $prompt('https://sns.example.com'));
     }
 
+    public function test_it_does_not_promise_read_receipts_or_phones_that_ring(): void
+    {
+        $first = $this->responder('prompt', (string) json_encode($this->context()))->output();
+        $after = fn (string $body): string => $this->responder('followup', (string) json_encode(['context' => ['body' => $body] + $this->context(), 'answer' => '', 'done' => '- 作った', 'failed' => '']))->output();
+        foreach ([$first, $after('回覧板のかわり。見た人が分かるようにして')] as $prompt) {
+            $this->assertStringContainsString('既読・閲覧確認）は無い', $prompt);
+            $this->assertStringContainsString('全員のスマホが鳴るわけではない', $prompt);
+        }
+        $this->assertStringNotContainsString('既読・閲覧確認', $after('写真部を作って'));
+        $this->assertStringContainsString('先に公開して、そのあとで招待する', $first);
+    }
+
+    public function test_a_group_for_everyone_is_asked_for_by_name(): void
+    {
+        $args = fn (array $op): array => explode("\0", $this->responder('group-args', (string) json_encode(['op' => $op, 'context' => $this->context()]))->output());
+        $this->assertContains('--everyone', $args(['op' => 'create', 'name' => '回覧板', 'everyone' => true]));
+        $this->assertNotContains('--everyone', $args(['op' => 'create', 'name' => '写真部']));
+        $this->assertNotContains('--everyone', $args(['op' => 'create', 'name' => '理事会', 'secret' => true, 'everyone' => true]));
+        $this->assertContains('--everyone=on', $args(['op' => 'update', 'group' => '回覧板', 'everyone' => true]));
+    }
+
     public function test_the_first_diary_is_suggested_only_once(): void
     {
         $url = '書く画面: http://localhost/diary/new';

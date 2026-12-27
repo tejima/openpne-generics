@@ -19,7 +19,8 @@ class Priv8GroupUpdateCommand extends Command
         {--name= : 新しい名前}
         {--description= : 新しい説明（"" で消す）}
         {--category= : カテゴリ（id か名前。none で外す）}
-        {--secret= : on で隠した部屋にする、off で一覧に戻す}'.self::COMMON_OPTIONS;
+        {--secret= : on で隠した部屋にする、off で一覧に戻す}
+        {--everyone= : on で全員が入るグループにする、off でやめる}'.self::COMMON_OPTIONS;
 
     protected $description = 'priv8: グループの名前・説明・カテゴリを変える（何度実行しても安全、記録が残る）';
 
@@ -30,8 +31,8 @@ class Priv8GroupUpdateCommand extends Command
             return self::FAILURE;
         }
         if ($this->option('name') === null && $this->option('description') === null && $this->option('category') === null
-            && ! in_array($this->option('secret'), ['on', 'off'], true)) {
-            return $this->failWith('--name・--description・--category・--secret（on か off）のどれかを指定してください。');
+            && ! in_array($this->option('secret'), ['on', 'off'], true) && ! in_array($this->option('everyone'), ['on', 'off'], true)) {
+            return $this->failWith('--name・--description・--category・--secret（on か off）・--everyone（on か off）のどれかを指定してください。');
         }
 
         try {
@@ -48,6 +49,10 @@ class Priv8GroupUpdateCommand extends Command
             is_string($description) ? $description : null, $categoryId)];
         if (in_array($this->option('secret'), ['on', 'off'], true)) {
             $results[] = $operator->secret($context, $group->refresh(), $this->option('secret') === 'on');
+        }
+
+        if (in_array($this->option('everyone'), ['on', 'off'], true)) {
+            $results[] = $operator->everyone($context, $group->refresh(), $this->option('everyone') === 'on');
         }
 
         return $this->report($results);

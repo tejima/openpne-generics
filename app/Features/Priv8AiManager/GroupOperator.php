@@ -2,6 +2,7 @@
 
 namespace App\Features\Priv8AiManager;
 
+use App\Features\Group\Actions\AddAllMembers;
 use App\Features\Group\Actions\CreateGroup;
 use App\Features\Group\Data\GroupFormData;
 use App\Features\Group\Events\GroupJoined;
@@ -43,14 +44,17 @@ class GroupOperator
     /**
      * グループを作る。管理者は $admin（ふつうは頼んだオーナー）。$members はただのメンバーとして入れる（AI アカウントなど）。
      *
-     * $secret なら、隠した部屋（SecretRooms）にする。
+     * $secret なら、隠した部屋（SecretRooms）にする。$everyone なら、いまのメンバーも、あとから来る人も、全員が入るグループにする（everyone）。
      *
      * @param  list<Member>  $members
      * @return list<OperationResult> 作った結果と、メンバーを入れた結果
      */
     public function create(OperationContext $context, string $name, Member $admin, ?string $description = null,
-        JoinPolicy $policy = JoinPolicy::Open, ?int $categoryId = null, array $members = [], bool $secret = false): array
+        JoinPolicy $policy = JoinPolicy::Open, ?int $categoryId = null, array $members = [], bool $secret = false, bool $everyone = false): array
     {
+        if ($secret && $everyone) {
+            return [$this->record($context, 'create', null, '', $admin, OperationResult::REFUSED, '隠した部屋を、全員が入るグループにはできません。')];
+        }
         if ($secret && ! SecretRooms::enabled()) {
             return [$this->record($context, 'create', null, '', $admin, OperationResult::REFUSED, 'このサイトでは、隠した部屋は作れません。')];
         }
@@ -92,7 +96,36 @@ class GroupOperator
             $results[] = SecretRooms::revealing(fn (): OperationResult => $this->add($context, $group, $member));
         }
 
+        if ($everyone) {
+            $results[] = $this->everyone($context, $group, true);
+        }
+
         return $results;
+    }
+
+    /**
+     * 全員が入るグループにする・やめる（点検で、招いた人に回覧板のグループもアンケートも見えなかった。2026-12-28）。
+     * 上流の「登録したときに自動で入る」グループ（is_default）にし、いまいる人も入れる。やめても、入っている人は残る
+     */
+    public function everyone(OperationContext $context, Group $group, bool $on): OperationResult
+    {
+        if ($on && SecretRooms::closed((int) $group->getKey())) {
+            return $this->record($context, 'update', $group, $group->name, null, OperationResult::REFUSED, "「{$group->name}」は隠した部屋なので、全員を入れられません。先に一覧に戻してください。");
+        }
+        if (ManagerRoom::is($group) || Fixed::is($group) === $on) {
+            return $this->record($context, 'update', $group, $group->name, null, OperationResult::UNCHANGED,
+                $on ? "「{$group->name}」には、もう全員が入ります。" : "「{$group->name}」は、全員が自動で入るグループではありません。");
+        }
+        DB::transaction(function () use ($group, $on): void {
+            $group->update(['is_default' => $on]);
+            if ($on) {
+                app(AddAllMembers::class)($group);
+            }
+        });
+
+        return $this->record($context, 'update', $group, $group->name, null, OperationResult::DONE, $on
+            ? "「{$group->name}」に、いまのメンバー全員を入れました。あとから来る人も、登録したときに自動で入ります（自分で抜けることはできません）。"
+            : "「{$group->name}」に、新しい人が自動で入るのをやめました。いま入っている人は、そのままです。");
     }
 
     /** 隠した部屋にする・一覧に戻す（SecretRooms）。頼めるのは、入っている人だけ */

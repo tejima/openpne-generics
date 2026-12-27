@@ -8,6 +8,7 @@ use App\Features\Priv8Forms\Actions\SetFormStatus;
 use App\Features\Priv8Forms\Form;
 use App\Features\Priv8Forms\FormQuestions;
 use App\Features\Priv8Forms\FormSettings;
+use App\Features\Priv8GroupAdmins\Fixed;
 use App\Features\Priv8Maps\Actions\CreateMap;
 use App\Features\Priv8Maps\Map;
 use App\Features\Priv8Maps\MapAccess;
@@ -131,7 +132,7 @@ class KitMaker
         ]));
         ($this->setFormStatus)($saved, Form::STATUS_OPEN);
 
-        return [OperationResult::DONE, "アンケート「{$title}」（質問 ".count($questions).' 個）を作り、受け付けを始めました。', route('priv8.forms.show', $saved)];
+        return [OperationResult::DONE, "アンケート「{$title}」（質問 ".count($questions).' 個）を作り、受け付けを始めました。'.self::seenBy($group), route('priv8.forms.show', $saved)];
     }
 
     /**
@@ -204,6 +205,10 @@ class KitMaker
             throw ValidationException::withMessages(['content' => '本文が長すぎます。']);
         }
         $this->saveStock->save($member, $title, $content, '管理人が下書きを作りました', null);
+        // Stock を開くと最初に出るページが無いと、「ページはありません」と出て、作ったものにたどり着けない
+        if ($title !== StockTitle::MAIN_PAGE && StockPage::query()->where('title', StockTitle::MAIN_PAGE)->doesntExist()) {
+            $this->saveStock->save($member, StockTitle::MAIN_PAGE, "ここから、みんなで書いたページを開けます。\n\n* [[{$title}]]", '管理人が入口を作りました', null);
+        }
 
         return [OperationResult::DONE, "Stock のページ「{$title}」を作りました。", url(StockTitle::url($title))];
     }
@@ -231,6 +236,16 @@ class KitMaker
         }
 
         return [OperationResult::DONE, "マップ「{$title}」を作りました。", route('priv8.maps.show', $map)];
+    }
+
+    /** グループの中だけのものは、見える人を結果に書く（「全員が答えられます」と、うその返事をさせないため） */
+    private static function seenBy(?Group $group): string
+    {
+        return match (true) {
+            $group === null => '',
+            Fixed::is($group) => "（「{$group->name}」に入っている全員に見えます）",
+            default => "（見えるのは「{$group->name}」に入っている ".$group->members()->count().' 人だけです。ほかの人には出ません）',
+        };
     }
 
     /** @param array<string, mixed> $detail */

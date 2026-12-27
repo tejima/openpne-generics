@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Priv8;
 
+use App\Features\Group\Actions\JoinDefaultGroups;
 use App\Features\Group\GroupRole;
 use App\Features\Priv8AiManager\GroupOperation;
 use App\Features\Priv8Forms\Form;
@@ -60,6 +61,49 @@ class AiManagerMakeTest extends TestCase
         $this->assertSame(['make', 'make'], GroupOperation::query()->pluck('operation')->all());
     }
 
+    public function test_a_form_in_a_group_says_who_sees_it_and_a_group_for_everyone_reaches_those_who_come_later(): void
+    {
+        $sakura = Member::factory()->create(['name' => 'さくら']);
+        $create = fn (string $name, array $options = []): int => Artisan::call('priv8:group:create', ['name' => $name, '--by' => (string) $this->owner->id, '--actor' => 'ai-manager', '--json' => true] + $options);
+        $spec = fn (string $title): array => ['title' => $title, 'questions' => [['type' => 'choice', 'title' => '出欠', 'options' => ['出席', '欠席']]]];
+
+        $create('写真部');
+        $this->assertStringContainsString('入っている 1 人だけ', $this->make('form', $spec('撮影会'), group: '写真部')['message']);
+
+        $create('回覧板', ['--everyone' => true]);
+        $board = Group::query()->where('name', '回覧板')->sole();
+        $this->assertTrue($board->is_default);
+        $this->assertTrue(GroupMember::query()->where(['group_id' => $board->id, 'member_id' => $sakura->id])->exists());
+        $this->assertStringContainsString('全員に見えます', $this->make('form', $spec('総会の出欠'), group: '回覧板')['message']);
+        $later = Member::factory()->create();
+        app(JoinDefaultGroups::class)($later);
+        $this->actingAs($later)->get('/forms/'.Form::query()->where('title', '総会の出欠')->sole()->id)->assertOk();
+
+        // いまあるグループを、あとから全員のものにする・やめる
+        $update = fn (string $on): int => Artisan::call('priv8:group:update', ['group' => '写真部', '--everyone' => $on, '--by' => (string) $this->owner->id, '--actor' => 'ai-manager', '--json' => true]);
+        $update('on');
+        $photo = Group::query()->where('name', '写真部')->sole();
+        $this->assertSame([true, 3], [$photo->is_default, $photo->members()->count()]);
+        $update('off');
+        $this->assertSame([false, 3], [$photo->refresh()->is_default, $photo->members()->count()]);
+    }
+
+    public function test_a_hidden_room_is_never_for_everyone(): void
+    {
+        config(['priv8.secret_room' => true]);
+        Artisan::call('priv8:group:create', ['name' => '理事会', '--secret' => true, '--everyone' => true, '--by' => (string) $this->owner->id, '--actor' => 'ai-manager', '--json' => true]);
+        $this->assertSame(0, Group::query()->where('name', '理事会')->count());
+    }
+
+    public function test_the_first_page_of_the_stock_leads_to_what_was_made(): void
+    {
+        $this->make('stock', ['title' => 'お知らせ掲示板', 'content' => '== お知らせ ==']);
+        $main = StockPage::query()->where('title', 'メインページ')->sole();
+        $this->assertStringContainsString('[[お知らせ掲示板]]', $main->content);
+        $this->make('stock', ['title' => 'ゴミの日', 'content' => '月・木']);
+        $this->assertStringNotContainsString('ゴミの日', $main->refresh()->content);
+    }
+
     public function test_a_form_without_a_question_leaves_nothing_behind(): void
     {
         $this->assertSame('refused', $this->make('form', ['title' => '空'])['outcome']);
@@ -99,7 +143,7 @@ class AiManagerMakeTest extends TestCase
     {
         $this->assertSame('done', $this->make('stock', ['title' => '参加の手引き', 'content' => "== 持ち物 ==\n* 軍手"])['outcome']);
         $this->assertSame('unchanged', $this->make('stock', ['title' => '参加の手引き', 'content' => '別の本文'])['outcome']);
-        $this->assertStringContainsString('軍手', (string) StockPage::query()->sole()->content);
+        $this->assertStringContainsString('軍手', (string) StockPage::query()->where('title', '参加の手引き')->sole()->content);
     }
 
     public function test_it_makes_a_map_at_the_given_place(): void
