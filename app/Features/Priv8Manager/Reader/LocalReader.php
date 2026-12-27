@@ -137,7 +137,14 @@ class LocalReader
                 $written instanceof GroupMessage => $this->before($read->group, $id),
                 $written instanceof GroupTopicComment && $topic !== null => $this->comments($topic, $id),
                 default => [],
-            }, 'guide' => ManagerTopic::diaryGuide($read->requester)];
+            }, 'guide' => $topic !== null && self::diaryAdvised($topic, (int) $read->manager_id) ? null : ManagerTopic::diaryGuide($read->requester)];
+    }
+
+    /** 最初の日記をもう勧めたか。before は最近の分だけなので、ここで全部を見る（勧めるのは一度だけ） */
+    private static function diaryAdvised(GroupTopic $topic, int $manager): bool
+    {
+        return GroupTopicComment::query()->where('group_topic_id', $topic->getKey())->where('member_id', $manager)->pluck('body')
+            ->contains(fn ($body): bool => str_contains((string) $body, '/diary/new'));
     }
 
     /** 設置したオーナーの、最初の日記（1 度だけ）。管理人は日記には書かず、管理人室で応える @return array<string, mixed>|null */

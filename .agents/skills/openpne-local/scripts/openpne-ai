@@ -417,6 +417,11 @@ respond() {
   mkdir -p "$work"
   printf '%s' "$context" | php_in app php "$RESPONDER" prompt > "$work/prompt.txt"
   answer=$(think "$work" prompt.txt answer.txt)
+  # 答えの形が崩れていたら、オーナーに言い直させず、もう一度だけ考えさせる
+  if ! printf '%s' "$answer" | php_in app php "$RESPONDER" readable; then
+    log "答えの形が崩れていたので、もう一度考えさせる"
+    answer=$(think "$work" prompt.txt answer.txt)
+  fi
 
   php_in -e C="$context" -e A="$answer" app php -r 'echo json_encode(["context" => json_decode(getenv("C"), true), "answer" => getenv("A")], JSON_UNESCAPED_UNICODE);' \
     | php_in app php "$RESPONDER" actions > "$work/actions.txt"

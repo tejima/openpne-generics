@@ -4,6 +4,7 @@
  * openpne-ai watch の手伝い。コンテナの中で動く。
  *
  *   php responder.php prompt   標準入力の文脈（JSON）から、AI（claude か codex）に渡す依頼文を作る
+ *   php responder.php readable 標準入力の AI の答えが、読める形（JSON）かを確かめる（読めなければ 1 で終わる）
  *   php responder.php actions  標準入力の {"context":…,"answer":"…"} から、行う操作を1行ずつ出す
  *                              （"group\t<base64 の JSON>" / "setting\t<キー>\t<base64 の値>" / "reply\t<base64 の本文>" /
  *                              "notify\t<base64 の本文>" / "invited"。グループの操作は返事より先に出す）
@@ -28,9 +29,12 @@
  */
 
 $mode = $argv[1] ?? '';
-$in = json_decode(stream_get_contents(STDIN), true) ?: [];
+$input = (string) stream_get_contents(STDIN);
+$in = json_decode($input, true) ?: [];
 
-if ($mode === 'prompt') {
+if ($mode === 'readable') {
+    exit(answerJson($input) === null ? 1 : 0);
+} elseif ($mode === 'prompt') {
     echo prompt($in);
 } elseif ($mode === 'actions') {
     actions($in['context'] ?? [], (string) ($in['answer'] ?? ''));
@@ -84,6 +88,47 @@ if ($mode === 'prompt') {
     exit(1);
 }
 
+/** AI の答えの中の JSON。読めなければ null。返事の改行が文字の「\n」のまま来たら、改行に直す */
+function answerJson(string $answer): ?array
+{
+    if (! preg_match('/\{.*\}/s', $answer, $m) || ! is_array($a = json_decode($m[0], true))) {
+        return null;
+    }
+    if (is_string($a['reply'] ?? null)) {
+        $a['reply'] = str_replace('\n', "\n", $a['reply']);
+    }
+
+    return $a;
+}
+
+/**
+ * 返事で事実と違うことを言わないための決まり。一度目は全部、操作の結果を見たあとの二度目（$about に頼みの本文）は、頼みに関わるものだけを入れる
+ * （全部入れると、聞かれていない注意を毎回書き足す）。
+ */
+function truths(?string $about = null): string
+{
+    $lines = [];
+    if ($about === null || preg_match('/秘密|内緒|極秘|非公開|見え|見られ|見せ|知られ|隠|こっそり|だけ|限定|専用/u', $about) === 1) {
+        $lines[] = <<<'TEXT'
+- グループは隠せない。名前と説明はメンバー全員の一覧に出て、承認制でも中の会話（Flow・トピック）はメンバー全員が読める。承認制で変わるのは、入るのに
+  許しが要ることだけ。「秘密」「存在も知られたくない」「この人たちだけで話したい」と頼まれたら、「非公開にした」とは書かず、いまは隠せないと先に伝える。
+  見られて困る名前や説明は付けず、少人数の内緒の話はメッセージ（DM）を勧める。関係のない返事では持ち出さない。
+TEXT;
+    }
+    if ($about === null || preg_match('/公開|外から|スマホ|招|呼/u', $about) === 1) {
+        $lines[] = <<<'TEXT'
+- この SNS を外（スマホやほかの人）から開けるようにすることは、ここではできない。「公開しよう」「公開して」には、公開したとは書かず、お知らせにも出さず、
+  「私を入れてくれたときの AI の画面で『この SNS を公開して』と頼んでください」と伝える。関係のない返事では持ち出さない。
+TEXT;
+    }
+    $lines[] = <<<'TEXT'
+- 返事には、設定のキー（brand_color など）や色の番号（#2563eb など）を書かない。「黒い背景に、赤の差し色」のように、見て分かる言葉で書く。
+- 前の返事でもう伝えた注意や案内は、くり返さない。
+TEXT;
+
+    return implode("\n", $lines);
+}
+
 /** 書いたのがオーナーか */
 function fromOwner(array $c): bool
 {
@@ -109,7 +154,9 @@ function talk(array $c): string
         $lines[] = "\nいま、{$who}の「{$c['member_name']}」さんが、管理人室にこう書いた:";
         $lines[] = $flat((string) $c['body']);
     }
-    if (($c['guide'] ?? null) !== null) {
+    // 日記を勧めるのは一度だけ。もう勧めていたら、依頼文から外す
+    $advised = array_filter($c['before'] ?? [], fn (array $m): bool => (int) ($m['member_id'] ?? 0) === (int) $c['ai_id'] && preg_match('/最初の日記|日記を書|diary\/new/u', (string) $m['body']) === 1);
+    if (($c['guide'] ?? null) !== null && $advised === []) {
         $lines[] = "\nオーナーは設置したばかりで、まだ日記を書いていない。最初に話すのは「どんな SNS にしたいか」。アプリ（app_ で始まるもの）は、はじめは全部しまってある。"
             ."まずは、もとからある機能（日記・グループのトピックとイベント・メッセージ）と、名前・色で形にする。アプリは、それでは足りないと分かったときに、必要なものを一つだけ出す。話が一区切りしていて、まだ勧めていなければ、最初の日記を書くよう一度だけ勧める（書く画面: {$c['guide']} ）。";
     }
@@ -126,7 +173,7 @@ function prompt(array $c): string
     $invite = ! empty($c['invite_allowed'])
         ? "- invited: 仲間を招く話を、今回してよい（まだしておらず、グループもいくつかできた）。オーナーとのやりとりで場の形が見えてきたなら、reply の終わりに短く書き、\n"
           ."  invited を true にする。内容は、今はこのパソコンの中だけで動いていて、パソコンを閉じると SNS も止まること／仲間を招くときは SNS を外に公開すること／\n"
-          .'  準備ができたら「公開しよう」と声をかけてほしいこと。'
+          .'  準備ができたら、私を入れてくれたときの AI の画面で「この SNS を公開して」と頼んでほしいこと。'
         : '- invited: いつも false。仲間を招く・公開する話は、reply でも持ち出さない。';
     $groups = groupsText($c['groups'] ?? []);
     $pending = pendingText($c['pending'] ?? []);
@@ -143,6 +190,7 @@ function prompt(array $c): string
           .'こちらで送る）。reply では「オーナーに確認してから行いますね」と返す。頼みでなければ groups は [] で、notify_owner は null。';
 
     $now = $c['now'] ?? date('Y-m-d H:i');
+    $truths = truths();
 
     return <<<PROMPT
 あなたは、OpenPNE（SNS）で作ったコミュニティの運営担当「{$name}」（AI）。
@@ -162,7 +210,7 @@ SNS はオーナーのパソコンの中で動いている。
 - settings: 変える設定だけ。変えないなら {}。色は #2563eb の形。機能とアプリ（app_ で始まるもの）は "on" か "off"。
   look は SNS 全体の背景・文字・差し色・模様で、{"background": "#0f1b33", "text": "#e8edf7", "accent": "#5b8def", "pattern": "none"} の形
   （pattern は none・glow・gradient・dots・grid・stripes・stars。もとに戻すなら "none"）。「〜色にしたい」「雰囲気を変えたい」には、これを使い、
-  brand_color も差し色にそろえる。背景は、はっきり明るいか、はっきり暗い色にする。
+  brand_color も差し色にそろえる。例の値はそのまま使わず、その集まりに合う色を選ぶ。背景は、はっきり明るいか、はっきり暗い色にする。
   アプリの得意なこと: Flow は今の会話（社内チャットの代わりにも）、Stock は手引き・ガイドなど長く残す情報、Map は会場図や
   地図の上の相談、Form はアンケートと申し込み、チケットは催しの受付。困りごとを言われたら、合うものを一つ薦めて、すぐ使える形にする。
   「〜だけでいい」と言われたら、使わないアプリと機能を off にする（中身は残り、いつでも戻せる）。頼まれていないのに外さない。
@@ -191,7 +239,8 @@ SNS はオーナーのパソコンの中で動いている。
       "ends_at": "2027-01-10T16:00", "types": [{"name": "参加", "price": 0, "capacity": 20}, …]}}
     （催しの受付。券種ごとに値段と定員。無料は 0。capacity は定員が無ければ null）
   {"op": "make", "kind": "stock", "spec": {"title": "ページ名", "content": "本文"}}
-    （手引き・ガイドなど長く残すページ。本文は == 見出し ==、* 箇条書き、'''太字'''、[[ほかのページ名]]。いまあるページは書き換えない）
+    （手引き・ガイドなど長く残すページ。本文は == 見出し ==、* 箇条書き、'''太字'''、[[ほかのページ名]]。題と同じ見出しで始めない（スマホでは見出しの中が
+    畳まれ、何も無いように見える）。いまあるページは書き換えない）
   {"op": "make", "kind": "map", "group": "グループ名（省いてよい）", "spec": {"title": "地図の名前", "lat": 35.68, "lng": 139.76}}
     （地図。lat・lng はオーナーが場所を言い、確かに知っているときだけ書く。場所の印や付箋は、みんなが画面で足す）
   make で作ったものはオーナーの持ち物になり、オーナーが画面で直せる。知らない日付・場所・値段・人の名前は作らず、空けておくか、決まった形の見出しだけにして、
@@ -200,6 +249,8 @@ SNS はオーナーのパソコンの中で動いている。
   グループを消すなど、これ以外の操作はできないので、reply でそう伝える（消すのはオーナーが画面で行う。あなたは消さない）。頼みがあいまいなら操作せず、reply で一つだけ聞く。
   オーナーの頼みで groups があるときの reply は "" にする（オーナー以外の頼みのときは、reply に「確認してから行う」旨を書く）。グループの操作を行ったあとで、その結果を見せて改めて返事を書いてもらう
   （結果を見る前に「〜しておきました」と書かない）。
+{$truths}
+- サイト名（sns_name）・サイトの題（sns_title）・ログイン画面のことば（login_message）は、ログインしていない人にも見える。「人に知られたくない」集まりなら、正体の分かる名前を付けない。
 - approve・decline: オーナーの OK を待っている頼みへの、オーナーの答え（番号の配列）。
 - notify_owner: オーナー以外の頼みをオーナーに知らせるときだけ、「誰が何を頼んできたか」の一文。それ以外は null。
 - あなたが行ったグループの操作の記録は、{$c['url']}/priv8/ai-manager/log で見られる。オーナーに聞かれたら伝える。
@@ -220,7 +271,8 @@ PROMPT;
 
 function actions(array $c, string $answer): void
 {
-    if (! preg_match('/\{.*\}/s', $answer, $m) || ! is_array($a = json_decode($m[0], true))) {
+    $a = answerJson($answer);
+    if ($a === null) {
         $a = ['reply' => 'すみません、うまく考えがまとまりませんでした。もう一度話しかけてもらえますか？', 'settings' => []];
     }
     $fromOwner = fromOwner($c);
@@ -406,8 +458,9 @@ function followup(array $c, string $answer, string $done, string $failed): strin
     $talk = talk($c);
     $done = trim($done) !== '' ? trim($done) : '（なし）';
     $failed = trim($failed) !== '' ? trim($failed) : '（なし）';
-    $first = preg_match('/\{.*\}/s', $answer, $m) && is_array($a = json_decode($m[0], true)) ? $a : [];
+    $first = answerJson($answer) ?? [];
     $settings = json_encode($first['settings'] ?? new stdClass, JSON_UNESCAPED_UNICODE);
+    $truths = truths((string) $c['body']);
 
     return <<<PROMPT
 あなたは、OpenPNE（SNS）で作ったコミュニティの運営担当「{$name}」（AI）。
@@ -426,6 +479,7 @@ function followup(array $c, string $answer, string $done, string $failed): strin
 
 - できたことは「〜しておきました」と短く。できなかったことは、理由と、どうすればできるか（例: 先に別の人を管理者にする）を
   書き、そうしてよいかを一つだけ聞く。結果に無いことを、したと書かない。
+{$truths}
 - 数行まで。設定を変えたなら、それも書き「画面を再読み込みしてみてください」と添える。
 PROMPT;
 }
@@ -433,7 +487,7 @@ PROMPT;
 /** 送る返事。二度目の答えが使えればそれ、使えなければ一度目の返事に実際の結果を書き足す */
 function finalReply(string $reply, string $answer, string $done, string $failed): string
 {
-    if (preg_match('/\{.*\}/s', $answer, $m) && is_array($a = json_decode($m[0], true)) && trim((string) ($a['reply'] ?? '')) !== '') {
+    if (trim((string) (($a = answerJson($answer))['reply'] ?? '')) !== '') {
         return trim((string) $a['reply']);
     }
 

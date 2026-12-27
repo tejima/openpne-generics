@@ -137,6 +137,11 @@ class ManagerLocalTest extends TestCase
         $this->assertSame('idle', ManagerTopic::mood($this->topic()->id));
         $this->assertSame([0, 0], [DirectMessage::query()->count(), GroupMessage::query()->count()]);
         $this->assertNull($reader->next(), '管理人自身のコメントは頼みではない');
+
+        $this->write('色は緑で');
+        $reader->reply($reader->next()['id'], '緑にしました。最初の日記を書いてみませんか。 '.route('diary.new'));
+        $this->write('ありがとう');
+        $this->assertNull($reader->next()['guide'], '日記を勧めるのは一度だけ');
     }
 
     public function test_others_can_ask_too_and_talk_to_each_other(): void
