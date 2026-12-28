@@ -5,7 +5,7 @@ export function InviteLocalNote({ hostname = window.location.hostname }: { hostn
     }
 
     return (
-        <p role="alert" className="rounded-xl border border-border bg-accent px-4 py-3 text-sm">
+        <p role="note" className="rounded-xl border border-border bg-accent px-4 py-3 text-sm">
             この SNS は、まだこのパソコンの中だけで動いています。いま作る招待リンクは、ほかの人のスマホやパソコンでは開けません。先に、管理人に「公開して」と頼んでください。公開してアドレスが決まってから、この画面で招待リンクを作ります。
         </p>
     );
