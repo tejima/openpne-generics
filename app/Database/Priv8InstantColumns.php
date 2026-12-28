@@ -22,8 +22,6 @@ final class Priv8InstantColumns
         'priv8_flow_shift_reminders' => ['occurrence_start', 'created_at'],
         'priv8_flow_shift_signups' => ['occurrence_start', 'created_at', 'updated_at'],
         'priv8_flow_silenced' => ['created_at', 'updated_at'],
-        'priv8_circular_recipients' => ['seen_at'],
-        'priv8_circulars' => ['reminded_at', 'created_at', 'updated_at'],
         'priv8_flow_slot_overrides' => ['occurrence_start', 'starts_at', 'ends_at', 'created_at', 'updated_at'],
         'priv8_flow_slot_things' => ['scheduled_at', 'created_at', 'updated_at'],
         'priv8_flow_slot_volumes' => ['scheduled_at', 'starts_at', 'ends_at', 'created_at', 'updated_at'],

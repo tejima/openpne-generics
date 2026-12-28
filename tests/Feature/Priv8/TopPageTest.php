@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Priv8;
 
-use App\Features\Priv8Circulars\Circulars;
 use App\Features\Priv8Flow\FlowLayout;
 use App\Features\Priv8GroupFlags\GroupFlags;
 use App\Features\Priv8Nav\LinkPage;
@@ -150,33 +149,21 @@ class TopPageTest extends TestCase
             ->where('notices.events.0.name', '作業日'));
     }
 
-    /** 回覧と、全員が入るほかのグループのトピックも、1 つの一覧に新しい順で並ぶ。まだ見ていない回覧は先頭（2026-12-28） */
-    public function test_circulars_and_the_topics_of_every_group_for_all_share_one_list(): void
+    /** 全員が入るグループが 2 つ以上でも、トピックは 1 つの一覧に新しい順で並ぶ（2026-12-28） */
+    public function test_the_topics_of_every_group_for_all_share_one_list(): void
     {
-        config(['priv8.circulars' => true]);
         $me = Member::factory()->create();
-        $admin = Member::factory()->create(['admin_granted_at' => now()]);
         foreach (['Everyone' => 3, 'お知らせ' => 1] as $name => $days) {
             $group = Group::factory()->create(['name' => $name, 'is_default' => true]);
             GroupMember::factory()->create(['group_id' => $group->id, 'member_id' => $me->id]);
             GroupTopic::factory()->create(['group_id' => $group->id, 'name' => $name.'の話', 'bumped_at' => now()->subDays($days)]);
         }
         GroupTopic::factory()->create(['name' => 'ふつうのグループの話']);
-        $this->travel(-5)->days();
-        $circular = Circulars::send($admin, '断水', '本文', null);
-        $this->travelBack();
 
-        $titles = function () use ($me): array {
-            $items = [];
-            $this->actingAs($me)->get('/')->assertOk()->assertInertia(function (AssertableInertia $p) use (&$items): void {
-                $items = $p->toArray()['props']['notices']['items'];
-            });
-
-            return array_column($items, 'title');
-        };
-        $this->assertSame(['断水', 'お知らせの話', 'Everyoneの話'], $titles());
-        Circulars::seen($me, $circular);
-        $this->assertSame(['お知らせの話', 'Everyoneの話', '断水'], $titles());
+        $this->actingAs($me)->get('/')->assertOk()->assertInertia(fn (AssertableInertia $p) => $p
+            ->has('notices.items', 2)
+            ->where('notices.items.0.title', 'お知らせの話')
+            ->where('notices.items.1.title', 'Everyoneの話'));
     }
 
     /** priv8: トップには「トップに出す」を選んだグループだけ。一覧に出さないグループは選んであっても出さない（2026-12-19） */

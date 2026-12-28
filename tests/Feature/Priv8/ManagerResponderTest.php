@@ -115,22 +115,6 @@ class ManagerResponderTest extends TestCase
         $this->assertStringNotContainsString('既読・閲覧確認', $after('写真部を作って'));
     }
 
-    public function test_where_circulars_exist_the_manager_offers_them_and_does_not_send_one_to_try(): void
-    {
-        $here = ['circulars' => true, 'body' => 'だれが読んだか知りたい'] + $this->context();
-        $first = $this->responder('prompt', (string) json_encode($here))->output();
-        $after = $this->responder('followup', (string) json_encode(['context' => $here, 'answer' => '', 'done' => '- 回した', 'failed' => '']))->output();
-        foreach ([$first, $after] as $prompt) {
-            $this->assertStringContainsString('「見ました」を押す', $prompt);
-            $this->assertStringNotContainsString('既読・閲覧確認）は無い', $prompt);
-        }
-        $this->assertStringContainsString('"kind": "circular"', $first);
-        $this->assertStringNotContainsString('"kind": "circular"', $this->responder('prompt', (string) json_encode($this->context()))->output());
-
-        $op = ['op' => 'make', 'kind' => 'circular', 'spec' => ['title' => '断水', 'content' => '10 時から']];
-        $this->assertStringContainsString('circular', $this->responder('group-args', (string) json_encode(['op' => $op, 'context' => $this->context()]))->output());
-    }
-
     public function test_a_group_for_everyone_is_asked_for_by_name(): void
     {
         $args = fn (array $op): array => explode("\0", $this->responder('group-args', (string) json_encode(['op' => $op, 'context' => $this->context()]))->output());

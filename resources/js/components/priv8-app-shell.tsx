@@ -34,7 +34,7 @@ export function AppShell({
 
     return (
         <div className={cn('bg-background text-foreground', fill ? 'flex h-dvh flex-col' : 'min-h-dvh')}>
-            <header className="sticky top-0 z-20 border-b border-border bg-card/95 pt-safe backdrop-blur print:hidden">
+            <header className="sticky top-0 z-20 border-b border-border bg-card/95 pt-safe backdrop-blur">
                 <div className={cn('mx-auto flex h-12 w-full items-center gap-2 px-3 sm:px-6', !fill && width)}>
                     <Priv8SnsHome />
                     <Link href={href} className="flex min-w-0 items-center gap-1.5 rounded-md px-2 py-1 text-sm hover:bg-accent">

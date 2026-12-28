@@ -692,10 +692,6 @@ export const NO_CONTEXT_COMPONENTS: readonly string[] = [
     'forms/edit',
     'forms/index',
     'forms/show',
-    // priv8: 回覧板（/circulars）と、招待の貼り紙も、アプリの枠を使わず自分の上のバーで場所を示す。
-    'circulars/index',
-    'circulars/show',
-    'priv8/invite-poster',
     // priv8: マップ（/map）は、アプリの枠を使わず自分の上のバーで場所を示す。
     'maps/index',
     'maps/show',

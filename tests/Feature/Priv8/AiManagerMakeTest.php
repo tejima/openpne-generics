@@ -5,8 +5,6 @@ namespace Tests\Feature\Priv8;
 use App\Features\Group\Actions\JoinDefaultGroups;
 use App\Features\Group\GroupRole;
 use App\Features\Priv8AiManager\GroupOperation;
-use App\Features\Priv8Circulars\Circular;
-use App\Features\Priv8Circulars\CircularNotice;
 use App\Features\Priv8Forms\Form;
 use App\Features\Priv8Maps\Map;
 use App\Features\Priv8Site\SiteApps;
@@ -18,7 +16,6 @@ use App\Models\GroupTopic;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 /** priv8: サーバーの中の管理人が、頼まれたアンケート・チケット・Stock のページ・マップを中身まで作る（priv8:kit:make） */
@@ -63,25 +60,6 @@ class AiManagerMakeTest extends TestCase
         $this->assertSame('unchanged', $this->make('form', $spec)['outcome']);
         $this->assertSame(1, Form::query()->count());
         $this->assertSame(['make', 'make'], GroupOperation::query()->pluck('operation')->all());
-    }
-
-    public function test_it_sends_a_circular_only_for_those_who_may(): void
-    {
-        config(['priv8.circulars' => true]);
-        Notification::fake();
-        $sakura = Member::factory()->create();
-        $spec = ['title' => '断水のお知らせ', 'content' => '土曜の 10 時から 12 時まで、水が止まります。'];
-
-        $this->assertSame('refused', $this->make('circular', $spec, $sakura)['outcome']);
-        $this->assertSame('refused', $this->make('circular', ['title' => '本文が無い'])['outcome']);
-        $this->assertSame(0, Circular::query()->count());
-
-        $result = $this->make('circular', $spec);
-        $this->assertSame('done', $result['outcome']);
-        $this->assertStringContainsString('/circulars/'.Circular::query()->sole()->id, $result['message']);
-        Notification::assertSentToTimes($sakura, CircularNotice::class, 1);
-        $this->assertSame('unchanged', $this->make('circular', $spec)['outcome']);
-        Notification::assertSentToTimes($sakura, CircularNotice::class, 1);
     }
 
     public function test_it_writes_a_notice_as_a_topic_where_the_asking_member_may(): void

@@ -117,9 +117,6 @@ return Priv8SiteSettings::apply([
         'role_ids' => env('PRIV8_DISCORD_ROLE_IDS', ''),
     ],
 
-    // 回覧板（App\Features\Priv8Circulars、/circulars）。知らせを全員かグループに回し、読んだ人が「見ました」を押す。回した人に、まだの人が分かる
-    'circulars' => (bool) env('PRIV8_CIRCULARS', false),
-
     // 画面の確認用のログイン（App\Features\Priv8CheckLogin）。既定はオフ。オンにすると、サーバーの中の priv8:check-login が
     // 確認専用のメンバーの1回限りのリンクを出せる。ログインは見るだけで、短い時間で切れる
     'check_login' => (bool) env('PRIV8_CHECK_LOGIN', false),
