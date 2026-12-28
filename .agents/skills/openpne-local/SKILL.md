@@ -19,6 +19,10 @@ description: >
 まだ手元にソースが無ければ、`git clone https://github.com/tejima/openpne-generics.git` で取ってきて、そのフォルダに
 移ってから始める。もうあれば、取り直さずにそれを使う。
 
+「〇〇の day2 をインストールして」のように章（day1、day2…）を言われたら、`git clone -b day2 https://github.com/tejima/openpne-generics.git`
+で取ってくる。あとの手順は同じ。渡す文面のあとに一行だけ、その章で何ができるか（`.github/README.md` にある）と、管理人室での頼み方を添える。
+もう SNS が入っているのに「day2 を試したい」と言われたら、入れ直さずに `openpne-support` の「章を試す」に従う。
+
 どの AI でも手順は同じ（SNS の中で返事ができるのは、`claude` か `codex` がこの PC で使えるとき）。Claude Code では、`setup` が 10 分を超えることがあるので、背景で動かして
 終わりを待つ（途中で切れたら、もう一度呼べば続きから進む）。
 

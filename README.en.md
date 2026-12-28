@@ -45,6 +45,8 @@ Each request makes it more your own. It starts on your own computer; when you wa
 
 Step-by-step examples: [tutorial](docs/tutorial/1-talk.md) (in Japanese).
 
+**Try the chapter of the day.** Every day we play the owner of a different made-up community, and build what was missing. Each feature is a branch: [day1](https://github.com/tejima/openpne-generics/tree/day1), a secret society's rooms that outsiders cannot even see (already in the main version), and [day2](https://github.com/tejima/openpne-generics/tree/day2), an apartment block's circulars that show who has not read them yet. Ask for "openpne-generics, the day2 branch", or tell the AI that installed your site "I want to try day2". (In Japanese.)
+
 <a id="places"></a>
 
 ## It always starts with the same phrase

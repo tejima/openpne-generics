@@ -9,6 +9,9 @@ OpenPNE is a community site built with Laravel. Members' pages come in two looks
   person's own computer with one command, and you stay on as its community manager. To change how the
   site looks or works afterwards, follow
   [.agents/skills/openpne-customize/SKILL.md](.agents/skills/openpne-customize/SKILL.md).
+- **Asked for a chapter** (「day2 をインストールして」「day2 を試したい」): the branches `day1`, `day2`, … each add one
+  feature on top of `main`. For a new site clone with `-b day2`, then install as above; for a site that already runs,
+  follow 「章を試す」 in [.agents/skills/openpne-support/SKILL.md](.agents/skills/openpne-support/SKILL.md).
 - **Looking after a site installed that way** (「更新して」「控えを取って」「開かない」): follow
   [.agents/skills/openpne-support/SKILL.md](.agents/skills/openpne-support/SKILL.md).
 - **Opening such a site to the internet** (「公開して」「スマホで見たい」), through Cloudflare Tunnel: follow
