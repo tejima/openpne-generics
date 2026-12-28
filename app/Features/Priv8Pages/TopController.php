@@ -7,7 +7,6 @@ use App\Features\Priv8Circulars\CircularAccess;
 use App\Features\Priv8Circulars\Circulars;
 use App\Features\Priv8Flow\FlowLayout;
 use App\Features\Priv8Flow\UnreadChannels;
-use App\Features\Priv8GroupAdmins\Fixed;
 use App\Features\Priv8GroupFlags\GroupFlags;
 use App\Features\Priv8Look\Look;
 use App\Features\Priv8Nav\TopLinks;
@@ -94,7 +93,7 @@ class TopController extends Controller
             'groupUnread' => $groupsOn && Feature::GroupTalk->enabled() ? $this->unread($viewer) : (object) [],
             'links' => TopLinks::categories($viewer),
             'linksEditUrl' => $viewer->isAdministrator() ? route('priv8.links.edit', TopLinks::SYSTEM_KEY, false) : null,
-            'notices' => $groupsOn ? $this->notices() : null,
+            'notices' => HomeNotices::for($viewer),
             'siteNotice' => $this->siteNotice(),
             'flowOn' => Feature::GroupTalk->enabled() && SiteApps::on('flow'),
             'stockOn' => (bool) config('priv8.stock'),
@@ -120,40 +119,6 @@ class TopController extends Controller
         $html = Str::trim($body) === '' ? '' : MarkdownText::renderOperator($body)->toHtml();
 
         return Str::trim($html) === '' ? null : ['body' => $body, 'bodyHtml' => $html];
-    }
-
-    /**
-     * priv8: SNS 全員のグループ（Everyone）のお知らせ。最近動いたトピックと、これからのイベント（2026-12-18）。
-     * 全員が入るグループなので、だれにでも同じものを出す。
-     *
-     * @return array{groupId: int, name: string, topics: list<array<string, mixed>>, events: list<array<string, mixed>>}|null
-     */
-    private function notices(): ?array
-    {
-        $group = Fixed::everyone();
-        if ($group === null) {
-            return null;
-        }
-
-        return [
-            'groupId' => (int) $group->id,
-            'name' => $group->name,
-            'topics' => $group->topics()->withCount('comments')->orderByDesc('bumped_at')->orderByDesc('id')->limit(5)->get()
-                ->map(fn ($t) => [
-                    'id' => (int) $t->id,
-                    'name' => (string) $t->name,
-                    'comments' => (int) $t->comments_count,
-                    'at' => $t->bumped_at?->toIso8601String(),
-                ])->values()->all(),
-            'events' => Feature::GroupEvent->enabled()
-                ? $group->events()->whereDate('open_date', '>=', today())->orderBy('open_date')->orderBy('id')->limit(3)->get()
-                    ->map(fn ($e) => [
-                        'id' => (int) $e->id,
-                        'name' => (string) $e->name,
-                        'date' => $e->open_date instanceof \DateTimeInterface ? $e->open_date->format('Y-m-d') : (string) $e->open_date,
-                    ])->values()->all()
-                : [],
-        ];
     }
 
     private function unread(Member $viewer): array|object

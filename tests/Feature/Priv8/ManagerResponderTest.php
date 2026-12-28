@@ -76,12 +76,24 @@ class ManagerResponderTest extends TestCase
         $this->assertStringContainsString("setting\towner_name\t".base64_encode('総帥'), $done);
     }
 
-    public function test_how_to_invite_is_answered_with_the_page_that_exists(): void
+    public function test_how_to_invite_is_answered_only_after_the_address_is_decided(): void
     {
-        $prompt = $this->responder('prompt', (string) json_encode($this->context()))->output();
-        $this->assertStringContainsString($this->context()['url'].'/invite', $prompt);
+        $prompt = fn (string $url): string => $this->responder('prompt', (string) json_encode(['url' => $url] + $this->context()))->output();
+        $local = $prompt('http://localhost:8080');
+        $this->assertStringNotContainsString('localhost:8080/invite', $local);
+        $this->assertStringContainsString('先に公開してアドレスを決めて', $local);
+        $this->assertStringContainsString('https://sns.example.com/invite', $prompt('https://sns.example.com'));
         $this->assertTrue(Route::has('member.invite'));
         $this->assertSame('/invite', route('member.invite', absolute: false));
+    }
+
+    public function test_news_goes_to_a_topic_and_not_to_the_stock(): void
+    {
+        $prompt = $this->responder('prompt', (string) json_encode($this->context()))->output();
+        $this->assertStringContainsString('時間とともに流れていく話に、Stock は使わない', $prompt);
+        $this->assertStringContainsString('"kind": "topic"', $prompt);
+        $op = ['op' => 'make', 'kind' => 'topic', 'group' => 'お知らせ', 'spec' => ['title' => '清掃', 'content' => '来月です']];
+        $this->assertStringContainsString('--group=お知らせ', $this->responder('group-args', (string) json_encode(['op' => $op, 'context' => $this->context()]))->output());
     }
 
     public function test_a_trial_is_offered_first_and_an_sns_already_out_is_not_called_closed(): void
@@ -101,7 +113,6 @@ class ManagerResponderTest extends TestCase
             $this->assertStringContainsString('全員のスマホが鳴るわけではない', $prompt);
         }
         $this->assertStringNotContainsString('既読・閲覧確認', $after('写真部を作って'));
-        $this->assertStringContainsString('先に公開して、そのあとで招待する', $first);
     }
 
     public function test_where_circulars_exist_the_manager_offers_them_and_does_not_send_one_to_try(): void

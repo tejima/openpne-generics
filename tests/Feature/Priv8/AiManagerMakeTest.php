@@ -14,6 +14,7 @@ use App\Features\Priv8Stock\StockPage;
 use App\Features\Priv8Tickets\TicketEvent;
 use App\Models\Group;
 use App\Models\GroupMember;
+use App\Models\GroupTopic;
 use App\Models\Member;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -81,6 +82,22 @@ class AiManagerMakeTest extends TestCase
         Notification::assertSentToTimes($sakura, CircularNotice::class, 1);
         $this->assertSame('unchanged', $this->make('circular', $spec)['outcome']);
         Notification::assertSentToTimes($sakura, CircularNotice::class, 1);
+    }
+
+    public function test_it_writes_a_notice_as_a_topic_where_the_asking_member_may(): void
+    {
+        $sakura = Member::factory()->create();
+        Artisan::call('priv8:group:create', ['name' => 'お知らせ', '--everyone' => true, '--by' => (string) $this->owner->id, '--actor' => 'ai-manager', '--json' => true]);
+        $spec = ['title' => '排水管の清掃', 'content' => '来月の 10 日です。'];
+
+        $this->assertSame('refused', $this->make('topic', $spec)['outcome']); // グループが要る
+        $this->assertSame('refused', $this->make('topic', $spec, Member::factory()->create(), 'お知らせ')['outcome']); // 入っていない人
+        $result = $this->make('topic', $spec, group: 'お知らせ');
+        $topic = GroupTopic::query()->sole();
+        $this->assertSame(['done', $this->owner->id], [$result['outcome'], (int) $topic->member_id]);
+        $this->assertStringContainsString("/topics/{$topic->id}", $result['message']);
+        $this->assertSame('unchanged', $this->make('topic', $spec, group: 'お知らせ')['outcome']);
+        $this->actingAs($sakura)->get("/topics/{$topic->id}")->assertOk();
     }
 
     public function test_a_form_in_a_group_says_who_sees_it_and_a_group_for_everyone_reaches_those_who_come_later(): void
