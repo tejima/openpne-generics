@@ -78,6 +78,9 @@ class RowsReadPastACursorTest extends TestCase
     private function rowsRead(Closure $read): int
     {
         $handler = fn (): int => (int) collect(DB::select("show session status like 'Handler_read%'"))->sum('Value');
+        // priv8: once before it is counted. MySQL counts what it reads of its own dictionary to open a table no longer
+        // in its cache, some hundred rows, and the rooms join two tables more here.
+        $read();
         $start = $handler();
         $read();
 
