@@ -2,6 +2,9 @@
 
 namespace App\Features\Priv8AiManager;
 
+use App\Features\GroupTopic\Actions\CreateTopic;
+use App\Features\GroupTopic\Data\GroupTopicFormData;
+use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\Priv8Circulars\Circular;
 use App\Features\Priv8Circulars\CircularAccess;
 use App\Features\Priv8Circulars\Circulars;
@@ -26,7 +29,9 @@ use App\Features\Priv8Tickets\Payjp;
 use App\Features\Priv8Tickets\TicketAccess;
 use App\Features\Priv8Tickets\TicketEvent;
 use App\Models\Group;
+use App\Models\GroupTopic;
 use App\Models\Member;
+use App\Support\Feature;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -42,8 +47,8 @@ use Illuminate\Validation\ValidationException;
  */
 class KitMaker
 {
-    /** 種類 => 出し入れの印（SiteApps::APPS） */
-    public const KINDS = ['form' => 'form', 'tickets' => 'ticket', 'stock' => 'stock', 'map' => 'map', 'circular' => 'circular'];
+    /** 種類 => 出し入れの印（SiteApps::APPS）。もとからある機能は null */
+    public const KINDS = ['form' => 'form', 'tickets' => 'ticket', 'stock' => 'stock', 'map' => 'map', 'circular' => 'circular', 'topic' => null];
 
     public function __construct(
         private readonly CreateForm $createForm,
@@ -52,6 +57,7 @@ class KitMaker
         private readonly SaveTicketEvent $saveTickets,
         private readonly SaveStockPage $saveStock,
         private readonly CreateMap $createMap,
+        private readonly CreateTopic $createTopic,
         private readonly SiteApps $apps,
     ) {}
 
@@ -60,9 +66,9 @@ class KitMaker
     {
         $title = Str::trim(is_scalar($spec['title'] ?? null) ? (string) $spec['title'] : '');
         $refused = match (true) {
-            ! isset(self::KINDS[$kind]) => '作れるのは form・tickets・stock・map・circular のどれかです。',
+            ! array_key_exists($kind, self::KINDS) => '作れるのは form・tickets・stock・map・circular・topic のどれかです。',
             $title === '' || mb_strlen($title) > 200 => '題は 1〜200 文字で決めてください。',
-            ! $this->appReady($context->requestedBy, self::KINDS[$kind]) => "「{$title}」は作れませんでした。このサイトでは、そのアプリを外しています。",
+            self::KINDS[$kind] !== null && ! $this->appReady($context->requestedBy, self::KINDS[$kind]) => "「{$title}」は作れませんでした。このサイトでは、そのアプリを外しています。",
             default => null,
         };
         if ($refused !== null) {
@@ -75,6 +81,7 @@ class KitMaker
                 'tickets' => $this->tickets($context->requestedBy, $title, $spec, $group),
                 'stock' => $this->stock($context->requestedBy, $title, $spec),
                 'map' => $this->map($context->requestedBy, $title, $spec, $group),
+                'topic' => $this->topic($context->requestedBy, $title, $spec, $group),
                 'circular' => $this->circular($context->requestedBy, $title, $spec, $group),
             });
         } catch (ValidationException $e) {
@@ -240,6 +247,27 @@ class KitMaker
         }
 
         return [OperationResult::DONE, "マップ「{$title}」を作りました。", route('priv8.maps.show', $map)];
+    }
+
+    /**
+     * お知らせなど、時間とともに流れていく話（2026-12-28）
+     *
+     * @param  array<string, mixed>  $spec
+     * @return array{0: string, 1: string, 2: string|null}
+     */
+    private function topic(Member $member, string $title, array $spec, ?Group $group): array
+    {
+        if ($group === null || ! Feature::GroupTopic->enabled() || ! GroupTopicAccess::canPostTopic($group, $member)) {
+            throw ValidationException::withMessages(['group' => 'トピックは、書き込めるグループを選んで書いてください。']);
+        }
+        $body = validator($spec, ['content' => ['required', 'string', 'max:10000']], [], ['content' => '本文'])->validate()['content'];
+        $same = GroupTopic::query()->where(['group_id' => $group->getKey(), 'member_id' => $member->getKey(), 'name' => $title])->first();
+        if ($same !== null) {
+            return [OperationResult::UNCHANGED, "「{$group->name}」に、トピック「{$title}」がもうあります。", url('/topics/'.$same->id)];
+        }
+        $topic = ($this->createTopic)($member, $group, new GroupTopicFormData($title, $body));
+
+        return [OperationResult::DONE, "「{$group->name}」に、トピック「{$title}」を書きました。".(Fixed::is($group) ? 'SNS ホームの「お知らせ」に並びます。' : self::seenBy($group)), url('/topics/'.$topic->id)];
     }
 
     /**
