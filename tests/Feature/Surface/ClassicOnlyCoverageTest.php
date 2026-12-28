@@ -33,8 +33,6 @@ class ClassicOnlyCoverageTest extends TestCase
         'priv8.flow.index',
         // priv8: アンケート（Classic の画面はない）
         'priv8.forms.index',
-        // priv8: 回覧板（Classic の画面はない）
-        'priv8.circulars.index',
         // priv8: マップ（Classic の画面はない）
         'priv8.maps.index',
         // priv8: チケット（Classic の画面はない）

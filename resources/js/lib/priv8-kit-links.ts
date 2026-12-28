@@ -14,7 +14,7 @@ export interface KitLink {
 
 const MAX_PATH = 2000;
 /** 番号で物を指すアプリと、その入口 */
-const BY_ID: [KitKind, string][] = [['form', '/forms'], ['map', '/map'], ['ticket', '/tickets'], ['circular', '/circulars'], ...SITE_APPS.map(({ kind, href }): [KitKind, string] => [kind, href])];
+const BY_ID: [KitKind, string][] = [['form', '/forms'], ['map', '/map'], ['ticket', '/tickets'], ...SITE_APPS.map(({ kind, href }): [KitKind, string] => [kind, href])];
 
 /**
  * 自分のサイトのジェネリック機能の 1 つを指すリンクなら、その種類と道。編集・結果などの画面や、

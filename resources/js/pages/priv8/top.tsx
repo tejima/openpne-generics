@@ -1,5 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { AtSign, CalendarDays, ClipboardCheck, ClipboardList, Hash, Library, Link2, MapPinned, Megaphone, MessagesSquare, Pencil, Ticket } from 'lucide-react';
+import { AtSign, CalendarDays, ClipboardList, Hash, Library, Link2, MapPinned, Megaphone, MessagesSquare, Pencil, Ticket } from 'lucide-react';
 import { PageThings } from '@/components/priv8-page-things';
 import { dummyLandscape } from '@/lib/priv8-basic-page';
 import type { KitCard } from '@/lib/priv8-kit';
@@ -37,7 +37,6 @@ interface TopProps extends PageProps {
     flowOn: boolean;
     stockOn: boolean;
     formsOn: boolean;
-    circulars: number | null;
     mapsOn: boolean;
     ticketsOn?: boolean;
     /** priv8: みんなへのお知らせ */
@@ -51,7 +50,7 @@ interface TopProps extends PageProps {
 /** App\Features\Priv8Pages\HomeNotices */
 interface Notices {
     more: string | null;
-    items: { kind: 'topic' | 'circular'; href: string; title: string; comments: number; at: string | null; waiting: boolean }[];
+    items: { href: string; title: string; comments: number; at: string | null }[];
     events: { id: number; name: string; date: string }[];
 }
 
@@ -61,7 +60,7 @@ function shortDate(iso: string): string {
     return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}/${d.getDate()}`;
 }
 
-/** priv8: みんなへのお知らせ（全員が入るグループのトピック・これからのイベント・回覧）。トップの一番上に、新しい順で出す */
+/** priv8: みんなへのお知らせ（全員が入るグループのトピック・これからのイベント）。トップの一番上に、新しい順で出す */
 function HomeNotices({ notices }: { notices: Notices }) {
     return (
         <Section title="お知らせ" more={notices.more !== null ? { href: notices.more, label: 'すべて見る' } : undefined}>
@@ -78,13 +77,8 @@ function HomeNotices({ notices }: { notices: Notices }) {
                 {notices.items.map((n) => (
                     <li key={n.href}>
                         <Link href={n.href} className="flex items-baseline gap-2 py-2 hover:underline">
-                            {n.kind === 'circular' ? (
-                                <ClipboardCheck className="size-4 shrink-0 self-center text-muted-foreground" aria-label="回覧" />
-                            ) : (
-                                <Megaphone className="size-4 shrink-0 self-center text-muted-foreground" aria-label="お知らせ" />
-                            )}
+                            <Megaphone className="size-4 shrink-0 self-center text-muted-foreground" aria-label="お知らせ" />
                             <span className="min-w-0 flex-1 truncate">{n.title}</span>
-                            {n.waiting && <span className="shrink-0 self-center rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">未確認</span>}
                             {n.comments > 0 && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{n.comments}</span>}
                             {n.at && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{shortDate(n.at)}</span>}
                         </Link>
@@ -186,7 +180,6 @@ export default function Top() {
                             p.stockOn && { icon: Library, title: 'Stock', note: 'まとめたページ', href: '/stock' },
                             p.formsOn && { icon: ClipboardList, title: 'Form', note: 'アンケート', href: '/forms' },
                             p.mapsOn && { icon: MapPinned, title: 'Map', note: '会場の地図', href: '/map' },
-                            p.circulars !== null && { icon: ClipboardCheck, title: '回覧板', note: '大事なお知らせ', href: '/circulars', count: p.circulars },
                             p.ticketsOn === true && { icon: Ticket, title: 'Tickets', note: 'イベントのチケット', href: '/tickets' },
                             ...SITE_APPS.map(({ icon, name, note, href }) => ({ icon, title: name, note, href })),
                         ],
