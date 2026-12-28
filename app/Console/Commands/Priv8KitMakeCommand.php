@@ -14,7 +14,7 @@ class Priv8KitMakeCommand extends Command
     use OperatesGroups;
 
     protected $signature = 'priv8:kit:make
-        {kind : form・tickets・stock・map・circular}
+        {kind : form・tickets・stock・map・circular・topic}
         {spec : 中身の JSON（title と、種類ごとの項目。KitMaker）}
         {--group= : そのグループ向けにする（id か名前）}'.self::COMMON_OPTIONS;
 

@@ -40,7 +40,7 @@ interface TopProps extends PageProps {
     circulars: number | null;
     mapsOn: boolean;
     ticketsOn?: boolean;
-    /** priv8: SNS 全員のグループ（Everyone）のお知らせ */
+    /** priv8: みんなへのお知らせ */
     notices: Notices | null;
     /** 管理画面の「お知らせ」 */
     siteNotice: { body: string; bodyHtml: string } | null;
@@ -48,11 +48,10 @@ interface TopProps extends PageProps {
     things?: { todo: KitCard[]; recent: KitCard[] } | null;
 }
 
-/** リンクの行き先で印を変える: メンバーは @、グループは # */
+/** App\Features\Priv8Pages\HomeNotices */
 interface Notices {
-    groupId: number;
-    name: string;
-    topics: { id: number; name: string; comments: number; at: string | null }[];
+    more: string | null;
+    items: { kind: 'topic' | 'circular'; href: string; title: string; comments: number; at: string | null; waiting: boolean }[];
     events: { id: number; name: string; date: string }[];
 }
 
@@ -62,13 +61,10 @@ function shortDate(iso: string): string {
     return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}/${d.getDate()}`;
 }
 
-/** priv8: Everyone のお知らせ（最近動いたトピックとこれからのイベント）。トップの一番上に出す（2026-12-18） */
-function EveryoneNotices({ notices }: { notices: Notices }) {
-    if (notices.topics.length === 0 && notices.events.length === 0) {
-        return null;
-    }
+/** priv8: みんなへのお知らせ（全員が入るグループのトピック・これからのイベント・回覧）。トップの一番上に、新しい順で出す */
+function HomeNotices({ notices }: { notices: Notices }) {
     return (
-        <Section title={`${notices.name} のお知らせ`} more={{ href: `/groups/${notices.groupId}/topics`, label: 'すべて見る' }}>
+        <Section title="お知らせ" more={notices.more !== null ? { href: notices.more, label: 'すべて見る' } : undefined}>
             <ul className="divide-y">
                 {notices.events.map((e) => (
                     <li key={`e${e.id}`}>
@@ -79,13 +75,18 @@ function EveryoneNotices({ notices }: { notices: Notices }) {
                         </Link>
                     </li>
                 ))}
-                {notices.topics.map((t) => (
-                    <li key={`t${t.id}`}>
-                        <Link href={`/topics/${t.id}`} className="flex items-baseline gap-2 py-2 hover:underline">
-                            <Megaphone className="size-4 shrink-0 self-center text-muted-foreground" aria-label="お知らせ" />
-                            <span className="min-w-0 flex-1 truncate">{t.name}</span>
-                            {t.comments > 0 && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{t.comments}</span>}
-                            {t.at && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{shortDate(t.at)}</span>}
+                {notices.items.map((n) => (
+                    <li key={n.href}>
+                        <Link href={n.href} className="flex items-baseline gap-2 py-2 hover:underline">
+                            {n.kind === 'circular' ? (
+                                <ClipboardCheck className="size-4 shrink-0 self-center text-muted-foreground" aria-label="回覧" />
+                            ) : (
+                                <Megaphone className="size-4 shrink-0 self-center text-muted-foreground" aria-label="お知らせ" />
+                            )}
+                            <span className="min-w-0 flex-1 truncate">{n.title}</span>
+                            {n.waiting && <span className="shrink-0 self-center rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">未確認</span>}
+                            {n.comments > 0 && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{n.comments}</span>}
+                            {n.at && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{shortDate(n.at)}</span>}
                         </Link>
                     </li>
                 ))}
@@ -94,6 +95,7 @@ function EveryoneNotices({ notices }: { notices: Notices }) {
     );
 }
 
+/** リンクの行き先で印を変える: メンバーは @、グループは # */
 function LinkIcon({ url }: { url: string }) {
     const Icon = /^\/m\d+$/.test(url) ? AtSign : /^\/g\d+$/.test(url) ? Hash : url.startsWith('/stock/') ? Library : Link2;
     return <Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />;
@@ -146,7 +148,7 @@ export default function Top() {
                 line={`メンバー ${p.memberCount}人 ・ グループ ${p.groupCount}`}
             />
             <SiteNotice notice={p.siteNotice} />
-            {p.notices && <EveryoneNotices notices={p.notices} />}
+            {p.notices && <HomeNotices notices={p.notices} />}
             {p.things && p.things.todo.length > 0 && (
                 <Section title="あなたを待っているもの">
                     <PageThings things={p.things.todo} />

@@ -1,6 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
 import { type FormEvent } from 'react';
 import { DirectLinkForm, InviteLinkForm, InviteLinkItem, type InviteLink } from '@/components/invite-links';
+import { InviteLocalNote } from '@/components/priv8-invite-local';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
@@ -72,6 +73,7 @@ export default function MemberInvite({ paused, dayOptions, maxUsesOptions, links
         <>
             <Head title={title} />
             <Heading variant="page">{title}</Heading>
+            <InviteLocalNote />
 
             {withoutEmail && (
                 <Panel title={mail ? t('Invite someone without an email address') : t('Invite link')} bodyClassName="space-y-5">
