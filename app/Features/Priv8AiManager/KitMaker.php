@@ -5,6 +5,8 @@ namespace App\Features\Priv8AiManager;
 use App\Features\GroupTopic\Actions\CreateTopic;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Priv8Blueprint\Blueprint;
+use App\Features\Priv8Blueprint\BlueprintItems;
 use App\Features\Priv8Forms\Actions\CreateForm;
 use App\Features\Priv8Forms\Actions\SaveForm;
 use App\Features\Priv8Forms\Actions\SetFormStatus;
@@ -45,7 +47,7 @@ use Illuminate\Validation\ValidationException;
 class KitMaker
 {
     /** 種類 => 出し入れの印（SiteApps::APPS）。もとからある機能は null */
-    public const KINDS = ['form' => 'form', 'tickets' => 'ticket', 'stock' => 'stock', 'map' => 'map', 'topic' => null];
+    public const KINDS = ['form' => 'form', 'tickets' => 'ticket', 'stock' => 'stock', 'map' => 'map', 'topic' => null, 'blueprint' => null];
 
     public function __construct(
         private readonly CreateForm $createForm,
@@ -63,7 +65,7 @@ class KitMaker
     {
         $title = Str::trim(is_scalar($spec['title'] ?? null) ? (string) $spec['title'] : '');
         $refused = match (true) {
-            ! array_key_exists($kind, self::KINDS) => '作れるのは form・tickets・stock・map・topic のどれかです。',
+            ! array_key_exists($kind, self::KINDS) => '作れるのは form・tickets・stock・map・topic・blueprint のどれかです。',
             $title === '' || mb_strlen($title) > 200 => '題は 1〜200 文字で決めてください。',
             self::KINDS[$kind] !== null && ! $this->appReady($context->requestedBy, self::KINDS[$kind]) => "「{$title}」は作れませんでした。このサイトでは、そのアプリを外しています。",
             default => null,
@@ -78,6 +80,7 @@ class KitMaker
                 'tickets' => $this->tickets($context->requestedBy, $title, $spec, $group),
                 'stock' => $this->stock($context->requestedBy, $title, $spec),
                 'map' => $this->map($context->requestedBy, $title, $spec, $group),
+                'blueprint' => $this->blueprint($context->requestedBy, $title, $spec),
                 'topic' => $this->topic($context->requestedBy, $title, $spec, $group),
             });
         } catch (ValidationException $e) {
@@ -268,11 +271,35 @@ class KitMaker
     }
 
     /**
-     * AI の書きぐせを、Stock の書き方に直す。題と同じ見出しで始まると、スマホでは中身が全部その下に畳まれ、白紙に見える（2026-12-30 の点検）
+     * 見取り図（章 day3）。描くだけで、何も作らない。建てるのは、オーナーが画面で選んで押したとき
+     *
+     * @param  array<string, mixed>  $spec
+     * @return array{0: string, 1: string, 2: string|null}
+     */
+    private function blueprint(Member $member, string $title, array $spec): array
+    {
+        if (! Blueprint::enabled() || ! SiteAdmin::is($member)) {
+            throw ValidationException::withMessages(['title' => '見取り図を描けるのは、サイトの管理者の頼みだけです。']);
+        }
+        $source = is_string($spec['source'] ?? null) ? mb_substr($spec['source'], 0, 15000) : '';
+        $items = BlueprintItems::clean(is_array($spec['items'] ?? null) ? $spec['items'] : [], $source);
+        $missing = array_values(array_filter(is_array($spec['missing'] ?? null) ? $spec['missing'] : [], fn (mixed $m): bool => is_string($m) && Str::trim($m) !== '' && mb_strlen($m) <= 200));
+        $blueprint = Blueprint::query()->create(['owner_id' => $member->getKey(), 'title' => $title, 'source' => $source, 'items' => $items, 'missing' => array_slice($missing, 0, 8)]);
+
+        return [OperationResult::DONE, "見取り図「{$title}」を描きました（中身 ".count($items).' つ）。まだ何も作っていません。オーナーが見取り図を開いて、要らないものを外し、「この形で建てる」を押すと、まとめてできます。', url($blueprint->url())];
+    }
+
+    /**
+     * AI の書きぐせを、Stock の書き方に直す。スマホでは見出しの下が畳まれるので、全体が 1 つの見出しの下にあると白紙に見える（2026-12-30 の点検）。
+     * 題と同じ見出しは外し、ほかの見出しは、同じ段が続かないなら太字の行にする
      */
     private static function stockText(string $title, string $content): string
     {
         $content = (string) preg_replace('/\A\s*(={1,6})\s*'.preg_quote($title, '/').'\s*\1[ \t]*(\n+|\z)/u', '', $content);
+        if (preg_match('/\A\s*(={1,6})\s*([^=\n]+?)\s*\1[ \t]*(?:\n+|\z)(.*)\z/us', $content, $m) === 1
+            && preg_match('/^={1,'.strlen($m[1]).'}[^=]/mu', $m[3]) !== 1) {
+            $content = "'''{$m[2]}'''\n\n{$m[3]}";
+        }
 
         return (string) preg_replace('/\*\*(?=\S)([^*\n]+?)(?<=\S)\*\*/u', "'''$1'''", $content);
     }

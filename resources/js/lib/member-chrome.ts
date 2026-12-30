@@ -705,6 +705,8 @@ export const NO_CONTEXT_COMPONENTS: readonly string[] = [
     'forms/edit',
     'forms/index',
     'forms/show',
+    // priv8: 見取り図（/blueprint）は、アプリの枠を使わず自分の上のバーで場所を示す。
+    'blueprint/show',
     // priv8: マップ（/map）は、アプリの枠を使わず自分の上のバーで場所を示す。
     'maps/index',
     'maps/show',

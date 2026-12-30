@@ -105,7 +105,7 @@ enable_features() {
   [ -z "$(tail -c 1 .env)" ] || echo >> .env
   for key in PRIV8_FLOW_TIME_SLOTS PRIV8_FLOW_SLOT_SCROLL PRIV8_MANAGER_APPS PRIV8_MANAGER_ASK PRIV8_MANAGER_LOOK \
     PRIV8_MANAGER_ROOM PRIV8_MANAGER_LOCAL PRIV8_MANAGER_CARE PRIV8_KIT_MCP PRIV8_KIT_FUSION \
-    PRIV8_SECRET_ROOM PRIV8_MANAGER_OWNER_ROOM PRIV8_MANAGER_ASK_NAME PRIV8_LOOK_REACH; do
+    PRIV8_SECRET_ROOM PRIV8_MANAGER_OWNER_ROOM PRIV8_MANAGER_ASK_NAME PRIV8_LOOK_REACH PRIV8_BLUEPRINT; do
     grep -q "^$key=" .env || printf '%s=true\n' "$key" >> .env
   done
 }
@@ -438,9 +438,10 @@ respond() {
   mkdir -p "$work"
   printf '%s' "$context" | php_in app php "$RESPONDER" prompt > "$work/prompt.txt"
   answer=$(think "$work" prompt.txt answer.txt)
-  # 答えの形が崩れていたら、オーナーに言い直させず、もう一度だけ考えさせる
+  # 答えの形が崩れていたり、していないことを「しておきました」と書いていたら、オーナーに言い直させず、もう一度だけ考えさせる
   if ! printf '%s' "$answer" | php_in app php "$RESPONDER" readable; then
-    log "答えの形が崩れていたので、もう一度考えさせる"
+    log "答えが使えないので、もう一度考えさせる"
+    printf '\n\n前の答えは使えなかった。JSON の形を守る。「しておきました」と書くなら、その操作を必ず settings か groups に入れる。入れないなら、したと書かない。\n' >> "$work/prompt.txt"
     answer=$(think "$work" prompt.txt answer.txt)
   fi
 

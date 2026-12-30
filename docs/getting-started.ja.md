@@ -82,6 +82,7 @@ PRIV8_FLOW_SHIFTS=true
 |---|---|
 | `PRIV8_FLOW_TIME_SLOTS`、`PRIV8_FLOW_SLOT_SCROLL` | イベントを、時間の枠として Flow の流れの中に、挿絵付きで出す |
 | `PRIV8_FLOW_SHIFTS` | 時間の枠に役目と人数を付け、手を挙げてもらう当番 |
+| `PRIV8_BLUEPRINT` | 見取り図。紹介文を管理人に渡すと、SNS の形の案が出て、選んでひと押しで建てる |
 | `PRIV8_PRIVATE_CHANNEL` | 招かれた人だけのチャンネル |
 | `PRIV8_KIT_FUSION`、`PRIV8_FLOW_EVENT_THINGS` | 日記やイベントから、地図・アンケート・チケットなどをつなぐ |
 | `PRIV8_KIT_MCP`、`PRIV8_SNS_MCP` | 足した機能を AI から使う MCP の道具 |
