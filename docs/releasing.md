@@ -9,7 +9,18 @@ digit. A release tagged any other way is invisible to them.
 
 ## The release branch
 
-1. **Bring [upgrade-notes.md](upgrade-notes.md) up to the release** on `main`: a section for
+1. **Look for documents the release left behind**, on `main`. A pull request brings the documents of
+   its own feature along; what it misses is a sentence about that feature somewhere else.
+   - Go through the pull requests since the last tag (`git log --oneline <last tag>..main`; for a branch cut
+     earlier, what it holds). For each, ask what changes for whoever runs a site, has changed its source,
+     connects an AI or develops OpenPNE, and whether the document they read says so.
+   - For each behavior that changed, search for what was said of it before: in `docs/`, the README in both
+     languages, `AGENTS.md`, the descriptions of the AI tools (`app/Mcp`), and the installation guide on
+     www.openpne.jp.
+   - See that the commands, options and `.env` names in the guides exist in the release.
+
+   Put right what is found on `main` before the cut. For what comes onto the branch later, do the same for that change alone.
+2. **Bring [upgrade-notes.md](upgrade-notes.md) up to the release** on `main`: a section for
    the version, with what a site's own code may use and this release removed, renamed or replaced.
    `git diff -M --name-status --diff-filter=DR <last tag> main -- app config lang resources routes`
    lists the files; a public method that went or changed its arguments counts too. The paths of
@@ -18,15 +29,15 @@ digit. A release tagged any other way is invisible to them.
    In the same commit, `RELEASED_NAMES_OF=<version> php artisan test --filter=ReleasedNamesTest` adds the
    addresses, AI tools, Classic ids and classes, commands and settings the release has to
    `tests/Fixtures/released-names`. From then on, a change that removes one has to say why in its `removed.txt`.
-2. **Cut `release/<version>` from `main`** at the commit the release should contain. `main` moves
+3. **Cut `release/<version>` from `main`** at the commit the release should contain. `main` moves
    on; the branch is what gets reviewed and released. One release is in progress at a time. The
    branch takes changes only through pull requests: cutting it again means deleting it first.
-3. **A fix found during review goes to `main` first**, then onto the branch as a copy:
+4. **A fix found during review goes to `main` first**, then onto the branch as a copy:
    `git cherry-pick -x <commit on main>`, opened as a pull request against the branch. The
    `(cherry picked from commit …)` line has to survive into the commit that lands. A copy does not
    touch `database/migrations`: a migration added on the branch would run on updated sites in
    another order than on a fresh install. A fix that needs one means cutting the branch again.
-4. **While the branch is open, leave `.github/workflows` on `main` alone**, or copy the change to
+5. **While the branch is open, leave `.github/workflows` on `main` alone**, or copy the change to
    the branch as well: a release cannot be drafted across a difference there.
 
 An urgent fix to the last release is the same thing with another starting point: cut
@@ -37,9 +48,9 @@ then copy the fix from `main` onto the renamed branch as well (the checks ask fo
 ## Draft, then publish
 
 1. **Run the Release workflow** (Actions, "Release", from `main`) with the version and the commit at
-   the tip of the branch. It refuses anything but that tip, runs every CI lane on it (the MySQL lane
-   on 8.4 and again on 8.0, which CI otherwise leaves out), rehearses the update from the last
-   release on SQLite, MySQL and MariaDB, and audits the dependencies the release ships.
+   the tip of the branch. It refuses anything but that tip, runs every CI lane on it and the
+   whole suite again on MySQL 8.0.17 and 9.7 and MariaDB 10.11.2 and 11.8, which CI otherwise leaves
+   out, rehearses the update from the last release on SQLite, MySQL and MariaDB, and audits the dependencies the release ships.
    It also builds the release's archives (`openpne-<version>.tar.gz`, `.zip` and `SHA256SUMS`:
    the tree with its dependencies and the built frontend), installs each where Composer and Node
    fail when called, and updates a site to them from the archives of the last five releases and of

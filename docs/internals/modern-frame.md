@@ -76,11 +76,16 @@ and what asks for or sets its place goes through [`page-box.ts`](../../resources
 script that scrolls the page out from behind it moves the visual viewport, not the page, and a page made
 longer to allow for that takes the scroll back once it is made shorter again.
 
+- The phone header stands outside the box, which starts below it. In an app on the Home Screen, iOS blurs what
+  scrolls at the top of the screen, a header that sticks there included.
 - While the composer is written in, `viewport-pan.ts` sets `--seen-top` and `--seen-height`, and the box ends
   at the keyboard. The composer is stuck to the foot of the box and knows of no keyboard.
 - [`use-foot-held.ts`](../../resources/js/lib/chat/use-foot-held.ts) keeps a reader near the foot as far from it
   as they were, whenever the box or what is in it changes height. It waits while a press is on, whose click
   would otherwise land on something else.
+- Inertia notes the place of a scroll region and puts it back a frame or more later, after every read in the
+  background too. The box takes that only on a return in the history or a reload; otherwise a reader who moved
+  in between would be taken back.
 - The window has nowhere to scroll, so the scroll keys are passed on to the box.
 
 No desktop browser imitates that keyboard: a change here is checked on a real iPhone, in the browser and in
@@ -128,6 +133,15 @@ visit: it shows its own state, or calls `showOnItsWay()`.
 - **A button that goes with its item hands the focus on** (`focusAfterRemoval` in
   [`return-focus.ts`](../../resources/js/lib/return-focus.ts)).
 
+## By ear
+
+- **A page that brings a notice says the notice, then its title** ([`page-announcer.tsx`](../../resources/js/components/page-announcer.tsx)).
+  Two live regions that change at once leave some screen readers with the later one alone.
+- **What was sent is said** ([`chat-arrivals.tsx`](../../resources/js/components/chat-arrivals.tsx)): in a conversation the only
+  other sign is the row it adds.
+- **An empty cell of a grid is short or silent.** A day with nothing on it says its date alone, a month with nothing in it
+  is left out, or the few that hold something are looked for among them.
+
 ## The menu drawer
 
 [`NavDrawer`](../../resources/js/components/nav-drawer.tsx) is the header's mirror, and its foot
@@ -152,6 +166,27 @@ settings, an invitation, the friend request page, the note sent with a request a
   `confirmLeave()` first.
 - Classic asks nothing: its pages are whole documents, so the browser's Back returns to one with
   its text still there.
+
+What nobody was asked about does not cost the writing either: a reload, a tab the phone put away, a
+sign-in that ran out, a browser that crashed. [`useKeptWriting`](../../resources/js/lib/use-kept-writing.ts)
+keeps what the member changed in the browser's `localStorage` while the form holds it, and the form
+opened again has it back ([`kept-writing.ts`](../../resources/js/lib/kept-writing.ts)). The forms of a
+diary, a topic, an event, a comment, a timeline post and its replies, talk, direct messages, the
+profile, a group, an invitation and a friend request do.
+
+- It is gone once it is sent, once the member says to leave the page, at a sign-out or a withdrawal,
+  when another member opens a Modern page signed in on the same browser, and after seven days. What was
+  sent but not answered when the page ended comes back, as nobody knows whether it arrived.
+- A new entry is kept whole, so that who will read it and its format come back with the text. Of an
+  edited one only what was changed is, and its format.
+- Two tabs keep apart: a form asks the other tabs over a `BroadcastChannel` before it takes anything
+  up, and what another one still holds is left to it. Its own from before a reload goes first.
+- Files are not kept, and the form says so. Neither is a form filled from a talk, whose words are
+  other members' too.
+- A long form says that the writing is back, as nothing else tells it from what is saved, and can
+  put it away. When the entry was changed in between, it says that as well.
+- A form whose text is read once, at mount, as the body editor's is, takes `replaced` as its key.
+- Classic keeps nothing.
 
 ## Back over an open layer
 
@@ -180,7 +215,8 @@ reload either. A screen must not need one of them:
 - **A refusal leaves the page standing** and is said in a dialog
   ([`http-error-dialog.tsx`](../../resources/js/components/http-error-dialog.tsx)). A form sent after the login ended
   is answered 401 rather than sent to the login page (`bootstrap/app.php`), so what was written can still be
-  copied; signing in from the dialog leads back to the same page.
+  copied; signing in from the dialog leads back to the same page. A write from a tab that another member has
+  signed in beside is answered 409 the same way ([security.md](security.md#a-page-drawn-for-another-member)).
 - **A document that stands alone has a way on.** Every error page links to the front page, and 500 and 503 to
   themselves. When a script of the app cannot be fetched, `app.blade.php` shows a line with a link to reload
   in place of an empty page.

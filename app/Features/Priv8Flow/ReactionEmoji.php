@@ -2,13 +2,15 @@
 
 namespace App\Features\Priv8Flow;
 
+use App\Features\Reactions\ReactionVocabulary;
 use Illuminate\Support\Facades\File;
+use Illuminate\Validation\Rule;
 
 /**
  * priv8: リアクションに使える全部の絵文字（priv8-flow-emoji-picker、2026-12-23）。
  * Flow の絵文字の一覧（検索つき）と同じ resources/js/data/priv8-reaction-emoji.json を読む
  * （emojibase-data から作る。Emoji 15.1 まで、肌の色の違いは無し）。
- * 上流の ReactionVocabulary::accepted() がこれを足し、リアクションを付けるときの検査（StoreReactionRequest）が使う。
+ * 上流の ReactionVocabulary::accepted() がこれを足し、リアクションを付けるときの検査（talkRules）が使う。
  */
 final class ReactionEmoji
 {
@@ -33,5 +35,16 @@ final class ReactionEmoji
         }
 
         return self::$all;
+    }
+
+    /**
+     * グループのトーク（Flow）だけは、Flow の絵文字の一覧の全部を受け付ける。
+     * ほかの画面と MCP は上流の ReactionInput::rules() のまま。
+     *
+     * @return array<string, mixed>
+     */
+    public static function talkRules(): array
+    {
+        return ['emoji' => ['required', 'string', Rule::in(ReactionVocabulary::accepted())]];
     }
 }

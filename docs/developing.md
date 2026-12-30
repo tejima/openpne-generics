@@ -23,6 +23,13 @@ it):
 composer test-frontend
 ```
 
+Most rules of the project that a change breaks without its author knowing are held by a few quick tests.
+They take about half a minute, so run them before handing over any change:
+
+```bash
+docker compose exec app vendor/bin/phpunit tests/Unit tests/Feature/Architecture tests/Feature/I18nCoverageTest.php tests/Feature/Mcp/AiReachTest.php
+```
+
 `ReleasedNamesTest` fails when something the last release had is gone: a page's address, an AI tool or one of its
 arguments, an id or class of Classic, a command or option, a setting read from `.env`. Members' links, sites' CSS and
 other programs may hold those names. The message says how to remove one on purpose.
@@ -77,6 +84,7 @@ stands in the check with its reason. A rule only a reader can keep is the last r
 | A time is stored as `DATETIME`, never `TIMESTAMP` | `DateTimeColumnTypeTest` |
 | Nothing the last release had is gone unannounced | `ReleasedNamesTest` |
 | A test of events neither waits nor reads the machine's clock | `WaitlessTestsTest` |
+| On a phone nothing scrolls at the top edge of the screen under a header that stays, where iOS blurs it in an installed app | `scrollersAtTheTop()` in `tests/e2e/layout.ts`; `app-on-iphone.spec.ts` |
 | What a member can do on a screen is decided for an AI client too | `AiReachTest` ([mcp.md](internals/mcp.md#when-a-feature-is-added)) |
 
 The other tests in `tests/Feature/Architecture` hold a rule each, and say why at the top.

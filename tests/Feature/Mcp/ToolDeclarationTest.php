@@ -12,10 +12,13 @@ use App\Mcp\Servers\OpenPneServer;
 use App\Mcp\Tools\AddCalendarEntryTool;
 use App\Mcp\Tools\AddReactionTool;
 use App\Mcp\Tools\AddTalkReactionTool;
+use App\Mcp\Tools\AddTodosTool;
 use App\Mcp\Tools\DeleteCalendarEntryTool;
+use App\Mcp\Tools\DeleteTodoTool;
 use App\Mcp\Tools\EditCalendarEntryTool;
 use App\Mcp\Tools\EditEventTool;
 use App\Mcp\Tools\EditPostTool;
+use App\Mcp\Tools\EditTodoTool;
 use App\Mcp\Tools\ListCalendarEntriesTool;
 use App\Mcp\Tools\ListConversationsTool;
 use App\Mcp\Tools\ListDiariesTool;
@@ -31,6 +34,7 @@ use App\Mcp\Tools\ListSettingsTool;
 use App\Mcp\Tools\ListStickersTool;
 use App\Mcp\Tools\ListTalkRoomsTool;
 use App\Mcp\Tools\ListTimelinePostsTool;
+use App\Mcp\Tools\ListTodosTool;
 use App\Mcp\Tools\ListTopicCommentsTool;
 use App\Mcp\Tools\ListTopicsTool;
 use App\Mcp\Tools\MarkNotificationsReadTool;
@@ -87,9 +91,12 @@ use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\Poll;
 use App\Models\TimelinePost;
+use App\Models\Todo;
+use App\Models\TodoList;
 use App\Support\Feature;
 use App\Support\Visibility;
 use Closure;
+use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Sanctum\Sanctum;
 use ReflectionClass;
 
@@ -150,6 +157,22 @@ class ToolDeclarationTest extends McpTestCase
 
         $this->assertLessThanOrEqual(min($page['defaultPaginationLength'], $page['maxPaginationLength']), count(OpenPneServer::TOOLS));
         $this->assertSame($page['defaultPaginationLength'], $page['maxPaginationLength']);
+    }
+
+    /**
+     * What an AI reads before its first word, in every conversation: a model on a person's own computer takes minutes over it
+     * (docs/internals/mcp.md, "How much the tools weigh"). Over it, shorten something before you raise it.
+     */
+    private const MOST_CHARACTERS_READ_FIRST = 65_500;
+
+    public function test_what_an_ai_reads_before_its_first_word_stays_short(): void
+    {
+        $tools = array_map(static fn (McpTool $tool): int => mb_strlen($tool->name().$tool->description()
+            .json_encode($tool->toArray()['inputSchema'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), array_diff_key($this->tools(), array_flip(self::PROPOSING)));
+        arsort($tools);
+        $instructions = (new ReflectionClass(OpenPneServer::class))->getAttributes(Instructions::class)[0]->newInstance()->value;
+
+        $this->assertLessThanOrEqual(self::MOST_CHARACTERS_READ_FIRST, array_sum($tools) + mb_strlen($instructions), 'The longest: '.json_encode(array_slice($tools, 0, 10)));
     }
 
     /** The tools of 4.0.0-alpha.5, the last release whose tokens lack `mcp:member`, for good: a tool added since then needs that ability. */
@@ -324,13 +347,15 @@ class ToolDeclarationTest extends McpTestCase
         $own = $this->say($group, $me, 'Mine');
         $weekly = fn (): GroupCalendarEntry => GroupCalendarEntry::factory()->create(['group_id' => $group->getKey(), 'start_date' => '2026-05-05', 'end_date' => '2026-05-05', 'repeats' => 'week']);
         [$entry, $doomed] = [$weekly(), $weekly()];
+        $list = TodoList::factory()->create(['group_id' => $group->getKey()]);
+        [$todo, $dropped] = Todo::factory()->count(2)->create(['todo_list_id' => $list->getKey()])->all();
 
         $proposer = Member::factory()->aiAccount()->create();
         $proposer->forceFill(['proposes_since' => now(), 'proposes_settings_since' => now()])->save();
 
         foreach ($this->cases() as $class => $arguments) {
             Sanctum::actingAs(in_array(app($class)->name(), self::PROPOSING, true) ? $proposer : $me, McpAbilities::granted(readOnly: false));
-            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'event', 'timelinePost', 'other', 'dm', 'own', 'mine', 'entry', 'doomed')))
+            OpenPneServer::tool($class, $arguments(compact('group', 'message', 'poll', 'diary', 'topic', 'event', 'timelinePost', 'other', 'dm', 'own', 'mine', 'entry', 'doomed', 'todo', 'dropped')))
                 ->assertHasNoErrors();
         }
     }
@@ -395,6 +420,10 @@ class ToolDeclarationTest extends McpTestCase
             EditCalendarEntryTool::class => fn (array $f): array => ['entry_id' => $f['entry']->getKey(), 'place' => 'Hall'],
             SkipCalendarDayTool::class => fn (array $f): array => ['entry_id' => $f['entry']->getKey(), 'day' => '2026-05-12'],
             DeleteCalendarEntryTool::class => fn (array $f): array => ['entry_id' => $f['doomed']->getKey()],
+            ListTodosTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey()],
+            AddTodosTool::class => fn (array $f): array => ['group_id' => $f['group']->getKey(), 'todos' => [['title' => 'Book the hall', 'due' => '2027-01-09']]],
+            EditTodoTool::class => fn (array $f): array => ['todo_id' => $f['todo']->getKey(), 'done' => true],
+            DeleteTodoTool::class => fn (array $f): array => ['todo_id' => $f['dropped']->getKey()],
             PostPollTool::class => fn (array $f): array => ['to' => 'talk-room', 'to_id' => $f['group']->getKey(), 'question' => 'Go on?', 'options' => ['Yes', 'No']],
             VoteInPollTool::class => fn (array $f): array => ['poll_id' => $f['poll']->getKey(), 'option_id' => $f['poll']->options->first()->getKey()],
             SearchTool::class => fn (array $f): array => ['kind' => 'timeline', 'keyword' => 'e'],

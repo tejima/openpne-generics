@@ -2,6 +2,7 @@ import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent } from 'react';
 import { useConfirm } from '@/components/confirm-dialog';
 import { CoverImageSection } from '@/components/cover-image-section';
+import { WritingBack } from '@/components/compose/writing-back';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field } from '@/components/ui/field';
@@ -16,6 +17,7 @@ import { enterGoesOn } from '@/lib/enter-goes-on';
 import { useT } from '@/lib/i18n';
 import { spent } from '@/lib/spent-page';
 import { hasCoarsePointer } from '@/lib/use-coarse-pointer';
+import { useKeptWriting } from '@/lib/use-kept-writing';
 import { useUnsavedGuard } from '@/lib/use-unsaved-guard';
 import { GROUP_PICTURE_CROP } from '@/lib/image-crop';
 import type { PageProps } from '@/types';
@@ -58,7 +60,7 @@ export default function CommunityEdit() {
     const { group, categories, policies, topicReadChoices, topicPostChoices, canDelete, enabledFeatures, priv8Icon, priv8Flags } = usePage<EditProps>().props;
     const isEdit = group !== null;
 
-    const form = useForm({
+    const begun = {
         name: group?.name ?? '',
         description: group?.description ?? '',
         register_policy: group?.registerPolicy ?? policies[0]?.slug ?? 'open',
@@ -75,8 +77,10 @@ export default function CommunityEdit() {
         priv8_on_top: priv8Flags?.on_top ?? false,
         priv8_on_profile: priv8Flags?.on_profile ?? true,
         priv8_as_badge: priv8Flags?.as_badge ?? false,
-    });
+    };
+    const form = useForm(begun);
     useUnsavedGuard(form.isDirty);
+    const writing = useKeptWriting(isEdit ? `/groups/edit?id=${group.id}` : '/groups/edit', begun, form.data, form.isDirty, form.setData, isEdit ? 'edited' : 'new');
     const image = useCroppedPick(form.data.image, (file) => form.setData('image', file), GROUP_PICTURE_CROP);
 
     const submit = (e: FormEvent) => {
@@ -111,6 +115,7 @@ export default function CommunityEdit() {
 
             <Panel>
                 <form onSubmit={submit} onKeyDown={enterGoesOn} className="space-y-4">
+                    <WritingBack of={writing} />
                     <Field label={t('Name')} htmlFor="name" error={form.errors.name}>
                         <Input
                             id="name"

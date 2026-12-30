@@ -1,4 +1,4 @@
-import { createInertiaApp, type ResolvedComponent, router } from '@inertiajs/react';
+import { createInertiaApp, http, type ResolvedComponent, router } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
 import { FileHandOver } from '@/components/file-hand-over';
@@ -12,6 +12,7 @@ import '@/lib/color-mode';
 import { installBackNav } from '@/lib/back-nav';
 import { currentXsrfCookieName } from '@/lib/csrf';
 import { installDocumentLocale } from '@/lib/document-locale';
+import { installByPointer } from '@/lib/by-pointer';
 import { installDragSelect } from '@/lib/drag-select';
 import { conversationVisitOptions } from '@/lib/chat/opening-scroll';
 import { installFileHandOver } from '@/lib/file-hand-over';
@@ -19,15 +20,19 @@ import { installFocusFirstError } from '@/lib/focus-first-error';
 import { installHistoryRestore } from '@/lib/history-restore';
 import { installHttpExceptionHandling } from '@/lib/http-exception';
 import { installKeepFocus } from '@/lib/keep-focus';
+import { installKeptWriting } from '@/lib/kept-writing';
 import { installLinkPreview } from '@/lib/link-preview';
 import { installNotificationOpen } from '@/lib/notification-open';
 import { trackPageLanding } from '@/lib/page-landing';
+import { installPageMember } from '@/lib/page-member';
 import { aFetchAheadFailed, pageModules, pagePath } from '@/lib/page-modules';
 import { preloadPlaces } from '@/lib/preload-places';
+import { installPlaceReturn } from '@/lib/page-box';
 import { installPutKeyboardAway } from '@/lib/put-keyboard-away';
 import { installSubmitKey } from '@/lib/submit-key';
 import { installReferrerPolicy } from '@/lib/referrer-policy';
 import { installRefreshOnReturn } from '@/lib/refresh-on-return';
+import { installRetryImages } from '@/lib/retry-images';
 import { installRevalidateOnRestore } from '@/lib/revalidate-on-restore';
 import { installLook } from '@/lib/priv8-look';
 import { withUnreadPrefix } from '@/lib/unread-title';
@@ -55,6 +60,8 @@ const offFirstNavigate = router.on('navigate', () => {
 
 // Before Inertia starts, so a popstate reaches the guard's listener ahead of the router's.
 installUnsavedGuard(router);
+// Before the first page mounts, which reads what is kept.
+installKeptWriting(router);
 
 void createInertiaApp({
     // The head manager owns the title write (docs/internals/notifications.md, "Liveness"); auth
@@ -87,18 +94,24 @@ void createInertiaApp({
     // this layout's props); returning a component instead replaces the layout entirely.
     layout: (name: string) => (name.startsWith('auth/') ? undefined : MemberLayout),
     setup({ el, App, props }) {
+        // Read by now. Left in, it would outlast a logout, which does not load a new document.
+        document.querySelector('script[data-page]')?.remove();
         appName = (props.initialPage.props as PageProps).name || appName;
         // Before the app mounts, so the first `navigate` (the initial load) is counted as the
         // session's floor rather than as a step the detail bar could offer to go back from.
         installBackNav(router);
+        installPageMember(router, http, props.initialPage);
         installHttpExceptionHandling();
         installFileHandOver();
+        installByPointer();
         installDragSelect();
         installKeepFocus();
         installPutKeyboardAway();
+        installPlaceReturn(router);
         installSubmitKey();
         installTapPutsAway();
         installFocusFirstError(router);
+        installRetryImages();
         installViewportPan();
         installVisitMark(router);
         // Before the app mounts likewise: a page that revalidates on a restore has to find the

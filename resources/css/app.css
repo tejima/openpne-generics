@@ -271,8 +271,11 @@
    written in (lib/viewport-pan.ts). The page around it has no height, so no browser moves it to show the field. */
 @utility page-box {
     position: fixed;
-    inset: var(--seen-top, var(--viewport-pan, 0px)) 0 calc(-1 * var(--viewport-pan, 0px));
-    height: var(--seen-height, auto);
+    /* Below the phone's header, which stands outside it (docs/internals/modern-frame.md). */
+    inset: calc(var(--page-top) + var(--page-box-head)) 0 calc(-1 * var(--viewport-pan, 0px));
+    /* Not a length while --seen-height is unset, which leaves the height to the inset. */
+    --page-box-height: calc(var(--seen-height) - var(--page-box-head));
+    height: var(--page-box-height, auto);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
@@ -281,6 +284,22 @@
         position: static;
         height: auto;
         overflow: visible;
+    }
+}
+/* A part of a conversation far from what is seen (components/chat-list.tsx): not drawn, its height the one it had when it last was.
+   Where anchors are known, which leaves out the Safari (before 26) whose search in the page misses what is not drawn. */
+@utility chat-awake {
+    /* As a part at rest is, which holds its first row's margin inside. */
+    display: flow-root;
+    contain-intrinsic-block-size: auto 100vh;
+}
+@utility chat-at-rest {
+    display: flow-root;
+    contain-intrinsic-block-size: auto 100vh;
+    @supports (anchor-name: --any) {
+        :not([data-measuring]) > & {
+            content-visibility: auto;
+        }
     }
 }
 /* Room for a finger around a small link or label, outside its box: nothing moves and nothing is drawn. `touch-room-3` adds

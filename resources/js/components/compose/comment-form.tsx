@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { HashTextarea } from '@/components/compose/priv8-hash-picker';
 import { FieldKitInsert } from '@/components/compose/priv8-kit-insert';
 import { CommentTools } from '@/components/compose/comment-tools';
+import { WritingBack } from '@/components/compose/writing-back';
 import { ImagesField } from '@/components/images-field';
 import { Button } from '@/components/ui/button';
 import { SubmitKeyTip } from '@/components/ui/submit-key-tip';
@@ -18,7 +19,7 @@ const FILES_ID = 'comment_images';
 /** The comment form of a diary, a topic or an event. */
 export function CommentForm({ of, title, note, held = false }: { of: CommentFormState; title: string; note?: string; held?: boolean }) {
     const t = useT();
-    const { form, stickers, sending, setShrinking, submit } = of;
+    const { form, writing, stickers, sending, setShrinking, submit } = of;
     const { body, images, poll } = form.data;
     const field = useRef<HTMLTextAreaElement>(null);
     useAutoGrow(field, body);
@@ -28,6 +29,8 @@ export function CommentForm({ of, title, note, held = false }: { of: CommentForm
         <Panel title={title}>
             <form onSubmit={submit} className="space-y-2">
                 {note !== undefined && <p className="text-sm text-muted-foreground">{note}</p>}
+                {/* The text shows itself; missing pictures would not. */}
+                {writing.back?.files && <WritingBack of={writing} />}
                 <Field htmlFor="comment_body" error={form.errors.body}>
                     {/* priv8: `#` offers groups and documents (HashTextarea). */}
                     <HashTextarea ref={field} aria-label={t('Comment')} placeholder={t('Comment')} required={poll === null} rows={3} variant="growing" value={body} onChange={(next) => form.setData('body', next)} />

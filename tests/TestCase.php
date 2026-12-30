@@ -215,7 +215,7 @@ abstract class TestCase extends BaseTestCase
             return array_values(array_filter(
                 DB::getQueryLog(),
                 fn (array $query): bool => preg_match('/["`]cache(_locks)?["`]/', $query['query']) !== 1
-                    && preg_match('/^delete from ["`](registration_tokens|password_help_requests|email_change_requests|second_factor_undos|group_message_sends|mcp_writes)["`] where ["`]created_at["`] < \?$/', $query['query']) !== 1
+                    && preg_match('/^delete from ["`](registration_tokens|password_help_requests|email_change_requests|second_factor_undos|group_message_sends|mcp_writes|password_reset_tokens)["`] where ["`]created_at["`] < \?$/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]ai_proposals["`]/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]ai_call(s|_destinations)["`]/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]admin_role_invites["`] where ["`]expires_at["`] < \?$/', $query['query']) !== 1
@@ -224,6 +224,7 @@ abstract class TestCase extends BaseTestCase
                     && preg_match('/^delete from ["`]oauth_(auth_codes|refresh_tokens|access_tokens)["`] where \(["`]revoked["`] = \? or ["`]expires_at["`] < \?\)/', $query['query']) !== 1
                     && preg_match('/^delete from ["`]oauth_clients["`] where ["`]used_at["`] is null/', $query['query']) !== 1
                     && preg_match('/^select ["`]id["`], ["`]read_at["`], ["`]created_at["`] from ["`]notifications["`] where ["`]id["`] > \?/', $query['query']) !== 1
+                    && preg_match('/^update ["`]external_accounts["`] set ["`]refresh_token["`] = \?, ["`]asked_at["`] = \?, ["`]stopped_at["`] = \?/', $query['query']) !== 1
                     // WaitForTimesInUtc asks in every request.
                     && preg_match('/^select exists\(select \* from ["`]migrations["`] where ["`]migration["`] = \?\)/', $query['query']) !== 1,
             ));
