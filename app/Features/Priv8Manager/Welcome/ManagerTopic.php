@@ -47,6 +47,9 @@ final class ManagerTopic
     /** 呼び名の次に聞くこと。responder.php の ownerNameText でも同じことを聞く */
     private const PURPOSE = 'ここは、何のコミュニティとして使いますか？ 同窓会、イベントの連絡、サークルなど、ひとことで書いてください。名前も色も、そこから一緒に決めていきましょう。';
 
+    /** 見取り図（章 day3）を使えるときだけ、紹介文を貼ってもらう誘い */
+    private const PASTE = 'ホームページやチラシに紹介文があれば、丸ごと貼ってください。それに合う SNS の見取り図を描きます。';
+
     public function __construct(private readonly CreateTopic $create, private readonly CreateTopicComment $comment) {}
 
     /**
@@ -285,7 +288,7 @@ final class ManagerTopic
         return self::to($owner, $hello.match (true) {
             ! $words => 'ただ、いまは私の考える AI がつながっていないので、ここに書かれても返事ができません。私を入れてくれたときの AI の画面で、どんな場所にしたいかを話してください。',
             self::asks($owner) => 'まず、あなたを何と呼びましょう？（あとから来るメンバーにも、この名前で見えます）',
-            default => self::PURPOSE,
+            default => self::purpose(),
         });
     }
 
@@ -323,7 +326,12 @@ final class ManagerTopic
         $same = $owner->name === Str::squish($name);
         OwnerName::put($owner, $name);
         self::remember(['named' => true] + self::state());
-        $this->say($topic, self::to($owner, '了解！ '.($same ? '' : '名前を変えました。')."ここでは、あなたは「{$owner->name}」です。\n\n".self::PURPOSE));
+        $this->say($topic, self::to($owner, '了解！ '.($same ? '' : '名前を変えました。')."ここでは、あなたは「{$owner->name}」です。\n\n".self::purpose()));
+    }
+
+    private static function purpose(): string
+    {
+        return self::PURPOSE.(config('priv8.blueprint') ? "\n\n".self::PASTE : '');
     }
 
     /** 呼ぶ相手は、文の最後に書く（2026-12-27）。AI が自分で頭や最後に付けたものは、二重にしない */

@@ -542,6 +542,11 @@ function actions(array $c, string $answer): void
 
     // グループを操作するときは、返事は結果を見てから書く（final）。ここでは空でも送り先を決めておく
     $reply = trim((string) ($a['reply'] ?? ''));
+    // 呼び名が決まったら、必ず次へ誘う。AI は「変えました」だけで終わることがある（2026-12-30 の点検）
+    if ($fromOwner && ! $grouped && ! empty($c['blueprint']) && ! empty($c['asks_name']) && ! empty($a['settings']['owner_name']) && ! str_contains($reply, '紹介文')) {
+        $reply .= (str_contains($reply, 'コミュニティ') ? '' : "\n\nここは、何のコミュニティとして使いますか？ 同窓会、イベントの連絡、サークルなど、ひとことで書いてください。")
+            ."\n\nホームページやチラシに紹介文があれば、丸ごと貼ってください。それに合う SNS の見取り図を描きます。";
+    }
     if ($reply !== '' || $grouped) {
         echo "reply\t".base64_encode($reply)."\n";
     }

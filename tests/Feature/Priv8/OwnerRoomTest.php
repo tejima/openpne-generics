@@ -151,7 +151,7 @@ class OwnerRoomTest extends TestCase
 
     public function test_the_owner_picks_a_name_and_the_manager_answers_without_waiting_for_the_ai(): void
     {
-        config(['priv8.manager_ask_name' => true]);
+        config(['priv8.manager_ask_name' => true, 'priv8.blueprint' => true]);
         $this->start();
         $url = "/topics/{$this->topic()->id}";
         $last = fn (): string => (string) GroupTopicComment::query()->orderByDesc('id')->value('body');
@@ -163,6 +163,7 @@ class OwnerRoomTest extends TestCase
         $this->assertSame('ボス', $this->owner->refresh()->name);
         $this->assertStringContainsString('名前を変えました。ここでは、あなたは「ボス」です', $last());
         $this->assertStringContainsString('何のコミュニティとして使いますか', $last());
+        $this->assertStringContainsString('紹介文があれば、丸ごと貼ってください', $last());
         $this->get($url)->assertInertia(fn ($page) => $page->where('priv8OwnerNames', null));
         $this->post('/priv8/manager/owner-name', ['name' => 'リーダー'])->assertSessionHasErrors('name');
         $this->assertNull($this->next());

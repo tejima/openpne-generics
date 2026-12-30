@@ -141,6 +141,13 @@ class BlueprintTest extends TestCase
         $this->assertStringNotContainsString('"kind": "blueprint"', $run('prompt', ['body' => 'こんにちは'] + $c));
         $this->assertStringNotContainsString('"kind": "blueprint"', $run('prompt', ['blueprint' => false] + $c));
 
+        // 呼び名だけを決めて終わらず、紹介文を貼ってもらうよう誘う
+        $named = ['answer' => (string) json_encode(['reply' => '了解です、変えました。', 'settings' => ['owner_name' => '事務局長'], 'groups' => []])];
+        $said = fn (array $c): string => (string) base64_decode((string) preg_replace('/.*^reply\t(\S+).*/ms', '$1', $run('actions', ['context' => $c] + $named)));
+        $this->assertStringContainsString('紹介文があれば、丸ごと', $said(['asks_name' => true] + $c));
+        $this->assertSame('了解です、変えました。', $said(['asks_name' => false] + $c));
+        $this->assertSame('了解です、変えました。', $said(['asks_name' => true, 'blueprint' => false] + $c));
+
         // もとの文は、AI に書き写させず、書き込みから付ける
         $args = explode("\0", $run('group-args', ['op' => ['op' => 'make', 'kind' => 'blueprint', 'spec' => ['title' => '会', 'items' => []]], 'context' => $c]));
         $this->assertSame($c['body'], json_decode((string) end($args), true)['source']);
