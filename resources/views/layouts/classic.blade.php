@@ -6,6 +6,10 @@
     <meta charset="utf-8">
     {{-- No viewport meta, like the OpenPNE 3 PC layout: a narrow screen scales the fixed-width skin instead of overflowing it. --}}
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    {{-- Who the page was drawn for, which its scripts send with what they write (App\Http\Middleware\RefusePageOfAnotherMember). --}}
+    @if ($pageMember = \App\Support\PageMember::id())
+        <meta name="page-member" content="{{ $pageMember }}">
+    @endif
     {{-- The site icon applies to both surfaces; the brand color and the Branding logo are Modern-only. --}}
     @include('partials.site-icons')
     <title>@yield('title') | {{ sns_title() ?: sns_name() }}</title>
@@ -190,7 +194,9 @@
 @if (app(\App\LinkCard\LinkCardSettings::class)->youtubeEmbedEnabled())
     @vite('resources/js/youtube-player-classic.ts')
 @endif
+@vite('resources/js/retry-images-classic.ts')
 <script src="{{ versioned_asset('js/classic-submit-once.js') }}" defer></script>
+<script src="{{ versioned_asset('js/classic-forget-writing.js') }}" defer></script>
 @stack('scripts')
 {!! layout_hook(LayoutHook::ClassicBodyEnd) !!}
 </body>

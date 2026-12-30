@@ -43,8 +43,9 @@ rebuild that is cut off leaves the table as it was.
 
 ### Updating an open site
 
-`docs/updating.md` takes the site down for every update. `php artisan openpne:migrate-before-switch`, run from the
-new release's directory while the last release still serves the site, is the first half of an update that does not:
+`docs/updating.md` takes the site down for every update, and [updating-without-a-stop.md](../updating-without-a-stop.md) does not. `php artisan
+openpne:migrate-before-switch`, run from the new release's directory while the last release still serves the site, is
+the first half of the second way:
 
 1. `openpne:migrate-before-switch` runs every migration without a mark: most add a table, a column or an index.
    `--check` only says whether the update can be made this way. Where the SQLite database is inside the site's
@@ -332,6 +333,8 @@ slower, until `optimize` is run again.
 
 - What to compare with is in `openpne-stamp` beside the settings, in `bootstrap/cache` unless moved, written by `optimize`, `config:cache`, `route:cache` and
   `event:cache`. Caches without one are left alone, as they are where there is no `.env` to read.
+- One that does not end as PHP, cut short by a full disk or a copy that broke off, goes with the other two whatever the stamp says, ten seconds
+  after it was written, and so does a list of packages or providers: each would stop every page and every command.
 - **Several sites that share one checkout** need files of their own: give every site its own `APP_CONFIG_CACHE`,
   `APP_ROUTES_CACHE` and `APP_EVENTS_CACHE` in the environment of the process, for the web server and for `artisan` alike. In
   `.env` they come too late to be watched. The stamp is written beside the settings and covers the three, so a change to one
@@ -360,14 +363,15 @@ slower, until `optimize` is run again.
 A deployment should run Laravel's scheduler — `php artisan schedule:run` from cron (or a systemd
 timer). Without it the weekly prune of unreferenced link cards and the image each holds
 ([`routes/console.php`](../../routes/console.php)) never runs, and those rows accumulate. The daily
-prune of expired pending tokens, the sweep of spent OAuth codes, tokens and never-used clients, and
+prune of expired pending tokens and password reset links, the sweep of spent OAuth codes, tokens and never-used clients, and
 the removal of [old notifications](notifications.md#how-long-a-row-is-kept) are registered there too
 but do not depend on it: the first signed-in request of each site day runs the same work after its
 response (`TickHousekeeping`, one cache lock per day), and the first of each hour removes old
 notifications for at most five seconds, until it has reached the end of the table that day. Nor does
 the daily home issue ([home-issues.md](home-issues.md#publish-on-read)).
 
-One sweep has no scheduled task and runs on that first request of the day alone, with cron or without: the rows
+Two sweeps have no scheduled task and run on that first request of the day alone, with cron or without. One takes what is left of an
+identity provider that is asked no more (`AccountWatch::forgetUnasked()`). The other takes the rows
 of the database cache store, where it is the site's default store, that expired more than a day ago ([`PruneExpiredCache`](../../app/Support/PruneExpiredCache.php)).
 The store itself drops one only when its key is asked for again, which never happens to a rate limit counted
 for an address that does not return.
@@ -481,6 +485,11 @@ mails still take as long as they take: they arrive one after the other.
   (`php_admin_value`), or stops a long process itself, the rest is taken up after a later request
   ([`TickHousekeeping`](../../app/Http/Middleware/TickHousekeeping.php)), within five minutes. The delivery it was at
   goes out again, so that one may arrive twice. A link card left behind goes with the next one.
+- **Under Apache's mod_fcgid the member waits for the process.** That server keeps a short answer back until PHP is done, whether
+  or not it declares its length, and PHP can end it early only under PHP-FPM or LiteSpeed. By default it gives a process 40 seconds, and
+  many hosts fewer: with 30 mails of a second each, a post was made and answered with an error. So a request there goes on sending
+  for 15 seconds, and for 3 with what others left. After that it sends at most one more, one to a single member, as a password reset asked for meanwhile.
+  The rest goes with the next requests.
 - The queues have names of their own, `deferred-1-single`, `deferred-2-push`, `deferred-3-mail` and
   `deferred-link-card`: what an earlier `database` setting left in `default` is not sent months later. A site that moves
   to a worker with deliveries still waiting has it take them with
@@ -505,6 +514,25 @@ own changes behind. A release therefore keeps every
 migration an earlier one shipped (`release-compat.sh migrations` holds it to that); squashing them
 means changing the check too.
 
+The lines came out of breaking a site in 57 ways, one at a time, and asking of each whether the check noticed. What it does beyond
+reading settings:
+
+- It **writes**: a file in `storage/framework` and beside an SQLite database, as free space tells neither of inodes nor of a quota, and a
+  row in `cache` that is rolled back, which finds a database user without rights, a read-only file and a lock another program keeps, waiting five seconds for it
+  ([`DatabaseHealth`](../../app/SiteCheck/DatabaseHealth.php)).
+- It **signs in to the SMTP server** and names the sender, without a mail. A mailer that is not SMTP is not asked.
+- It **fetches the login page** where `/up` answers, as `/up` needs neither `public/build` nor a template, and posts a body larger than one
+  picture to the probe file, as a web server's own limit shows nowhere else.
+- It reads an SQLite file through (`integrity_check`), up to 1 GB in WAL mode and 100 MB without it, as the site's writes wait meanwhile, and looks for every table of
+  [`InstantColumns`](../../app/Database/InstantColumns.php) once no migration is pending.
+- It says that the scheduler has stopped only where it once ran: `schedule:run` touches `storage/framework/schedule-ran`
+  ([`SchedulerMark`](../../app/Support/SchedulerMark.php)), and a host without cron has no such file.
+- Where this account cannot read `.env`, it says that alone: every setting is then a default, and advice drawn from them, such as making a
+  new `APP_KEY`, would do harm.
+
+What it cannot tell: a queue worker that still runs on old settings (its failed jobs show instead), pictures' smaller copies that are empty,
+and inserted CSS that hides a page.
+
 The admin dashboard lists what is not yet done of the settings an operator can put right
 ([`FirstSteps`](../../app/Admin/Dashboard/FirstSteps.php)), in the check's own lines:
 [`SettingsCheck`](../../app/SiteCheck/SettingsCheck.php) judges both. The dashboard leaves out what
@@ -524,7 +552,7 @@ with the release's top `.htaccess` in it.
 
 `php artisan openpne:report` prints what someone who helps with the site needs, to be pasted to an AI by an operator who does not
 want it to see the members' data: versions, drivers, the settings that differ from the standard, the lines of the check, and the
-errors of the last week. *System → Report for an AI* in the admin panel shows the same without what needs a program, a file's mode or the web.
+errors of the last week. *Site administration → Report for an AI* in the admin panel shows the same without what needs a program, a file's mode or the web.
 [`SiteReport`](../../app/SiteReport/SiteReport.php) builds it. Everything is left out unless something decided to show it:
 
 - **A line of the check** keeps its words, and each of its values is shown as [`Shown::PLACEHOLDERS`](../../app/SiteReport/Shown.php) says:

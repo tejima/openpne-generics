@@ -28,7 +28,7 @@ class ClassicOnlyCoverageTest extends TestCase
     /** Canonical GET route names with no Classic twin: 404 under classic_only, by the Inertia render gate. */
     private const MODERN_ONLY = [
         'dashboard', 'home.issues', 'home.latest',
-        'group.recent', 'group.calendar.mine',
+        'group.recent', 'group.calendar.mine', 'group.todo.mine', 'group.talk.saved.index',
         // priv8: Discord 風のフロー（Classic の画面はない）
         'priv8.flow.index',
         // priv8: アンケート（Classic の画面はない）
@@ -47,7 +47,7 @@ class ClassicOnlyCoverageTest extends TestCase
         'priv8.flow.announcements.mail',
         'message.chat.index', 'message.chat.new', 'message.chat.withdrawn',
         'member.config.email.edit', 'member.config.password.edit', 'member.config.password-help', 'member.config.withdrawal.edit',
-        'member.config.mfa.edit', 'member.config.recovery-codes.edit', 'member.config.passkeys.edit', 'member.config.devices.edit', 'member.config.connections.guide', 'member.config.notifications.edit',
+        'member.config.mfa.edit', 'member.config.recovery-codes.edit', 'member.config.passkeys.edit', 'member.config.external-accounts.edit', 'member.config.devices.edit', 'member.config.connections.guide', 'member.config.notifications.edit',
     ];
 
     /** Same set as ModernOnlyCoverageTest: fetched by a shell's or a form's own script, not pages. */
@@ -103,6 +103,7 @@ class ClassicOnlyCoverageTest extends TestCase
     {
         parent::setUp();
         config()->set('openpne.surface_mode', 'classic_only');
+        config()->set('openpne.sign_in_providers.google', ['client_id' => 'x', 'client_secret' => 'y']);
         $this->setSnsSetting(Feature::UploadFile->settingKey(), true);
     }
 
@@ -194,6 +195,7 @@ class ClassicOnlyCoverageTest extends TestCase
             'devices' => ['/member/config/devices'],
             'connect an AI' => ['/member/config/connections'],
             'passkeys' => ['/member/config/passkeys'],
+            'external accounts' => ['/member/config/external-accounts'],
             'notifications edit' => ['/member/config/notifications'],
         ];
     }

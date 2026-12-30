@@ -1,11 +1,12 @@
 import { SmilePlus } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tip, Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ReactionFace, faceOf } from '@/components/reactions/reaction-face';
 import { intendEffect, playIntended } from '@/lib/reactions/effects';
 import type { ReactionChip, ReactionOption, ReactorGroup } from '@/lib/reactions/types';
 import { useT } from '@/lib/i18n';
+import { focused, returnFocus } from '@/lib/return-focus';
 import { useLongPress } from '@/lib/use-long-press';
 import { cn } from '@/lib/utils';
 
@@ -112,6 +113,7 @@ function Chip({
     const t = useT();
     const [names, setNames] = useState<string | null>(null);
     const self = useRef<HTMLButtonElement>(null);
+    useFocusKeptInRow(self);
     const reading = useRef<AbortController | null>(null);
     const kept = useRef<{ key: string; names: string } | null>(null);
     const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -262,15 +264,14 @@ export function ReactionPicker({ chips, vocabulary, onPick, size = 'picker' }: {
     }
 
     return (
-        <div className={cn('flex flex-col', size === 'sheet' ? 'gap-4' : 'gap-2')}>
+        <div className="flex flex-col gap-2">
             {runs.map((run) => (
                 <div
                     key={run.key}
-                    // Four emoji to a row rather than wrapping: a set meant to be scanned should not change shape with its own length.
-                    className={size === 'picker' ? 'flex flex-wrap gap-1' : run.own ? 'flex flex-wrap justify-center gap-2' : 'grid grid-cols-4 justify-items-center gap-y-2'}
+                    // In the sheet eight fit across the narrowest phone, and fewer where its text is larger.
+                    className={cn('flex flex-wrap', size === 'sheet' ? 'justify-center gap-y-1' : 'gap-1')}
                 >
-                    {/* In the sheet a held one keeps its own colours: written after these, they replace rather than sit under. */}
-                    <ReactionPickerGrid chips={chips} vocabulary={run.options} onPick={onPick} size={size} buttonClassName={size === 'sheet' ? 'size-12 text-2xl border-input bg-muted' : undefined} />
+                    <ReactionPickerGrid chips={chips} vocabulary={run.options} onPick={onPick} size={size} buttonClassName={size === 'sheet' ? cn('h-11 text-2xl', run.own ? 'min-w-11' : 'max-w-11 min-w-fit flex-[1_0_2.25rem]') : undefined} />
                 </div>
             ))}
         </div>
@@ -288,6 +289,7 @@ export function ReactionPickerGrid({
     onPick,
     size = 'picker',
     buttonClassName = 'size-10',
+    byMouseOnly = false,
 }: {
     chips: ReactionChip[];
     vocabulary: ReactionOption[];
@@ -296,6 +298,8 @@ export function ReactionPickerGrid({
     size?: 'chip' | 'picker' | 'sheet';
     /** The tap target: a cursor's bar and popover work at 32–40px, a thumb's sheet wants past the 44 floor. */
     buttonClassName?: string;
+    /** Out of the Tab order and a toolbar's arrows, for a set the caller hides from a screen reader. */
+    byMouseOnly?: boolean;
 }) {
     return (
         <>
@@ -306,6 +310,10 @@ export function ReactionPickerGrid({
                     <button
                         key={emoji}
                         type="button"
+                        tabIndex={byMouseOnly ? -1 : undefined}
+                        data-no-stop={byMouseOnly || undefined}
+                        // Nor does a press leave the keyboard standing on it.
+                        onMouseDown={byMouseOnly ? (event) => event.preventDefault() : undefined}
                         aria-pressed={mine}
                         onClick={() => {
                             if (!mine) {
@@ -323,6 +331,29 @@ export function ReactionPickerGrid({
     );
 }
 
+/**
+ * The first reaction moves the add button from the bar to the end of the chips, and the last one taken back takes its chip
+ * away: what had the focus is then gone, and the row's add button gets it. `used` is of a control that has handed the
+ * focus to an overlay of its own.
+ */
+function useFocusKeptInRow(control: RefObject<HTMLElement | null>, used?: RefObject<boolean>): void {
+    useLayoutEffect(() => {
+        const element = control.current;
+
+        return () => {
+            // eslint-disable-next-line react-hooks/exhaustive-deps -- a flag read as the control goes, not a node
+            const row = element === document.activeElement || used?.current ? element?.closest('li') : null;
+            if (row) {
+                requestAnimationFrame(() => {
+                    if (focused() === null) {
+                        returnFocus(row.querySelector<HTMLElement>('[data-add-reaction]'));
+                    }
+                });
+            }
+        };
+    }, [control, used]);
+}
+
 export function ReactionAdd({
     chips,
     vocabulary,
@@ -337,6 +368,9 @@ export function ReactionAdd({
     // Each row's picker holds its own: pressing another row's button is an outside press to this one,
     // so one is open at a time without the page closing it from outside.
     const [open, setOpen] = useState(false);
+    const trigger = useRef<HTMLButtonElement>(null);
+    const picked = useRef(false);
+    useFocusKeptInRow(trigger, picked);
     // An empty set is reactions switched off: nothing to add.
     if (vocabulary.length === 0) {
         return null;
@@ -346,7 +380,7 @@ export function ReactionAdd({
         <Popover open={open} onOpenChange={setOpen}>
             <Tip label={t('Add a reaction')}>
                 <PopoverTrigger asChild>
-                    <button type="button" className={ICON_BUTTON}>
+                    <button ref={trigger} type="button" data-add-reaction className={ICON_BUTTON}>
                         <SmilePlus className="size-4" aria-hidden />
                     </button>
                 </PopoverTrigger>
@@ -358,6 +392,7 @@ export function ReactionAdd({
                     chips={chips}
                     vocabulary={vocabulary}
                     onPick={(emoji, mine) => {
+                        picked.current = true;
                         setOpen(false);
                         onPick(emoji, mine);
                     }}

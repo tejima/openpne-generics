@@ -20,6 +20,7 @@ import { CONTENT_KINDS } from '@/lib/content-kinds';
 import { useT } from '@/lib/i18n';
 import { useDateFormat } from '@/lib/use-date-format';
 import { Upcoming } from './calendar/upcoming';
+import { TodoSection, type TodosAhead } from './todo/section';
 import type { CalendarEvent, Entry } from './calendar/types';
 import type { PersonTile, PageProps } from '@/types';
 import { GroupAbout } from '../community/group-about';
@@ -63,6 +64,7 @@ interface GroupShowProps extends PageProps {
     recentPhotos: HomePhoto[];
     about: GroupAboutData;
     upcoming: { entries: Entry[]; events: CalendarEvent[] } | null; // null → the viewer may not read the calendar
+    todos: TodosAhead | null; // null → they are not the viewer's to see
 }
 
 // priv8: 基本3ページの「立体化」の画面（共有の priv8Page があるとき、pages/priv8/basic-page.tsx）
@@ -78,7 +80,7 @@ function UpstreamGroupShow() {
     const {
         group, viewerRole, isPending, isTransferNominee, transferNote, canManage, canJoin, canLeave, leavingAiAccounts, members,
         categoryGroups, recentTopics, canPostTopic, recentEvents, canPostEvent, canViewTalk,
-        talkPreview, talkUnread, recentPhotos, about, upcoming, enabledFeatures,
+        talkPreview, talkUnread, recentPhotos, about, upcoming, todos, enabledFeatures,
     } = usePage<GroupShowProps>().props;
 
     const [asking, setAsking] = useState(false);
@@ -227,6 +229,8 @@ function UpstreamGroupShow() {
                     </List>
                 </HomeSection>
             )}
+
+            {todos !== null && <TodoSection groupId={group.id} {...todos} />}
 
             {upcoming !== null && <Upcoming group={group} today={today} canWrite={canPostEvent} entries={upcoming.entries} events={upcoming.events} />}
 

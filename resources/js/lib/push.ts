@@ -19,6 +19,30 @@ export function permissionState(): 'unsupported' | 'default' | 'granted' | 'deni
     return pushSupported() ? Notification.permission : 'unsupported';
 }
 
+const UNFINISHED_KEY = 'openpne-push-unfinished';
+
+/** Whether to offer push: never asked for, or allowed by a member whose device then failed to subscribe. */
+export function pushToOffer(): boolean {
+    const permission = permissionState();
+    try {
+        return permission === 'default' || (permission === 'granted' && window.localStorage.getItem(UNFINISHED_KEY) === '1');
+    } catch {
+        return permission === 'default';
+    }
+}
+
+function markUnfinished(unfinished: boolean): void {
+    try {
+        if (unfinished) {
+            window.localStorage.setItem(UNFINISHED_KEY, '1');
+        } else {
+            window.localStorage.removeItem(UNFINISHED_KEY);
+        }
+    } catch {
+        // Then the settings page alone offers it again.
+    }
+}
+
 export async function currentSubscription(): Promise<PushSubscription | null> {
     if (!pushSupported()) {
         return null;
@@ -61,11 +85,14 @@ export async function subscribeThisDevice(vapidPublicKey: string): Promise<'subs
         if (await Notification.requestPermission() !== 'granted') {
             return 'denied';
         }
+        // Kept through a reload or a lost connection, which leave the permission without a subscription.
+        markUnfinished(true);
         // register() resolves before the worker is active, but pushManager.subscribe() rejects with
         // no active worker — so wait for `ready`, or the first subscribe on a fresh device fails and
         // only a second attempt (worker now active) succeeds.
         await navigator.serviceWorker.register('/sw.js');
         const registration = await navigator.serviceWorker.ready;
+        const found = (await registration.pushManager.getSubscription()) !== null;
         sub = await subscribeWithKey(registration, vapidPublicKey);
         const json = sub.toJSON();
         const res = await fetch('/push/subscriptions', {
@@ -75,9 +102,13 @@ export async function subscribeThisDevice(vapidPublicKey: string): Promise<'subs
             body: JSON.stringify({ endpoint: json.endpoint, keys: json.keys }),
         });
         if (!res.ok) {
-            await sub.unsubscribe();
+            // Refused because another member has signed in since: one that was there already is theirs.
+            if (res.status !== 409 || !found) {
+                await sub.unsubscribe();
+            }
             return 'error';
         }
+        markUnfinished(false);
         return 'subscribed';
     } catch {
         if (sub) {
@@ -97,6 +128,7 @@ export async function subscribeThisDevice(vapidPublicKey: string): Promise<'subs
  * caller's finally to handle.
  */
 export async function unsubscribeThisDevice(): Promise<void> {
+    markUnfinished(false);
     const sub = await currentSubscription();
     if (!sub) {
         return;
@@ -155,13 +187,17 @@ export function shouldReconcile(
 const DEFINITIVE_REFUSAL = new Set([400, 401, 403, 404, 419, 422]);
 
 /**
- * A known-foreign subscription — same endpoint, different member — is shed on any non-2xx, while our
+ * A known-foreign subscription — same endpoint, different member — is shed on any other non-2xx, while our
  * own or an ownership-unknown one is shed only on a definitive refusal (docs/internals/notifications.md,
  * "Web push"). The Classic script mirrors it.
  */
 export function reconcileOutcome(status: number, knownForeign: boolean): 'confirm' | 'keep' | 'unsubscribe' {
     if (status >= 200 && status < 300) {
         return 'confirm';
+    }
+    // The page was drawn for someone else than the member signed in now, whose own page rebinds it.
+    if (status === 409) {
+        return 'keep';
     }
     if (knownForeign) {
         return 'unsubscribe';

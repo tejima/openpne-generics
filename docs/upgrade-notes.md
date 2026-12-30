@@ -9,6 +9,20 @@ The newest is first. Read every section between the release the site runs and th
 These are the parts a site's own code is likely to use, not a full list: step 4 of the update finds
 the rest. Class names leave out the leading `App\`.
 
+## After 4.0.0-alpha.6
+
+- **The admin sidebar no longer lists the settings**: they are on a page of their own, `/admin/settings`, by topic
+  ([admin-navigation.md](internals/admin-navigation.md)). The addresses of the screens stay.
+  - `AdminApp::GROUPS` is `Members`, `Content` and `Site administration`. A row that `AdminRows` adds to `__('Settings')`,
+    `__('Appearance (Classic)')` or `__('System')` stands in the last one, under its own label.
+  - A screen of the site's own whose `getNavigationGroup()` is `__('Settings')`, as a `FormScreen` has it unless it says otherwise,
+    is on that page under *Other settings*. Give one of `AdminApp::TOPICS` to put it beside the release's own.
+- **What a form takes is written in its feature**, where the AI tools read it too: `DiaryInput`, `TopicInput`, `EventInput`,
+  `CalendarEntryInput`, `PollInput` and `ReactionInput`, each in its folder of `Features`. A field or a limit that the site
+  added to the `rules()` of a request in `Http\Requests` goes there.
+  - `Http\Requests\Reactions\StoreReactionRequest` is gone: `ReactionInput::rules()` and `ReactionInput::removeRules()` have its rules.
+  - `GroupEventFormData::of($event)` is gone: `EventInput::over($event, $changes)` gives the event with the changes put over it.
+
 ## 4.0.0-alpha.6
 
 - **The admin panel no longer uses Filament.** `app/Filament`, `AdminPanelProvider`, the views in `resources/views/filament`
@@ -198,6 +212,13 @@ the rest. Class names leave out the leading `App\`.
   `createdAt` (`TimelinePostSerializer::summary()`, the type `TimelinePostSummary`). A site whose row draws more, such as the
   pictures, goes back to `TimelinePostSerializer::entry()` in `HomeSerializer::dashboard()`, which no longer takes the viewer,
   and loads the relations in `HomeFeed::summaries()`, which was `take()`.
+- **A talk and a message conversation on Modern scroll in a box of their own**, not with the window
+  ([modern-frame.md](internals/modern-frame.md)). A script of the site's own that reads or sets `window.scrollY` there, and CSS that
+  counts on it, has to be changed. `resources/js/lib/chat/use-foot-kept.ts` is `use-foot-held.ts`, and the messages are drawn by
+  `stretch.tsx` beside each page.
+- **A page that writes to the database when it is opened** answers 503 while nothing can be written, as on a full disk, where the
+  pages of OpenPNE go on being read. Put a write the page can do without into `App\Support\ReadOnlySite::skip()`
+  ([runtime.md](internals/runtime.md#while-nothing-can-be-written)).
 - **`SiteIcon::faviconUrl()`** and **`GadgetLayout::isSelectable()`**, which nothing used, are gone.
 - **Comments and timeline replies may be stickers** ([stickers.md](internals/stickers.md)).
   - `Create…Comment`, `SubmitEventComment` and `CreateReply` take a `StickerLook`, a `Models\Sticker` or `null` as
@@ -218,6 +239,9 @@ the rest. Class names leave out the leading `App\`.
   `BEFORE_MEMBER` in `ToolDeclarationTest`. One that reads direct messages and does not extend `DirectMessageTool` has to return
   `true` from `readsMessages()`, or it reads them for a person who chose, on connecting, that they are not to be read.
 
+- **A tool of the site's own that makes something new each time**, such as a post, writes it twice when a client calls again because the
+  answer was lost. `#[WritesOnce]` keeps it from that; what it makes has to be in `App\Mcp\WrittenOnce::MADE` and written in a
+  transaction ([mcp.md](internals/mcp.md#written-once)).
 - **Posts through the MCP tools and on the screens are counted together**, per member, at the figures of the screens
   (`OPENPNE_THROTTLE_POSTING`, `_DIRECT_MESSAGE`, `_REACTION`, `_SEARCH`). A bot of the site's that posts more often than that
   needs a higher figure. A tool of the site's own that posts says so with `#[Spends(MemberBudget::Posting)]`.
@@ -259,6 +283,14 @@ the rest. Class names leave out the leading `App\`.
 - **Classic views**: `member/partials/reauth-method` takes `$loginName` in place of `$email`; `member/invite` is made of
   `member/partials/invite-links` and `member/partials/invite-link-form`; `partials/login-form` can be given `$loginId`, which makes its
   field take a login ID as well as an address.
+
+- **A page names the member it was drawn for in each request that changes something**, and one that names another member than the
+  one signed in is answered 409 ([security.md](internals/security.md#a-page-drawn-for-another-member)). `@csrf` and `xsrfHeader()`
+  add the name, so a form or script of the site's own that uses them needs nothing, and one that does not is served as before.
+- **Calls that changed**: `DirectMessage\Actions\DeleteConversation` takes the newest message the screen held as a
+  `ConversationCursor`, and the address that deletes a conversation needs `messageId`; `Outbound\PushClientFactory::make()` takes
+  one more optional argument; `Outbound\SafeHttpFetcher` is told as `restsSlowHosts` whether to pass over a host that keeps being slow.
+- **`throttle:posting`** also counts the saving of a profile, an avatar, a cover and a group.
 
 ## 4.0.0-alpha.5
 

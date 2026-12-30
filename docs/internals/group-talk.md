@@ -18,8 +18,8 @@ conversation are many and the ones that go wrong are the ones nobody remembered 
 (`ConversationScrollRegistryTest`). It declines with `preserveScroll` rather than undoing the move on
 the next frame, which would show a frame at the top of the history first: under `preserveScroll`
 Inertia restores `[scroll-region]` elements rather than the document. A conversation's own box is one
-([modern-frame.md](modern-frame.md)), so that going back finds its place, and the mark is taken off it for
-the visit that opens a conversation: Inertia would otherwise set the box to where the one before it stood.
+([modern-frame.md](modern-frame.md)), so that going back finds its place, and it lets itself be placed then
+only: Inertia would otherwise set it to where the conversation before it stood.
 
 ## The Classic screen
 
@@ -81,6 +81,24 @@ The generation moves only when a read is applied, so it cannot order the reads t
 A second count does: the last intent wins, and a send retires an outstanding jump, because writing puts
 the reader at the live end, which a page fetched for an abandoned jump must not undo.
 
+### A long way back
+
+Every message loaded stays in the document, so that a search in the page, a screen reader and a selection reach it.
+What a thousand of them cost is kept down in two ways:
+
+- The list is cut into stretches of about 20 ([`stretches.ts`](../../resources/js/lib/chat/stretches.ts)), and only
+  the ones in which something changed are rendered again. So a stretch takes from the page what is its own, and
+  nothing built anew in each render.
+- A stretch further than one screen from what is seen rests
+  ([`chat-list.tsx`](../../resources/js/components/chat-list.tsx)): the browser does not draw it
+  (`content-visibility`), and its rows go without their action bar, which is most of their elements. It is given
+  the height it had when it was last drawn, so a stretch is drawn once before it rests, once more when its content
+  changes, and all of them when the width does. The last one never rests, since Shift+Tab from the composer
+  goes to the buttons of its rows.
+
+Asking for the place of anything inside a stretch at rest makes the browser lay that stretch out. Code that runs as the
+page scrolls or as the reader writes asks after the stretches (`data-chat-part`) first, then after the rows of one.
+
 ### Sent once
 
 An answer can be lost after the message was written, and the page then cannot tell. The composer keeps
@@ -111,6 +129,22 @@ A topic keeps the first and the last message it was made from (`talk_from_id`, `
 last message names the topic. The links are written in the topic's own transaction, group before messages ("One lock order"),
 and a renamed or deleted topic bumps that message for the open screens. A message of another group is passed over. A diary leaves no trace in the talk, since its title
 may be private.
+
+## Read later
+
+A reader puts a message aside from its sheet or its bar, and finds it again under "Read later" beside the lists of groups
+([`SavedMessages`](../../app/Features/GroupTalk/SavedMessages.php)). It is the reader's own: nobody is notified and no
+answer to anyone else tells of it. Whoever may read a talk may put its messages aside, a member of the group or not.
+
+- The list asks for read access again (`GroupTalkAccess::whereViewable`), so what a group closed to the reader said goes out of
+  the list, and comes back with the access.
+- `saved` goes with each message, read once for a page. Putting one aside bumps no version, being nobody else's
+  news, so another tab of the same reader learns of it when it loads.
+- The list pages by the place of the last row and not by number: taking messages out while reading moves none past the reader.
+- What was pressed is kept outside the page ([`saved-messages.ts`](../../resources/js/lib/saved-messages.ts)): Back restores
+  a talk with the messages it was first sent, from before the press. The site stamps both a page (`savedAsOf`) and a press (`at`), and a
+  page read after a press goes by what the site says.
+- Classic has neither the action nor the list, as OpenPNE 3 had none, and its address leads to the member's groups.
 
 ## Unread
 
@@ -457,7 +491,7 @@ card arriving late moves ([link-cards.md](link-cards.md#the-conversation-page-is
 ([`TalkReactionVersion`](../../app/Features/GroupTalk/TalkReactionVersion.php)), not a timestamp; the
 `UPDATE` on the group row makes it unique and monotonic within the group. The names say reactions, which
 came first; they stay because a tab opened before an update goes on asking with them. The `reactions` unit does not govern
-the version, since an edit, a card and [an entry in the calendar](group-calendar.md#from-a-talk-message) need it with
+the version, since an edit, a card, [an entry in the calendar](group-calendar.md#from-a-talk-message) and [a to-do](group-todo.md#from-a-talk-message) need it with
 reactions off.
 
 `GET .../talk/messages` takes an optional `reactionsAfter`. A request without the parameter is
@@ -477,10 +511,21 @@ serialization point. A single-connection test cannot show the order;
 [`TalkReactionLockOrderTest`](../../tests/Feature/GroupTalk/TalkReactionLockOrderTest.php) shows it on
 MySQL and MariaDB.
 
-## The row's action bar
+## The composer's buttons
+
+What goes with a message (a file, a poll) is in the ＋ menu before the field, by name, and a new thing of that kind is
+an item there, not a button beside it. Where a file is all there is, as in a direct message, the file button stands in its
+place. Stickers are sent on their own and often, so their button stands in the field. Send is drawn only while
+there is something to send or what was written is on its way, and the field has its room meanwhile
+([`chat-composer.tsx`](../../resources/js/components/compose/chat-composer.tsx)).
+
+## The row's actions
+
+What a message can be made into (read later, a calendar entry, a to-do, a topic or a diary) stands together in the
+sheet, under "Keep this message", and a new one goes there. On the bar it goes into the kebab.
 
 The bar ([reactions.md](reactions.md#the-row)) is taller than a one-line follow-up row and overhangs it,
-so the row's `z-10` states match the bar's revealing ones, `data-ack` included: without the lift the next
+so the row's `z-10` states match the bar's revealing ones: without the lift the next
 row paints over the overhang and takes its hits. Nothing may reintroduce a row-height floor; the spacing
 between turns is the list's. On the first row with no older history the card's clip shaves 4px off the
 bar's top at every width, accepted over giving the first row a different geometry.
