@@ -40,7 +40,20 @@ final class SafeHttpFetcher
         private readonly int $requestTimeout,
         private readonly int $fetchTimeout,
         private readonly int $maxRedirects,
+        /** Whether a host that has used up its time is passed over (WaitAllowance::holdsUpMails()). */
+        private readonly bool $restsSlowHosts,
+        private readonly bool $operatorAddress = false,
     ) {}
+
+    /**
+     * For an address whoever runs the server wrote into its settings, or that the identity provider they named there gives:
+     * it may be inside their own network and on any port, by https alone and followed nowhere else. Never for a member's
+     * (OutboundEgressBoundaryTest names the callers).
+     */
+    public function toOperatorAddress(): self
+    {
+        return clone($this, ['operatorAddress' => true, 'maxRedirects' => 0, 'restsSlowHosts' => false]);
+    }
 
     /**
      * GET $url, following redirects under the guard, and read at most $maxBytes of decoded body.
@@ -57,8 +70,19 @@ final class SafeHttpFetcher
         $current = $url;
 
         for ($hop = 0; $hop <= $this->maxRedirects; $hop++) {
-            $target = $this->validate($current);
-            [$response, $capped] = $this->send($target, $maxBytes, $deadline);
+            // At every hop and for every picture: the slow host is not always the one the member's URL names.
+            $allowance = WaitAllowance::linkCardsOf($current);
+            if ($this->restsSlowHosts && $allowance->isSpent()) {
+                throw OutboundException::resting('Host of ['.self::describe($current).'] has used up its time.', $allowance->secondsUntilRenewed());
+            }
+
+            $begun = microtime(true);
+            try {
+                $target = $this->validate($current);
+                [$response, $capped] = $this->send($target, $maxBytes, $deadline);
+            } finally {
+                $allowance->spendIfSlow(microtime(true) - $begun);
+            }
 
             $location = $this->redirectTarget($response, $target);
 
@@ -176,7 +200,11 @@ final class SafeHttpFetcher
 
         $port = $parts['port'] ?? ($scheme === 'https' ? 443 : 80);
 
-        if (! in_array($port, self::ALLOWED_PORTS, true)) {
+        if ($this->operatorAddress && $scheme !== 'https') {
+            throw OutboundException::blocked('Refused to ask without https.');
+        }
+
+        if (! $this->operatorAddress && ! in_array($port, self::ALLOWED_PORTS, true)) {
             throw OutboundException::blocked("Refused port [{$port}].");
         }
 
@@ -265,7 +293,7 @@ final class SafeHttpFetcher
         $literal = @inet_pton($host);
 
         if ($literal !== false) {
-            if (! $this->guard->isGlobal($host)) {
+            if (! $this->operatorAddress && ! $this->guard->isGlobal($host)) {
                 throw OutboundException::blocked("Refused address [{$host}].");
             }
 
@@ -283,7 +311,7 @@ final class SafeHttpFetcher
         }
 
         foreach ($addresses as $address) {
-            if (! $this->guard->isGlobal($address)) {
+            if (! $this->operatorAddress && ! $this->guard->isGlobal($address)) {
                 throw OutboundException::blocked("Host [{$host}] resolves to the non-global address [{$address}].");
             }
         }

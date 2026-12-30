@@ -4,7 +4,9 @@ namespace App\Http\Middleware;
 
 use App\Admin\AdminApp;
 use App\Admin\Look\LookScreen;
+use App\Auth\External\ExternalSignInOnly;
 use App\Auth\MemberSessions;
+use App\Auth\ProxySignIn\ProxySignIn;
 use App\Features\GroupTalk\Queries\NavTalkRooms;
 use App\Features\Home\UnreadCounts;
 use App\Features\PasswordHelp\PasswordHelp;
@@ -29,12 +31,14 @@ use App\Support\Feature;
 use App\Support\GroupTags;
 use App\Support\LayoutHooks;
 use App\Support\ModernMenu;
+use App\Support\PushDelivery;
 use App\Support\ReadOnlySite;
 use App\Support\SnsSettingKey;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Inertia\Inertia;
 use Inertia\Middleware;
 use Inertia\Support\Header;
 use Inertia\Support\RequestAttribute;
@@ -49,6 +53,11 @@ class HandleInertiaRequests extends Middleware
 
     public function handle(Request $request, Closure $next): Response
     {
+        // The browser keeps each page's props in its history; the login screen drops the key they are encrypted with.
+        // Over plain HTTP the browser has no encryption, and Inertia would fail at every visit. A browser sends
+        // Sec-Fetch-* only where it has, which tells it behind a proxy the site does not name too.
+        Inertia::encryptHistory($request->isSecure() || $request->hasHeader('Sec-Fetch-Site'));
+
         $response = ClassicOnlyHandoff::for($request) ?? parent::handle($request, $next);
 
         // Again after the parent, which sets it before it swaps in the empty answer of a changed asset version or of a
@@ -114,6 +123,7 @@ class HandleInertiaRequests extends Middleware
             return [
                 ...parent::share($request),
                 'name' => fn () => sns_name(),
+                'pageMember' => $request->user('member')?->id,
                 'panelName' => fn () => sns_name().' '.__('Admin panel'),
                 'navigation' => fn () => AdminApp::navigation(),
                 'flash' => [
@@ -121,6 +131,7 @@ class HandleInertiaRequests extends Middleware
                     'error' => fn () => $request->session()->get('error'),
                 ],
                 'readOnly' => fn () => ReadOnlySite::declared(),
+                'externalOnly' => fn () => ExternalSignInOnly::inForce(),
                 'locale' => $locale,
                 'timezone' => config('app.timezone'),
                 'imageUpload' => fn () => ImageUploadPolicy::shared(),
@@ -134,6 +145,8 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => fn () => sns_name(),
+            // Who the page is drawn for, which the client names in what it writes (RefusePageOfAnotherMember).
+            'pageMember' => $user?->id,
             'auth' => fn () => [
                 'user' => $user ? [
                     'id' => $user->id,
@@ -151,6 +164,8 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'readOnly' => fn () => ReadOnlySite::declared(),
+            'externalOnly' => fn () => ExternalSignInOnly::inForce(),
+            'passwordRecovery' => fn () => $user === null ? null : ProxySignIn::passwordRecoveryUrl($request),
             'passwordHelpNotice' => fn () => $user === null ? null : PasswordHelpers::notice($user),
             // On the first page alone, as it stays until they do something.
             'passwordUnprepared' => fn () => $user !== null && $request->routeIs('home') && PasswordHelp::unprepared($user),
@@ -211,7 +226,7 @@ class HandleInertiaRequests extends Middleware
             // Null for a guest or a site without a VAPID keypair; the UI hides push on null, so nothing
             // else re-derives availability.
             'push' => fn () => $user !== null && WebPushConfig::configured()
-                ? ['vapidPublicKey' => (string) config('webpush.vapid.public_key'), 'login' => MemberSessions::currentKey($request->session())]
+                ? ['vapidPublicKey' => (string) config('webpush.vapid.public_key'), 'login' => MemberSessions::currentKey($request->session()), 'paused' => $user->pushDelivery() === PushDelivery::Disabled]
                 : null,
             // Without a square logo the mark is a color badge with the site's initial; without a wide one, the mark and the site name.
             'snsLogo' => fn () => [

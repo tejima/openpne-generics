@@ -6,7 +6,9 @@ use App\Features\Group\GroupMembership;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Models\Group;
+use App\Models\GroupMember;
 use App\Models\Member;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Posting follows membership. priv8: a group whose `topic_post_authority` is admins-only takes chat
@@ -24,6 +26,18 @@ class GroupTalkAccess
         }
 
         return true;
+    }
+
+    /**
+     * The groups `canView` lets the member read, for a list over many of them.
+     *
+     * @param  Builder<Group>  $groups
+     */
+    public static function whereViewable(Builder $groups, Member $member): void
+    {
+        $groups->where(fn (Builder $either) => $either
+            ->where('topic_read_access', '!=', TopicReadAccess::MembersOnly)
+            ->orWhereIn('groups.id', GroupMember::query()->where('member_id', $member->getKey())->select('group_id')));
     }
 
     public static function canPost(Group $group, Member $member): bool

@@ -6,8 +6,8 @@ namespace App\Mcp\Tools;
 
 use App\Features\Group\GroupPlace;
 use App\Features\GroupTopic\Actions\CreateTopic;
-use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\Exceptions\GroupTopicActionException;
+use App\Features\GroupTopic\TopicInput;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
 use App\Mcp\Attributes\Writes;
@@ -23,7 +23,6 @@ use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\QueryException;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -33,7 +32,7 @@ use Laravel\Mcp\Server\Attributes\Title;
 
 #[Name('post-topic')]
 #[Title('Start a topic')]
-#[Description('Start a topic on the board of a group you belong to, as you. The group\'s members are notified. Some groups let only their administrator start one. A stretch of the group\'s talk can be kept this way: write it up and name its first and last message, and the topic and the talk then link to each other. Keep what others said in talk to a topic of the same group, whose readers are the same.')]
+#[Description('Start a topic on the board of a group you belong to, as you. The group\'s members are notified. Some groups let only their administrator start one. A stretch of the group\'s talk can be kept this way: write it up, in the same group, and name its first and last message.')]
 #[Writes]
 #[WritesOnce]
 #[Spends(MemberBudget::Posting)]
@@ -54,6 +53,7 @@ class PostTopicTool extends GroupTopicTool
 
         self::refuseImages($request);
 
+        $rules = TopicInput::rules();
         /** @var array{group_id: int, title: string, body: string, format?: string, first_talk_message_id?: int, last_talk_message_id?: int} $validated */
         $validated = Validator::make(
             [
@@ -64,9 +64,9 @@ class PostTopicTool extends GroupTopicTool
             ],
             [
                 'group_id' => ['required', 'integer', 'min:1'],
-                'title' => ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
-                'body' => ['required', 'string', new MaxBytes(self::BODY_MAX_BYTES)],
-                'format' => ['string', Rule::in([BodyFormat::Plain->value, BodyFormat::Markdown->value])],
+                'title' => $rules['name'],
+                'body' => $rules['body'],
+                'format' => $rules['format'],
                 'first_talk_message_id' => ['integer', 'min:1', 'required_with:last_talk_message_id'],
                 'last_talk_message_id' => ['integer', 'min:1', 'required_with:first_talk_message_id'],
             ],
@@ -79,12 +79,10 @@ class PostTopicTool extends GroupTopicTool
         }
 
         try {
-            $topic = $group === null ? null : $create($member, $group, new GroupTopicFormData(
-                name: $validated['title'],
-                body: $validated['body'],
-                format: isset($validated['format']) ? BodyFormat::from($validated['format']) : null,
-                talkFromId: $talk['first_talk_message_id'] ?? null,
-                talkToId: $talk['last_talk_message_id'] ?? null,
+            $topic = $group === null ? null : $create($member, $group, TopicInput::data(
+                ['name' => $validated['title'], ...$validated],
+                $talk['first_talk_message_id'] ?? null,
+                $talk['last_talk_message_id'] ?? null,
             ));
         } catch (GroupTopicActionException|QueryException $e) {
             // The group may go between the check and the write, which its foreign key then refuses.
@@ -112,7 +110,7 @@ class PostTopicTool extends GroupTopicTool
     /** @return array<string, int> */
     public function limits(): array
     {
-        return ['Bytes in the title' => self::BODY_MAX_BYTES, 'Bytes in the body' => self::BODY_MAX_BYTES];
+        return ['Bytes in the title' => MaxBytes::TEXT_COLUMN, 'Bytes in the body' => MaxBytes::TEXT_COLUMN];
     }
 
     /**
@@ -130,10 +128,10 @@ class PostTopicTool extends GroupTopicTool
             'group_id' => $schema->integer()->min(1)->required()->description('The group, as list-topics or list-talk-rooms reports it in groupId.'),
             'title' => $schema->string()->required()->description('The title of the topic.'),
             'body' => $schema->string()->required()->description('What it opens with.'),
-            'format' => $schema->string()->enum([BodyFormat::Plain->value, BodyFormat::Markdown->value])->default(BodyFormat::Plain->value)
+            'format' => $schema->string()->enum(BodyFormat::AUTHORABLE)->default(BodyFormat::Plain->value)
                 ->description('How the body is read: plain leaves it as typed, markdown renders it.'),
-            'first_talk_message_id' => $schema->integer()->min(1)->description('The first message of the talk it was made from, by its id in read-talk-messages; the topic links to it. Goes with last_talk_message_id. Only while the site has talk.'),
-            'last_talk_message_id' => $schema->integer()->min(1)->description('The last one, which then names the topic; the same id for a single message.'),
+            'first_talk_message_id' => $schema->integer()->min(1)->description('The first message of the talk it was made from, by its id in read-talk-messages. Goes with last_talk_message_id.'),
+            'last_talk_message_id' => $schema->integer()->min(1)->description('The last one; the same id for a single message.'),
         ];
     }
 

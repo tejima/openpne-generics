@@ -4,6 +4,7 @@ namespace App\Features\Member\Actions;
 
 use App\Auth\PasswordAuthority;
 use App\Auth\PasswordResetLinkUnusable;
+use App\Auth\Reauth\ExternalProof;
 use App\Auth\Reauth\ReauthGrantRefused;
 use App\Auth\Reauth\ReauthGrants;
 use App\Auth\Reauth\ReauthPurpose;
@@ -17,6 +18,7 @@ use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 
 /**
  * The caller mails and logs once this returns. A member changing it while signed in passes the
@@ -49,8 +51,12 @@ class ChangeMemberPassword
                 // Claimed on the old hash, which the grant's factors were taken from.
                 ReauthGrants::claim($authority, $locked, ReauthPurpose::PasswordChange, null, $grant);
             }
+            // A first one is set by who has just signed in with the account, which stays then.
+            $account = $authority instanceof Session && blank($locked->getAuthPassword()) ? ExternalProof::lastAccount($authority) : null;
             $locked->forceFill(['password' => $hash])->save();
-            PasswordHelpers::settle($locked, $authority);
+            PasswordHelpers::settle($locked, $authority, keepAccount: $account);
+            // A link asked for before the change would set yet another password.
+            Password::broker(config('fortify.passwords'))->deleteToken($locked);
 
             SessionRevocation::revokeMember($locked, $keep);
 

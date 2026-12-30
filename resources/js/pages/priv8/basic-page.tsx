@@ -11,6 +11,7 @@ import {
     Hash,
     History,
     Library,
+    ListTodo,
     Images,
     LogIn,
     Mail,
@@ -37,6 +38,7 @@ import type { PageProps, PersonTile } from '@/types';
 import { FormCard } from '@/components/priv8-form-link-card';
 import { MapPlacesBody, mapPlacesMore, type MapPlaces } from '@/components/priv8-map-places';
 import { PageThings } from '@/components/priv8-page-things';
+import { TodoSection, type TodosAhead } from '@/pages/group/todo/section';
 import type { FormCardData } from '@/lib/priv8-form-links';
 import type { KitCard } from '@/lib/priv8-kit';
 
@@ -428,6 +430,7 @@ interface GroupPageProps extends PageProps {
     categoryGroups: (Tile & { memberCount: number })[];
     recentTopics: unknown[] | null;
     recentEvents: unknown[] | null;
+    todos: TodosAhead | null;
     canViewTalk: boolean;
     talkUnread: number;
     recentPhotos: HomePhoto[];
@@ -492,6 +495,8 @@ export function GroupBasicPage() {
                     <PageThings things={x.things} groupId={group.id} />
                 </Section>
             )}
+            {/* 上流の ToDo。残っているものがあるときだけ出る。無いときは下のアクションから開く */}
+            {p.todos !== null && <TodoSection groupId={group.id} {...p.todos} />}
             <Photos photos={p.recentPhotos} />
             {x.mapPlaces && (
                 <Section title="マップの上の場所" more={mapPlacesMore(x.mapPlaces)}>
@@ -518,6 +523,7 @@ export function GroupBasicPage() {
                             x.stockPage && { icon: Library, title: 'Stock', note: x.stockPage.exists ? 'グループのページ' : 'グループのページを書く', href: x.stockPage.url },
                             p.recentTopics !== null && { icon: Pin, title: 'トピック', note: '話題ごとに話す', href: `/groups/${group.id}/topics` },
                             p.recentEvents !== null && { icon: CalendarDays, title: 'イベント', note: '予定を見る', href: `/groups/${group.id}/events` },
+                            p.todos !== null && { icon: ListTodo, title: 'ToDo', note: '分担して片付ける', href: `/groups/${group.id}/todo` },
                             { icon: Users, title: 'メンバー', note: `一覧を見る ${group.memberCount}`, href: `/groups/${group.id}/members` },
                             p.canJoin && { icon: LogIn, title: group.registerPolicy === 'approval' ? '参加を申し込む' : '参加する', note: 'このグループに入る', onClick: () => router.post(`/groups/${group.id}/join`), tone: p.canViewTalk ? undefined : 'main' },
                         ],

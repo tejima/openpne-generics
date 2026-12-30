@@ -10,6 +10,7 @@ use App\Features\GroupCalendar\Queries\CalendarItems;
 use App\Features\GroupEvent\Queries\RecentGroupEvents;
 use App\Features\GroupTalk\Queries\LatestGroupMessage;
 use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
+use App\Features\GroupTodo\Queries\ReadTodos;
 use App\Features\GroupTopic\Queries\RecentGroupTopics;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Priv8GroupFlags\GroupFlags;
@@ -35,9 +36,9 @@ class Priv8GroupController extends GroupController
      * イベントはイベント用のグループのものだけ（App\Features\Priv8SiteEvents）。ほかのグループの画面には
      * イベントの欄・入口を出さない。
      */
-    public function show(Request $request, int $group, ShowGroup $query, RecentGroupTopics $recentTopics, RecentGroupEvents $recentEvents, LatestGroupMessage $latestMessage, TalkUnreadSnapshot $talkUnread, ConsumeNotificationRows $feedRows, CalendarItems $calendar): View|InertiaResponse
+    public function show(Request $request, int $group, ShowGroup $query, RecentGroupTopics $recentTopics, RecentGroupEvents $recentEvents, LatestGroupMessage $latestMessage, TalkUnreadSnapshot $talkUnread, ConsumeNotificationRows $feedRows, CalendarItems $calendar, ReadTodos $todos): View|InertiaResponse
     {
-        $response = parent::show($request, $group, $query, $recentTopics, $recentEvents, $latestMessage, $talkUnread, $feedRows, $calendar);
+        $response = parent::show($request, $group, $query, $recentTopics, $recentEvents, $latestMessage, $talkUnread, $feedRows, $calendar, $todos);
         if ($response instanceof InertiaResponse && ! SiteEvents::allows($group)) {
             $response->with('recentEvents', null)->with('canPostEvent', false);
         }

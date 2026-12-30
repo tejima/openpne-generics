@@ -36,7 +36,8 @@ one of the colors of [`ReactionColor`](../../app/Features/Reactions/ReactionColo
   switched off first, and the row goes after what was given, so a deletion that breaks off can be asked
   for again; `AddReaction` refuses a token whose row is gone, and a second sweep takes what came before
   that. Deleting its file, as the Files list can, goes the same way through the file's observer. An open
-  talk room draws the chip until it is reloaded. An emoji's row cannot be deleted.
+  talk room draws the chip until it is reloaded. An emoji's row cannot be
+  deleted: `DeleteSiteReaction` does nothing with one, without an error.
 - **A picture is a public File**, since a web-public diary shows its chips to guests, and is drawn from
   its 120-pixel variant, which is still for an animated upload.
 
@@ -104,9 +105,10 @@ when a dialog is opened or a chip's tip has stayed open a moment. That read
 ([`Reactors`](../../app/Features/Reactions/Queries/Reactors.php)) carries an exact count and a capped
 list of names, the viewer's friends first so the cap keeps them; past the cap the dialog has the
 number and no more, since the list is read by a person. The one read with the page is a Classic
-row's line of up to five friends who reacted
+row's line of up to five friends who reacted, the latest first
 ([`FriendReactors`](../../app/Features/Reactions/Queries/FriendReactors.php)), one grouped query per
-content type over the same rows as the chips. The names are offered only to a reader the reactor route admits.
+content type over the same rows as the chips. An AI account gets no such line, nor does anyone while the
+friend unit is off; `Reactors` then puts nobody first. The names are offered only to a reader the reactor route admits.
 
 ## The row
 
@@ -118,6 +120,12 @@ primary pointer is a finger, a long press raises the row's sheet
 ([`components/row/row-sheet.tsx`](../../resources/js/components/row/row-sheet.tsx)). A detail item's
 actions sit behind a kebab ([`components/row/row-menu.tsx`](../../resources/js/components/row/row-menu.tsx)).
 
+The sheet has the reactions, a block of what is done with the words, a block of what a talk message is made into, and
+a last line for the row itself: editing it, who reacted, deleting it. A tile has room for a word or two, and its
+accessible name is the whole phrase. A new action goes into the block it belongs to
+([group-talk.md](group-talk.md#the-rows-actions) says how for talk). The bar has a few reactions, the button for the
+others and the reply; talk, which has more to offer, keeps the rest by name in the same kebab at the bar's end.
+
 The sheet rises over the lower part of the screen, where the pressed row may well be, so it names
 the row it acts on and the pressed row is tinted while it is open; the page above it is dimmed
 lightly and not blurred, unlike the header's menu sheet, so a row left in view is also found by
@@ -125,10 +133,13 @@ where it sits. Select text caps the body at 40vh so the copy item under it stays
 unit test cannot see that height, so no test pins it.
 
 Where a cursor can point, the bar is revealed by `:hover` and `:focus-visible` (and held out while
-a control of its own is expanded or acknowledging), never `:focus-within`, since a click leaves
-focus on what was clicked and would keep the bar out over a row nobody is on. It covers the end of the
+a control of its own is expanded), never `:focus-within`, since a click leaves
+focus on what was clicked and would keep the bar out over a row nobody is on. Nor does the focus a menu gives
+back after a press ([`lib/by-pointer.ts`](../../resources/js/lib/by-pointer.ts)). It covers the end of the
 row's first line, so a link there, or a control marked `data-under-bar`, keeps it away while the
-keyboard stands on that and no pointer is on the row; the next Tab into the bar brings it. Where there is no
+keyboard stands on that and no pointer is on the row; the next Tab into the bar brings it. The bar is a
+toolbar of one Tab stop, with the arrow keys inside it, and the few emoji at its head are for a mouse alone:
+the button after them offers the same, and a screen reader would read them out on every row. Where there is no
 cursor its controls are `sr-only` rather than hidden: a screen reader on a touch screen cannot hold
 a press, and these buttons are that reader's only way to what the sheet offers. `pointer-events` is
 what keeps an invisible control from answering a finger on a hybrid machine; nothing in the coarse

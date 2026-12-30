@@ -67,9 +67,9 @@ export class SendFailed extends Error {
         super('send failed');
     }
 
-    /** Sending again cannot work until the member has signed in. */
+    /** Sending again from this page cannot work: its login has ended, or another member has signed in since (409). */
     get loginEnded(): boolean {
-        return this.status === 401 || this.status === 419;
+        return this.status === 401 || this.status === 419 || this.status === 409;
     }
 }
 
@@ -84,6 +84,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
     const [loadingNewer, setLoadingNewer] = useState(false);
     // False from a restore out of the browser's history until a poll has brought what the page held when it was left.
     const [caughtUp, setCaughtUp] = useState(true);
+    const [sent, setSent] = useState(0);
 
     // Reading state in the interval would capture the value the tick was created with.
     const stateRef = useRef(state);
@@ -446,6 +447,7 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
 
             const message = response.status === 204 ? null : ((await response.json()) as M);
             settled();
+            setSent((count) => count + 1);
             if (message === null) {
                 return null;
             }
@@ -540,6 +542,8 @@ export function useChatStream<M extends ChatStreamRow>(endpoints: ChatStreamEndp
         // the polls and merges around it.
         generation: state.generation,
         caughtUp,
+        /** How many messages went out from this page; the reader's rows from another tab or device are not among them. */
+        sent,
         loadingOlder,
         loadingNewer,
         loadOlder,

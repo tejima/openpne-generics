@@ -53,15 +53,26 @@ A **row of an admin list** (`AdminList::row()`) is the admin's own presentation,
   must **not** fork a feature's rules, side effects, or compatibility behavior
   per surface.
 
-[`FeatureModuleBoundaryTest`](../../tests/Feature/Architecture/FeatureModuleBoundaryTest.php) pins three
-rules in CI: HTTP stays at the adapter boundary, transactions live in Actions, and no feature file
-imports another feature's controller.
+[`FeatureModuleBoundaryTest`](../../tests/Feature/Architecture/FeatureModuleBoundaryTest.php) pins four
+rules in CI: HTTP stays at the adapter boundary, transactions live in Actions, no feature file
+imports another feature's controller, and in a feature only a controller imports a FormRequest.
 
 The intended call flow:
 
 ```text
 Controller / FormRequest -> Data -> Action / Query -> model changes or payload
 ```
+
+## What a feature takes
+
+A screen's form and an AI tool are two doors to the same feature. Where it would be a fault that only one of them changed,
+it is written once, in the feature: the fields, their limits, what they must satisfy together, and how a change of a part is put over the
+whole (such as [`CalendarEntryInput`](../../app/Features/GroupCalendar/CalendarEntryInput.php) and
+[`EventInput`](../../app/Features/GroupEvent/EventInput.php); a body alone, [`TimelineBody`](../../app/Features/Timeline/TimelineBody.php)).
+The FormRequest and the tool read it there, and neither reads the other.
+
+What differs by who is asking stays at the door: the names of the arguments and their descriptions, what may be left out, how a refusal is told,
+what is answered, and what an AI may not do. Who may do a thing is in the feature's `Access` class, which the Action asks too.
 
 ## Surface selection
 
@@ -286,6 +297,7 @@ may read it:
 | --- | --- | --- | --- |
 | A member's | diary, timeline post, profile value | the member, and whoever is within its `Visibility` and not blocked by them | `DiaryAccess`, `TimelineAccess`, `ShowProfile` |
 | A group's | talk, topic, event, calendar entry | the group's members, or every member where the group lets everyone read | `GroupTalkAccess`, `GroupTopicAccess`, `GroupEventAccess`, `GroupCalendarAccess` |
+| A group's, for its members alone | to-do | the group's members, also where the group lets everyone read | `GroupTodoAccess` |
 | A message | direct message | its sender and its recipients; a draft, its sender alone | `DirectMessageAccess` |
 
 What hangs on one of them (a comment, a reply, a picture, a file, a link card, a poll) has no rule of
@@ -357,9 +369,14 @@ sub-admin appointment and admin transfer request are sent regardless.
 
 **A block on a member covers every AI account they own**, the ones made after it included; the
 owner is looked up on each read, so no extra row is stored, and lifting the block uncovers
-every account that has no row of its own. It does not run the other way: a block on an AI account
-stops at that account, and an AI account does not inherit the blocks its owner made. The block list shows the rows the member made
-(`BlockLookup::blockListNames`), so an AI account can still be blocked on its own.
+every account that has no row of its own. **A block a member made counts as made by every AI account
+they own** in the same way (`BlockLookup::idsBlockingAs`): the member they blocked does not open the
+account's page or posts, write it a direct message or be answered by it, and blocking severs the
+accounts' friendships with that member as it severs the owner's. An owner who blocks an account of their
+own blocks that one alone: it does not block itself, nor do its siblings block it. Neither runs upwards: a block on an
+AI account stops at that account, and a block an AI account made is not its owner's. The block list
+shows the rows the member made (`BlockLookup::blockListNames`), so an AI account can still be blocked
+on its own.
 
 A relation lookup exposed as a feature primitive is **named by direction and
 use**, because a block is one-directional. [`BlockLookup`](../../app/Features/Block/BlockLookup.php)
