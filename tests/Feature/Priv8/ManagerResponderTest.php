@@ -36,6 +36,28 @@ class ManagerResponderTest extends TestCase
         $this->assertStringNotContainsString('Cloudflare のトンネル', $second);
     }
 
+    public function test_marks_that_would_show_as_they_are_are_taken_off_the_reply(): void
+    {
+        $answer = (string) json_encode(['reply' => '**設定**で `English` を選びます']);
+
+        $this->assertSame('設定で English を選びます', $this->responder('final', (string) json_encode(['answer' => $answer]))->output());
+    }
+
+    public function test_a_reply_does_not_say_done_when_nothing_was_done(): void
+    {
+        $answer = fn (string $reply, array $groups = []): string => (string) json_encode(['reply' => $reply, 'settings' => [], 'groups' => $groups]);
+        $readable = fn (string $a): bool => $this->responder('readable', $a)->successful();
+
+        $this->assertFalse($readable($answer('ページを作っておきました。')));
+        $this->assertTrue($readable($answer('ページを作っておきました。', [['op' => 'make', 'kind' => 'stock']])));
+        $this->assertTrue($readable($answer('ページを作りましょうか？')));
+
+        // もう一度考えさせても同じなら、できていないと書き足して出す
+        $actions = $this->responder('actions', (string) json_encode(['context' => $this->context(), 'answer' => $answer('ページを作っておきました。')]))->output();
+        $said = implode('', array_map(fn (string $x): string => (string) base64_decode($x), preg_split('/\s+/', $actions) ?: []));
+        $this->assertStringContainsString('まだ何もできていません', $said);
+    }
+
     public function test_a_secret_room_is_offered_only_where_nobody_else_reads(): void
     {
         $here = ['secret_rooms' => true, 'private' => true, 'owner_room' => 'http://localhost/groups/5'];

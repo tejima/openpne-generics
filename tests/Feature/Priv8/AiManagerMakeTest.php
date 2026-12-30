@@ -108,6 +108,12 @@ class AiManagerMakeTest extends TestCase
         $this->assertStringContainsString('SNS の参加者だけ', $page['message']);
         $source = StockPage::query()->where('title', '寄付の使いみち')->sole()->content;
         $this->assertSame("去年の実績です。\n\n=== 去年 ===\n* 修理：'''412,300 円'''", $source);
+        // 題と少し違う見出しが 1 つだけでも、畳まれて白紙に見えないように。見出しが並ぶページはそのまま
+        $source = fn (string $title): string => StockPage::query()->where('title', $title)->sole()->content;
+        $this->make('stock', ['title' => '使いみち', 'content' => "== 2026年度 使いみち ==\n\n* 修理\n\n=== 内訳 ===\n* 部品"]);
+        $this->make('stock', ['title' => '歩み', 'content' => "== 始まり ==\n5 人\n\n== いま ==\n23 基"]);
+        $this->assertSame("'''2026年度 使いみち'''\n\n* 修理\n\n=== 内訳 ===\n* 部品", $source('使いみち'));
+        $this->assertStringStartsWith('== 始まり ==', $source('歩み'));
 
         $this->make('topic', ['title' => '公開しました', 'content' => "**ご報告**\n[[寄付の使いみち]] と [[無いページ]]"], group: 'お知らせ');
         $this->assertSame("ご報告\n寄付の使いみち\n".url('/stock/'.rawurlencode('寄付の使いみち')).' と 無いページ', GroupTopic::query()->sole()->body);

@@ -4,7 +4,7 @@
  * openpne-ai watch の手伝い。コンテナの中で動く。
  *
  *   php responder.php prompt   標準入力の文脈（JSON）から、AI（claude か codex）に渡す依頼文を作る
- *   php responder.php readable 標準入力の AI の答えが、読める形（JSON）かを確かめる（読めなければ 1 で終わる）
+ *   php responder.php readable 標準入力の AI の答えが、読める形（JSON）で、していないことを「しておきました」と書いていないかを確かめる（だめなら 1 で終わる）
  *   php responder.php actions  標準入力の {"context":…,"answer":"…"} から、行う操作を1行ずつ出す
  *                              （"group\t<base64 の JSON>" / "setting\t<キー>\t<base64 の値>" / "reply\t<base64 の本文>" /
  *                              "notify\t<base64 の本文>" / "invited"。グループの操作は返事より先に出す）
@@ -33,7 +33,8 @@ $input = (string) stream_get_contents(STDIN);
 $in = json_decode($input, true) ?: [];
 
 if ($mode === 'readable') {
-    exit(answerJson($input) === null ? 1 : 0);
+    $a = answerJson($input);
+    exit($a === null || hollow($a) ? 1 : 0);
 } elseif ($mode === 'prompt') {
     echo prompt($in);
 } elseif ($mode === 'actions') {
@@ -88,17 +89,29 @@ if ($mode === 'readable') {
     exit(1);
 }
 
-/** AI の答えの中の JSON。読めなければ null。返事の改行が文字の「\n」のまま来たら、改行に直す */
+/** AI の答えの中の JSON。読めなければ null。返事の改行が文字の「\n」のまま来たら改行に直し、画面にそのまま出る Markdown の印（** と `）は外す */
 function answerJson(string $answer): ?array
 {
     if (! preg_match('/\{.*\}/s', $answer, $m) || ! is_array($a = json_decode($m[0], true))) {
         return null;
     }
     if (is_string($a['reply'] ?? null)) {
-        $a['reply'] = str_replace('\n', "\n", $a['reply']);
+        $a['reply'] = str_replace(['\n', '**', '`'], ["\n", '', ''], $a['reply']);
     }
 
     return $a;
+}
+
+/** 「作っておきました」と書いたのに、設定もグループの操作も頼んでいない答え。そのまま出すと、オーナーは無いページを探すことになる（2026-12-30 の点検） */
+function hollow(array $a): bool
+{
+    foreach (['settings', 'groups', 'approve', 'decline', 'notify_owner'] as $key) {
+        if (! empty($a[$key])) {
+            return false;
+        }
+    }
+
+    return preg_match('/[てで]おきました|(?:作り|作成し|追加し|変更し|設定し|登録し)ました/u', (string) ($a['reply'] ?? '')) === 1;
 }
 
 /**
@@ -438,6 +451,9 @@ function actions(array $c, string $answer): void
     $a = answerJson($answer);
     if ($a === null) {
         $a = ['reply' => 'ごめんなさい、うまく考えがまとまりませんでした。もう一度書いてもらえますか？', 'settings' => []];
+    }
+    if (hollow($a)) {
+        $a['reply'] .= "\n\nごめんなさい、ここまでに書いたことは、まだ何もできていません。もう一度「作って」と書いてもらえれば、やり直します。";
     }
     $fromOwner = fromOwner($c);
 

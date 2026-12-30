@@ -438,9 +438,10 @@ respond() {
   mkdir -p "$work"
   printf '%s' "$context" | php_in app php "$RESPONDER" prompt > "$work/prompt.txt"
   answer=$(think "$work" prompt.txt answer.txt)
-  # 答えの形が崩れていたら、オーナーに言い直させず、もう一度だけ考えさせる
+  # 答えの形が崩れていたり、していないことを「しておきました」と書いていたら、オーナーに言い直させず、もう一度だけ考えさせる
   if ! printf '%s' "$answer" | php_in app php "$RESPONDER" readable; then
-    log "答えの形が崩れていたので、もう一度考えさせる"
+    log "答えが使えないので、もう一度考えさせる"
+    printf '\n\n前の答えは使えなかった。JSON の形を守る。「しておきました」と書くなら、その操作を必ず settings か groups に入れる。入れないなら、したと書かない。\n' >> "$work/prompt.txt"
     answer=$(think "$work" prompt.txt answer.txt)
   fi
 
