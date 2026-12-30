@@ -87,6 +87,15 @@ class ManagerResponderTest extends TestCase
         $this->assertSame('/invite', route('member.invite', absolute: false));
     }
 
+    /** 2026-12-30 の点検: 英語にできることを案内せず、メールを使わない人も開ける、出ないも分かる、と答えた */
+    public function test_the_manager_knows_languages_rosters_attendance_and_who_a_trial_is_for(): void
+    {
+        $prompt = $this->responder('prompt', (string) json_encode($this->context()))->output();
+        foreach (['『表示と言語』で English', 'メールを使わない人は、お試しの間は開けない', '分かるのは「出る人」だけ', '名簿の部屋を作らない'] as $fact) {
+            $this->assertStringContainsString($fact, $prompt);
+        }
+    }
+
     public function test_news_goes_to_a_topic_and_not_to_the_stock(): void
     {
         $prompt = $this->responder('prompt', (string) json_encode($this->context()))->output();

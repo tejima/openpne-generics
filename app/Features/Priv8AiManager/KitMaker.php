@@ -208,6 +208,7 @@ class KitMaker
             return [OperationResult::UNCHANGED, "Stock のページ「{$title}」がもうあります（書き換えていません）。", url(StockTitle::url($title))];
         }
         $content = is_string($spec['content'] ?? null) ? rtrim(str_replace(["\r\n", "\r"], "\n", $spec['content'])) : '';
+        $content = self::stockText($title, $content);
         if (strlen($content) > 200_000) {
             throw ValidationException::withMessages(['content' => '本文が長すぎます。']);
         }
@@ -217,7 +218,7 @@ class KitMaker
             $this->saveStock->save($member, StockTitle::MAIN_PAGE, "ここから、みんなで書いたページを開けます。\n\n* [[{$title}]]", '管理人が入口を作りました', null);
         }
 
-        return [OperationResult::DONE, "Stock のページ「{$title}」を作りました。", url(StockTitle::url($title))];
+        return [OperationResult::DONE, "Stock のページ「{$title}」を作りました。読めるのは SNS の参加者だけです。ログインしていない人にも見せるには、ページのいちばん下の「外部に公開する」を押します。", url(StockTitle::url($title))];
     }
 
     /**
@@ -261,9 +262,31 @@ class KitMaker
         if ($same !== null) {
             return [OperationResult::UNCHANGED, "「{$group->name}」に、トピック「{$title}」がもうあります。", url('/topics/'.$same->id)];
         }
-        $topic = ($this->createTopic)($member, $group, new GroupTopicFormData($title, $body));
+        $topic = ($this->createTopic)($member, $group, new GroupTopicFormData($title, self::topicText($body)));
 
         return [OperationResult::DONE, "「{$group->name}」に、トピック「{$title}」を書きました。".(Fixed::is($group) ? 'SNS ホームの「お知らせ」に並びます。' : self::seenBy($group)), url('/topics/'.$topic->id)];
+    }
+
+    /**
+     * AI の書きぐせを、Stock の書き方に直す。題と同じ見出しで始まると、スマホでは中身が全部その下に畳まれ、白紙に見える（2026-12-30 の点検）
+     */
+    private static function stockText(string $title, string $content): string
+    {
+        $content = (string) preg_replace('/\A\s*(={1,6})\s*'.preg_quote($title, '/').'\s*\1[ \t]*(\n+|\z)/u', '', $content);
+
+        return (string) preg_replace('/\*\*(?=\S)([^*\n]+?)(?<=\S)\*\*/u', "'''$1'''", $content);
+    }
+
+    /** トピックは飾りの記号がそのまま出るので外し、[[Stock のページ名]] を開けるリンクにする（AI にはアドレスが分からず、行き先のないリンクを書いた） */
+    private static function topicText(string $body): string
+    {
+        $body = (string) preg_replace('/\*\*(?=\S)([^*\n]+?)(?<=\S)\*\*/u', '$1', $body);
+
+        return (string) preg_replace_callback('/\[\[([^\[\]|\n]+)\]\]/u', function (array $m): string {
+            $title = StockTitle::normalize($m[1]);
+
+            return StockPage::query()->where('title', $title)->exists() ? "{$title}\n".url(StockTitle::url($title)) : $m[1];
+        }, $body);
     }
 
     /** グループの中だけのものは、見える人を結果に書く（「全員が答えられます」と、うその返事をさせないため） */

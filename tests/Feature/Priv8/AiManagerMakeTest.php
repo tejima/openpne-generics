@@ -78,6 +78,19 @@ class AiManagerMakeTest extends TestCase
         $this->actingAs($sakura)->get("/topics/{$topic->id}")->assertOk();
     }
 
+    /** 2026-12-30 の点検: Stock のページが白紙に見え、お知らせのリンクは行き先が無かった */
+    public function test_a_page_never_looks_blank_and_a_notice_links_to_it(): void
+    {
+        Artisan::call('priv8:group:create', ['name' => 'お知らせ', '--everyone' => true, '--by' => (string) $this->owner->id, '--actor' => 'ai-manager', '--json' => true]);
+        $page = $this->make('stock', ['title' => '寄付の使いみち', 'content' => "== 寄付の使いみち ==\n\n去年の実績です。\n\n=== 去年 ===\n* 修理：**412,300 円**"]);
+        $this->assertStringContainsString('SNS の参加者だけ', $page['message']);
+        $source = StockPage::query()->where('title', '寄付の使いみち')->sole()->content;
+        $this->assertSame("去年の実績です。\n\n=== 去年 ===\n* 修理：'''412,300 円'''", $source);
+
+        $this->make('topic', ['title' => '公開しました', 'content' => "**ご報告**\n[[寄付の使いみち]] と [[無いページ]]"], group: 'お知らせ');
+        $this->assertSame("ご報告\n寄付の使いみち\n".url('/stock/'.rawurlencode('寄付の使いみち')).' と 無いページ', GroupTopic::query()->sole()->body);
+    }
+
     public function test_a_form_in_a_group_says_who_sees_it_and_a_group_for_everyone_reaches_those_who_come_later(): void
     {
         $sakura = Member::factory()->create(['name' => 'さくら']);
