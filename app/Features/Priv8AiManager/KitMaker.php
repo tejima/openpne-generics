@@ -268,11 +268,16 @@ class KitMaker
     }
 
     /**
-     * AI の書きぐせを、Stock の書き方に直す。題と同じ見出しで始まると、スマホでは中身が全部その下に畳まれ、白紙に見える（2026-12-30 の点検）
+     * AI の書きぐせを、Stock の書き方に直す。スマホでは見出しの下が畳まれるので、全体が 1 つの見出しの下にあると白紙に見える（2026-12-30 の点検）。
+     * 題と同じ見出しは外し、ほかの見出しは、同じ段が続かないなら太字の行にする
      */
     private static function stockText(string $title, string $content): string
     {
         $content = (string) preg_replace('/\A\s*(={1,6})\s*'.preg_quote($title, '/').'\s*\1[ \t]*(\n+|\z)/u', '', $content);
+        if (preg_match('/\A\s*(={1,6})\s*([^=\n]+?)\s*\1[ \t]*(?:\n+|\z)(.*)\z/us', $content, $m) === 1
+            && preg_match('/^={1,'.strlen($m[1]).'}[^=]/mu', $m[3]) !== 1) {
+            $content = "'''{$m[2]}'''\n\n{$m[3]}";
+        }
 
         return (string) preg_replace('/\*\*(?=\S)([^*\n]+?)(?<=\S)\*\*/u', "'''$1'''", $content);
     }
