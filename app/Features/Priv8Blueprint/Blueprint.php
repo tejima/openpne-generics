@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
- * 見取り図（章 day3）: 紹介文から AI が描いた、SNS の形の案。オーナーが、何をする所かの紹介を読みながら、一つずつ選んで作っていく（2026-12-31）。
+ * 見取り図（章 day3）: 紹介文から AI が描いた、SNS の形の案。管理人が心に持っておくもので、オーナーには並べて見せない。管理人室で一つずつ勧める（BlueprintTalk、2026-12-31）。
  *
  * @property int $id
  * @property int $owner_id
@@ -39,10 +39,5 @@ class Blueprint extends Model
     public function opensTo(Member $member): bool
     {
         return $this->owner_id === (int) $member->getKey() && SiteAdmin::is($member);
-    }
-
-    public function url(): string
-    {
-        return '/blueprint/'.$this->id;
     }
 }

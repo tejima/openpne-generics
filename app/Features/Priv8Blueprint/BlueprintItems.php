@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
  *
  * from は、紹介文のどこからその案を作ったか。紹介文に本当にある文だけを残し、無ければ「AI の提案」として見せる。
  * 日付や金額を AI が作っても、もとの文と見比べて気づけるようにするため。
- * odd は、もとの文に無い数字と約束の言葉（「月1回」「どなたでも」など）。画面が赤い字で見せる。
+ * odd は、もとの文に無い数字と約束の言葉（「月1回」「どなたでも」など）。勧めるときに、管理人が断る。
  */
 final class BlueprintItems
 {
@@ -44,35 +44,18 @@ final class BlueprintItems
     {
         $items = $seen = [];
         foreach ($given as $item) {
-            $kind = is_array($item) ? ($item['kind'] ?? null) : null;
-            if (! is_string($kind) || ! isset(self::RULES[$kind])) {
+            $data = is_array($item) ? self::one($item, $source) : null;
+            if ($data === null) {
                 continue;
             }
-            $checked = Validator::make($item, self::RULES[$kind]);
-            if ($checked->fails()) {
-                continue;
-            }
-            $data = array_filter($checked->validated(), fn (mixed $v): bool => $v !== null && $v !== '');
-            if ($kind === 'look') {
-                try {
-                    $data = Look::spec($data) + array_intersect_key($data, ['why' => true]);
-                } catch (ManagerRefused) {
-                    continue;
-                }
-            }
-            // 全員が入る部屋は隠せない。隠した部屋を作れない SNS では、だれでも入れる部屋になってしまわないよう、案から外す
-            if ($kind === 'group' && ($data['secret'] ?? false)) {
-                if (($data['everyone'] ?? false) || ! SecretRooms::enabled()) {
-                    continue;
-                }
-            }
+            $kind = $data['kind'];
             // 名前・ひとこと・色は 1 つだけ。同じ題の二度書きも省く
             $key = $kind.':'.(in_array($kind, ['name', 'tagline', 'look'], true) ? '' : ($data['name'] ?? $data['title']));
             if (isset($seen[$key])) {
                 continue;
             }
             $seen[$key] = true;
-            $items[] = ['kind' => $kind, 'from' => self::quoted($item['from'] ?? null, $source)] + $data + array_filter(['odd' => self::odd($data, $source)]);
+            $items[] = $data;
         }
         usort($items, fn (array $a, array $b): int => array_search($a['kind'], self::KINDS, true) <=> array_search($b['kind'], self::KINDS, true));
         $items = array_slice($items, 0, self::LIMIT);
@@ -81,6 +64,40 @@ final class BlueprintItems
         }
 
         return $items;
+    }
+
+    /**
+     * 1 つをそろえる。形が崩れていれば null
+     *
+     * @param  array<mixed>  $item
+     * @return array<string, mixed>|null
+     */
+    public static function one(array $item, string $source): ?array
+    {
+        $kind = $item['kind'] ?? null;
+        if (! is_string($kind) || ! isset(self::RULES[$kind])) {
+            return null;
+        }
+        $checked = Validator::make($item, self::RULES[$kind]);
+        if ($checked->fails()) {
+            return null;
+        }
+        $data = array_filter($checked->validated(), fn (mixed $v): bool => $v !== null && $v !== '');
+        if ($kind === 'look') {
+            try {
+                $data = Look::spec($data) + array_intersect_key($data, ['why' => true]);
+            } catch (ManagerRefused) {
+                return null;
+            }
+        }
+        // 全員が入る部屋は隠せない。隠した部屋を作れない SNS では、だれでも入れる部屋になってしまわないよう、案から外す
+        if ($kind === 'group' && ($data['secret'] ?? false)) {
+            if (($data['everyone'] ?? false) || ! SecretRooms::enabled()) {
+                return null;
+            }
+        }
+
+        return ['kind' => $kind, 'from' => self::quoted($item['from'] ?? null, $source)] + $data + array_filter(['odd' => self::odd($data, $source)]);
     }
 
     /**

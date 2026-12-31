@@ -3,7 +3,6 @@
 use App\Features\Group\GroupController;
 use App\Features\Home\HomeController;
 use App\Features\Priv8AiManager\OperationLogController;
-use App\Features\Priv8Blueprint\BlueprintController;
 use App\Features\Priv8CheckLogin\CheckLoginController;
 use App\Features\Priv8DiscordLogin\DiscordLoginController;
 use App\Features\Priv8Flow\FlowAnnouncementController;
@@ -304,12 +303,6 @@ Route::middleware(['auth', 'auth.session', 'throttle:posting'])->post('/priv8/ma
 
 // priv8 SNS ツールキット: 「SNS で話す」の行き先（App\Features\Priv8Kit\KitPlaces、kit-to-sns）。設定 PRIV8_KIT_FUSION がオフなら 404
 Route::middleware(['auth', 'auth.session'])->get('/kit/places', KitPlacesController::class)->name('priv8.kit.places');
-
-// 紹介文から描いた見取り図（App\Features\Priv8Blueprint、章 day3）。描いてもらったオーナーだけ。ほかは 404
-Route::middleware(['auth', 'auth.session'])->controller(BlueprintController::class)->group(function () {
-    Route::get('/blueprint/{blueprint}', 'show')->whereNumber('blueprint')->name('priv8.blueprint.show');
-    Route::post('/blueprint/{blueprint}', 'build')->whereNumber('blueprint')->middleware('throttle:posting')->name('priv8.blueprint.build');
-});
 
 // SNS 全体の見た目（App\Features\Priv8Look、manager-look）。ログインの画面も着替えるので、ログインしていなくても読める。設定がオフなら 404
 Route::get('/priv8/look', [LookController::class, 'show'])->name('priv8.look');

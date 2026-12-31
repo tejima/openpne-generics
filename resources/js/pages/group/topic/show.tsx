@@ -9,6 +9,7 @@ import { RowMenu } from '@/components/row/row-menu';
 import { ReactorsDialog } from '@/components/reactions/reactors-dialog';
 import { KitInsertGroupContext } from '@/components/compose/priv8-kit-insert';
 import { Priv8ManagerMood } from '@/components/priv8-manager-mood';
+import { Priv8ManagerChoices } from '@/components/priv8-manager-choices';
 import { Priv8OwnerNames } from '@/components/priv8-owner-names';
 import { CommentForm } from '@/components/compose/comment-form';
 import { useConfirm } from '@/components/confirm-dialog';
@@ -92,6 +93,7 @@ export default function GroupTopicShow() {
                 {canComment ? (
                     <KitInsertGroupContext value={group}>
                         <Priv8ManagerMood />
+                        <Priv8ManagerChoices commentUrl={commentUrl} />
                         <CommentForm of={commentForm} title={t('Post a comment')} />
                     </KitInsertGroupContext>
                 ) : (

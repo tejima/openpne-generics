@@ -11,6 +11,7 @@ use App\Features\Priv8AiManager\OperationContext;
 use App\Features\Priv8AiManager\OperationResult;
 use App\Features\Priv8Look\Look;
 use App\Features\Priv8Manager\ManagerRefused;
+use App\Features\Priv8SecretRoom\SecretRooms;
 use App\Models\Group;
 use App\Models\GroupEvent;
 use App\Models\Member;
@@ -32,14 +33,11 @@ final class BlueprintBuilder
 
     /**
      * @param  list<int>  $chosen  作る中身の番号
-     * @param  list<int>  $later  いまは作らない中身の番号。やっぱり作るなら $chosen に入れる
      */
-    public function build(Blueprint $blueprint, Member $owner, array $chosen, array $later = []): void
+    public function build(Blueprint $blueprint, Member $owner, array $chosen): void
     {
         $context = new OperationContext($owner, 'ai-manager', 'blueprint:'.$blueprint->id);
-        $items = array_map(fn (int $i, array $item): array => ['later' => in_array($i, $later, true) || (($item['later'] ?? false) && ! in_array($i, $chosen, true))] + $item,
-            array_keys($blueprint->items), $blueprint->items);
-        $blueprint->update(['items' => $items]);
+        $items = $blueprint->items;
         foreach ($items as $i => $item) {
             if (! in_array($i, $chosen, true) || ($item['result']['ok'] ?? false)) {
                 continue;
@@ -143,7 +141,7 @@ final class BlueprintBuilder
     /** 書き込む先のグループ。見取り図で選ばれなかったときは、ここに来ても無い */
     private static function find(string $name): Group
     {
-        return Group::query()->where('name', $name)->first() ?? throw new ManagerRefused("グループ「{$name}」が無いので、作れませんでした。");
+        return SecretRooms::revealing(fn (): ?Group => Group::query()->where('name', $name)->first()) ?? throw new ManagerRefused("グループ「{$name}」が無いので、作れませんでした。");
     }
 
     /** @return array{ok: bool, url?: string, note?: string} */

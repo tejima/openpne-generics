@@ -91,7 +91,6 @@ class WriteThrottleRoutesTest extends TestCase
             'priv8.kit.members' => ['priv8.kit.members', 'throttle:mention-search'],
             'priv8.kit.tags' => ['priv8.kit.tags', 'throttle:mention-search'],
             'priv8.kit.search' => ['priv8.kit.search', 'throttle:mention-search'],
-            'priv8.blueprint.build' => ['priv8.blueprint.build', 'throttle:posting'],
             'priv8.kit.create' => ['priv8.kit.create', 'throttle:posting'],
             'priv8.manager.owner-name' => ['priv8.manager.owner-name', 'throttle:posting'],
             'priv8.house.key' => ['priv8.house.key', 'throttle:posting'],

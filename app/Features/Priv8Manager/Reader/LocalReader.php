@@ -4,6 +4,7 @@ namespace App\Features\Priv8Manager\Reader;
 
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\Priv8Blueprint\Blueprint;
+use App\Features\Priv8Blueprint\BlueprintTalk;
 use App\Features\Priv8Manager\ManagerRefused;
 use App\Features\Priv8Manager\ManagerRoom;
 use App\Features\Priv8Manager\OwnerRoom;
@@ -134,7 +135,7 @@ class LocalReader
             $written instanceof GroupTopic => 'topic:'.$id,
             $written instanceof GroupTopicComment => 'topic-comment:'.$id,
             default => 'talk:'.$id,
-        }, 'member_id' => (int) $read->requester->getKey(), 'member_name' => $read->requester->name, 'asks_name' => ManagerTopic::asks($read->requester), ...self::place((int) $read->group->getKey()),
+        }, 'member_id' => (int) $read->requester->getKey(), 'member_name' => $read->requester->name, 'asks_name' => ManagerTopic::asks($read->requester), 'plan' => app(BlueprintTalk::class)->context($read->requester), ...self::place((int) $read->group->getKey()),
             'body' => $written instanceof GroupTopic ? $written->name."\n".$written->body : (string) $written->body,
             'before' => match (true) {
                 $written instanceof GroupMessage => $this->before($read->group, $id),

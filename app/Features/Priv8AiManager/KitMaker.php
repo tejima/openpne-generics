@@ -7,6 +7,7 @@ use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\Priv8Blueprint\Blueprint;
 use App\Features\Priv8Blueprint\BlueprintItems;
+use App\Features\Priv8Blueprint\BlueprintTalk;
 use App\Features\Priv8Forms\Actions\CreateForm;
 use App\Features\Priv8Forms\Actions\SaveForm;
 use App\Features\Priv8Forms\Actions\SetFormStatus;
@@ -47,7 +48,7 @@ use Illuminate\Validation\ValidationException;
 class KitMaker
 {
     /** 種類 => 出し入れの印（SiteApps::APPS）。もとからある機能は null */
-    public const KINDS = ['form' => 'form', 'tickets' => 'ticket', 'stock' => 'stock', 'map' => 'map', 'topic' => null, 'blueprint' => null];
+    public const KINDS = ['form' => 'form', 'tickets' => 'ticket', 'stock' => 'stock', 'map' => 'map', 'topic' => null, 'blueprint' => null, 'plan' => null];
 
     public function __construct(
         private readonly CreateForm $createForm,
@@ -65,7 +66,7 @@ class KitMaker
     {
         $title = Str::trim(is_scalar($spec['title'] ?? null) ? (string) $spec['title'] : '');
         $refused = match (true) {
-            ! array_key_exists($kind, self::KINDS) => '作れるのは form・tickets・stock・map・topic・blueprint のどれかです。',
+            ! array_key_exists($kind, self::KINDS) => '作れるのは form・tickets・stock・map・topic・blueprint・plan のどれかです。',
             $title === '' || mb_strlen($title) > 200 => '題は 1〜200 文字で決めてください。',
             self::KINDS[$kind] !== null && ! $this->appReady($context->requestedBy, self::KINDS[$kind]) => "「{$title}」は作れませんでした。このサイトでは、そのアプリを外しています。",
             default => null,
@@ -81,6 +82,7 @@ class KitMaker
                 'stock' => $this->stock($context->requestedBy, $title, $spec),
                 'map' => $this->map($context->requestedBy, $title, $spec, $group),
                 'blueprint' => $this->blueprint($context->requestedBy, $title, $spec),
+                'plan' => $this->plan($context->requestedBy, $spec),
                 'topic' => $this->topic($context->requestedBy, $title, $spec, $group),
             });
         } catch (ValidationException $e) {
@@ -271,7 +273,7 @@ class KitMaker
     }
 
     /**
-     * 見取り図（章 day3）。描くだけで、何も作らない。建てるのは、オーナーが画面で選んで押したとき
+     * 見取り図（章 day3）。描くだけで、何も作らない。作るのは、管理人室で一つずつ勧めて、オーナーがよいと答えたとき
      *
      * @param  array<string, mixed>  $spec
      * @return array{0: string, 1: string, 2: string|null}
@@ -286,7 +288,22 @@ class KitMaker
         $missing = array_values(array_filter(is_array($spec['missing'] ?? null) ? $spec['missing'] : [], fn (mixed $m): bool => is_string($m) && Str::trim($m) !== '' && mb_strlen($m) <= 200));
         $blueprint = Blueprint::query()->create(['owner_id' => $member->getKey(), 'title' => $title, 'source' => $source, 'items' => $items, 'missing' => array_slice($missing, 0, 8)]);
 
-        return [OperationResult::DONE, "見取り図「{$title}」を描きました（中身 ".count($items).' つ）。まだ何も作っていません。オーナーが見取り図を開くと、名前と色から順に、何をする所かの紹介を読みながら、一つずつ作っていけます。', url($blueprint->url())];
+        app(BlueprintTalk::class)->begin($blueprint);
+
+        return [OperationResult::DONE, '紹介文を読みました（中身 '.count($items).' つ）。まだ何も作っていません。', null];
+    }
+
+    /**
+     * いま勧めているものへの、オーナーの答え（AI が読み取ったもの）
+     *
+     * @param  array<string, mixed>  $spec
+     * @return array{0: string, 1: string, 2: string|null}
+     */
+    private function plan(Member $member, array $spec): array
+    {
+        $said = app(BlueprintTalk::class)->decide($member, is_string($spec['answer'] ?? null) ? $spec['answer'] : '', is_array($spec['change'] ?? null) ? $spec['change'] : []);
+
+        return [OperationResult::DONE, $said === '' ? '次のものを勧める。' : (string) preg_replace('/\s*\n\s*/u', ' ', $said), null];
     }
 
     /**

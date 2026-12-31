@@ -8,6 +8,7 @@ use App\Features\GroupTopic\Actions\CreateTopicComment;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\Events\TopicCommentPosted;
 use App\Features\GroupTopic\Events\TopicPosted;
+use App\Features\Priv8Blueprint\BlueprintTalk;
 use App\Features\Priv8CheckLogin\CheckLogin;
 use App\Features\Priv8Manager\ManagerDesk;
 use App\Features\Priv8Manager\ManagerRefused;
@@ -48,7 +49,7 @@ final class ManagerTopic
     private const PURPOSE = 'ここは、何のコミュニティとして使いますか？ 同窓会、イベントの連絡、サークルなど、ひとことで書いてください。名前も色も、そこから一緒に決めていきましょう。';
 
     /** 見取り図（章 day3）を使えるときだけ、紹介文を貼ってもらう誘い */
-    private const PASTE = 'ホームページやチラシに紹介文があれば、丸ごと貼ってください。それに合う SNS の見取り図を描きます。';
+    private const PASTE = 'ホームページやチラシに紹介文があれば、丸ごと貼ってください。それに合うものを、私が一つずつご提案します。';
 
     public function __construct(private readonly CreateTopic $create, private readonly CreateTopicComment $comment) {}
 
@@ -123,7 +124,19 @@ final class ManagerTopic
     /** 頼みへの返事。だれへの返事かを、最後に付ける */
     public function reply(GroupTopic $topic, Member $to, string $body): void
     {
-        $this->say($topic, self::to($to, $body));
+        $next = app(BlueprintTalk::class)->due($to);
+        $home = $next === null ? null : self::topic();
+        $here = $home?->is($topic) ?? false;
+        $this->say($topic, self::to($to, $here ? $body."\n\n".$next : $body));
+        if ($home !== null && ! $here) {
+            $this->say($home, self::to($to, (string) $next)); // 全員が読める管理人室で頼まれても、勧めるのはオーナーの部屋で
+        }
+    }
+
+    /** 管理人が勧めているもの（見取り図、章 day3）に、押して答える言葉。勧められたオーナーにだけ @return list<string>|null */
+    public static function choices(?Member $member, int $topicId): ?array
+    {
+        return $member !== null && (int) self::topic()?->getKey() === $topicId ? app(BlueprintTalk::class)->choices($member) : null;
     }
 
     public static function posted(TopicPosted $event): void
@@ -196,6 +209,14 @@ final class ManagerTopic
             $body = (string) $comment?->body;
             if ($manager === null || (preg_match('/^\s*[@＠]/u', $body) === 1 && ! str_starts_with(ltrim(mb_ltrim($body), '@＠'), $manager->name))) {
                 return; // 「@ほかの人」で始まるものは、メンバーどうしの話
+            }
+            if ($comment !== null && self::topic()?->is($topic)) {
+                $last = (string) GroupTopicComment::query()->where('group_topic_id', $topic->getKey())->where('member_id', $manager->getKey())->orderByDesc('id')->value('body');
+                if (($said = app(BlueprintTalk::class)->hear($author, $body, $last)) !== null) {
+                    app(self::class)->say($topic, self::to($author, $said)); // 押すだけの答えは、AI を待たせない
+
+                    return;
+                }
             }
             ManagerRead::query()->create(['group_id' => $topic->group_id, 'manager_id' => $manager->getKey(), 'requester_id' => $author->getKey(),
                 'topic_id' => $topic->getKey(), 'topic_comment_id' => $comment?->getKey(), 'status' => ManagerRead::WAITING]);

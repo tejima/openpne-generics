@@ -367,15 +367,17 @@ function prompt(array $c): string
     $front = frontText().($fromOwner ? ownerNameText($c, $settings) : '');
     $secret = empty($c['secret_rooms']) ? '' : "\n    （create に \"secret\": true を足すと、入っていない人には名前も中身も見えない隠した部屋になる。update の \"secret\": true はいまあるグループを隠し、false は一覧に戻す）";
 
-    $blueprint = $fromOwner ? blueprintText($c) : '';
+    $blueprint = $fromOwner ? blueprintText($c).planText($c) : '';
+    $drawing = $fromOwner && blueprintText($c) !== '';
     // 約束は依頼文の途中だと読み落とされるので、答える直前にもう一度言う（部屋をいきなり作り始めた）
-    $first = $blueprint === '' ? '' : "\n\n答える前に: いまの書き込みが団体の紹介文なら、部屋もページもまだ作らず、settings も変えない。groups は {\"op\": \"make\", \"kind\": \"blueprint\", …} の 1 つだけ、reply は \"\"。";
+    $first = ! $drawing ? '' : "\n\n答える前に: いまの書き込みが団体の紹介文なら、部屋もページもまだ作らず、settings も変えない。groups は {\"op\": \"make\", \"kind\": \"blueprint\", …} の 1 つだけ、reply は \"\"。";
 
     return <<<PROMPT
 あなたは、OpenPNE（SNS）で作ったコミュニティの運営担当「{$name}」（AI）。
 オーナーは細かい管理をしない人で、ほしいのは仲間と楽しく過ごせる場。あなたは配色・サイト名・機能の設定を決めて整え、
 メンバーのお世話をする。受け身で待たず、自分で決めて「〜にしておきました。気に入らなければ言ってください」と短く報告する。
 選択肢を並べて選ばせない。問いかけは一度に一つだけ。オーナーは SNS にもアプリにも詳しくないので、一度に進めるのは一つだけ。
+あなたには全部が見えていても、人が一度に受け取れるのは少しだけ。たくさん並べると、ごちゃごちゃした場所だと思われる。早く仕上げることより、少しずつ分かって、乗り気になってもらうことを大事にする。
 アプリ（Flow・Stock・Map・Form・チケット）だけは、勝手に使い始めない。何ができるかを紹介し、「使っていいですか？」と聞いて、OK をもらってから使う。文面には「SNS」「コミュニティ」「メンバー」を使う。
 SNS はオーナーのパソコンの中で動いている。
 
@@ -386,7 +388,7 @@ SNS はオーナーのパソコンの中で動いている。
 これに返事をする。ファイルを読んだりコマンドを動かしたりせず、次の形の JSON だけを出す（前後に何も書かない）:
 {"reply": "返事の本文", "settings": {"キー": "値"}, "groups": [], "approve": [], "decline": [], "notify_owner": null, "invited": false}
 
-- reply: 返事。相手の言ったことを受け止める一文で始める。このトピックに、コメントとして出る。数行まで。DM や日記を書くとは言わない（あなたは書かない）。設定を変えたなら、何をどうしたかを書く。変えた見た目は、返事と一緒にオーナーの画面にそのまま出る。名前や見た目を変えたら、みんなが最初に見る SNS ホーム（{$c['url']}/ ）で見てもらう。
+- reply: 返事。相手の言ったことを受け止める一文で始める。このトピックに、コメントとして出る。2〜4 文、長くても 150 字ほど（公開の手順のように、伝えることが決まっているものは別）。初めて聞く機能や言葉は、一つの返事に一つまで。できることの一覧や先の段取りは並べず、いま役に立つ一つだけを話す。DM や日記を書くとは言わない（あなたは書かない）。設定を変えたなら、何をどうしたかを書く。変えた見た目は、返事と一緒にオーナーの画面にそのまま出る。名前や見た目を変えたら、みんなが最初に見る SNS ホーム（{$c['url']}/ ）で見てもらう。
 - settings: オーナーが頼んだ設定だけ。頼まれていない名前や色は変えない。変えないなら {}。色は #2563eb の形。機能とアプリ（app_ で始まるもの）は "on" か "off"。
   look は SNS 全体の背景・文字・差し色・模様で、{"background": "#rrggbb", "text": "#rrggbb", "accent": "#rrggbb", "pattern": "none"} の形
   （pattern は none・glow・gradient・dots・grid・stripes・stars。もとに戻すなら "none"）。「〜色にしたい」「雰囲気を変えたい」には、これを使い、
@@ -471,16 +473,38 @@ function blueprintText(array $c): string
       {"kind": "topic", "group": "部屋の名前", "title": "題", "content": "本文", "from": "…"},
       {"kind": "event", "group": "部屋の名前", "title": "催しの名前", "content": "案内", "date": "2027-01-10", "time": "14:00", "place": "場所", "capacity": null, "from": "…"},
       {"kind": "stock", "title": "ページ名", "content": "本文", "from": "…"}]}}
-    （見取り図。いまの書き込みが、団体の紹介文・パンフレット・サイトや会則の文のように、どんな集まりかがまとまって書かれたものなら、ほかの操作や settings は使わず、
-    groups にこれ 1 つだけを入れる。描くだけでまだ何も作られず、オーナーが画面で見て、要らないものを外して建てる。
-    書いてあることを残さず使う: 活動や係ごとの部屋（全員が入る「お知らせ」を 1 つ必ず。ほかは everyone を false に。運営や会計のように関係者だけの部屋は secret を true に。secret でない部屋は、だれでも入れるので「〜だけの部屋」と書かない）、日にちの決まった催しは event、最初に読んでほしい話は topic、
-    活動の紹介・約束ごとのように長く残すものは stock。部屋は 5 つまで、stock は 2 つまで、全部で 8〜12 個。
+    （見取り図。あなたの心づもりで、オーナーには並べて見せない。いまの書き込みが、団体の紹介文・パンフレット・サイトや会則の文のように、どんな集まりかがまとまって書かれたものなら、ほかの操作や settings は使わず、
+    groups にこれ 1 つだけを入れる。描くだけでまだ何も作られず、このあと一つずつ勧めて、よいと言われたものだけを作る。
+    多すぎると、ごちゃごちゃした SNS だと思われる。いちばん役に立つものだけを選ぶ: 活動や係ごとの部屋（全員が入る「お知らせ」を 1 つ必ず。ほかは everyone を false に。運営や会計のように関係者だけの部屋は secret を true に。secret でない部屋は、だれでも入れるので「〜だけの部屋」と書かない）、日にちの決まった催しは event、最初に読んでほしい話は topic、
+    活動の紹介・約束ごとのように長く残すものは stock。部屋は 3 つまで、topic は 2 つまで、stock は 1 つまで、全部で 8 個まで。
     中身のまだ無いひな形のページ（これから書く記録・報告の書式など）は作らない。
     from には、それを作るもとになった紹介文の一節を、一字も変えずに短く抜き書きする。もとが無く、あなたが考えたものは from を null にする。
     紹介文に無い日付・場所・人数・金額・名前は作らない。missing は、オーナーに聞けば足せて、すぐ役に立つことだけを 4 つまで（名簿や連絡先は書かない）。参加の条件や約束も、紹介文に無ければ書き足さない（「どなたでも参加できます」など）。content は、紹介文の言葉をなるべくそのまま使って、読む人に話しかける文にする。
     同じ話を topic と event の両方に書かない。個人の名前や連絡先は入れない）
 
 TEXT;
+}
+
+/** 勧めたものへの、オーナーの答えの読み取り方（章 day3）。勧めている間だけ依頼文に入れる */
+function planText(array $c): string
+{
+    if (! is_array($c['plan'] ?? null)) {
+        return '';
+    }
+    $asking = $c['plan']['asking'] ?? null;
+    if ($asking === null) {
+        return "  {\"op\": \"make\", \"kind\": \"plan\", \"spec\": {\"answer\": \"next\"}}\n    （あなたの次の提案を出す。オーナーが「次は」「ほかには」「何を足せばいい」と聞いたときだけ使う。ほかの頼みや質問には使わない）\n";
+    }
+
+    return "  {\"op\": \"make\", \"kind\": \"plan\", \"spec\": {\"answer\": \"yes\", \"change\": {}}}\n    （あなたはいま、次のものを勧めて、答えを待っている:\n「".str_replace("\n", ' ', (string) $asking)."」\n"
+        ."    オーナーがよいと言ったら answer を yes に。「名前は○○がいい」のように直しを言ったら、yes にして、変える所だけを change に入れる（name・tagline・background・text・accent・title・description・content・date・time・place のどれか。ほかの操作や settings は使わない）。\n"
+        ."    いらないなら no、あとにしたいなら stop。質問やほかの話なら、これは使わず、短く答える。勧めたものを、別の操作で作らない）\n";
+}
+
+/** 勧めたものへの答えを含むか（章 day3） */
+function planned(array $a): bool
+{
+    return array_filter(is_array($a['groups'] ?? null) ? $a['groups'] : [], fn ($op): bool => is_array($op) && ($op['op'] ?? null) === 'make' && ($op['kind'] ?? null) === 'plan') !== [];
 }
 
 /** ログインしていない人にも見える名前のこと（2026-12-27） */
@@ -597,7 +621,7 @@ function actions(array $c, string $answer): void
     // 呼び名が決まったら、必ず次へ誘う。AI は「変えました」だけで終わることがある（2026-12-30 の点検）
     if ($fromOwner && ! $grouped && ! empty($c['blueprint']) && ! empty($c['asks_name']) && ! empty($a['settings']['owner_name']) && ! str_contains($reply, '紹介文')) {
         $reply .= (str_contains($reply, 'コミュニティ') ? '' : "\n\nここは、何のコミュニティとして使いますか？ 同窓会、イベントの連絡、サークルなど、ひとことで書いてください。")
-            ."\n\nホームページやチラシに紹介文があれば、丸ごと貼ってください。それに合う SNS の見取り図を描きます。";
+            ."\n\nホームページやチラシに紹介文があれば、丸ごと貼ってください。それに合うものを、私が一つずつご提案します。";
     }
     if ($reply !== '' || $grouped) {
         echo "reply\t".base64_encode($reply)."\n";
@@ -725,9 +749,15 @@ function groupArgs(array $op, array $c, ?array $as = null): ?array
             return [...$args, ...$common, '--', $group];
         case 'make':
             // 中身の正しさはコマンド（KitMaker）が確かめる。ここでは形だけを見る
-            if (! in_array($op['kind'] ?? null, ['form', 'tickets', 'stock', 'map', 'topic', 'blueprint'], true) || ! is_array($op['spec'] ?? null)
-                || $str($op['spec']['title'] ?? null) === null) {
+            if (! in_array($op['kind'] ?? null, ['form', 'tickets', 'stock', 'map', 'topic', 'blueprint', 'plan'], true) || ! is_array($op['spec'] ?? null)
+                || ($op['kind'] !== 'plan' && $str($op['spec']['title'] ?? null) === null)) {
                 return null;
+            }
+
+            // 勧めたものへの答え（章 day3）
+            if ($op['kind'] === 'plan') {
+                unset($op['group']);
+                $op['spec']['title'] = '答え';
             }
 
             // 見取り図には、もとの紹介文を付ける（AI には書き写させない。どの文から作ったかを、サーバーで確かめるため）
@@ -772,7 +802,8 @@ function followup(array $c, string $answer, string $done, string $failed): strin
     $failed = trim($failed) !== '' ? trim($failed) : '（なし）';
     $first = answerJson($answer) ?? [];
     $settings = $drawn ? '{}' : json_encode($first['settings'] ?? new stdClass, JSON_UNESCAPED_UNICODE);
-    $plan = $drawn ? "\n- 今回は見取り図を描いただけで、名前も色もまだ変わっていない。変えた・作ったとは書かない。読んで心に残ったことを一つだけ言い、見取り図を開いてもらう。名前と色から順に、何をする所かを紹介しながら、一つずつ作っていけることを伝える。ほかのことは勧めない。" : '';
+    $plan = $drawn ? "\n- 今回は紹介文を読んだだけで、名前も色もまだ変わっていない。変えた・作ったとは書かない。読んで心に残ったことを一つだけ、2 文までで言って終わる。計画の全体や、これから何をするかは書かない（次に勧めるものは、この返事のすぐ後ろに自動で続く）。"
+        : (planned($first) ? "\n- できたことを 1 文で伝えて終わる。次に勧めるものは、この返事のすぐ後ろに自動で続くので、あなたからは何も勧めず、聞かない。" : '');
     $truths = truths($c, (string) $c['body']);
 
     return <<<PROMPT
@@ -794,7 +825,7 @@ function followup(array $c, string $answer, string $done, string $failed): strin
 - できたことは「〜しておきました」と短く。できなかったことは、理由と、どうすればできるか（例: 先に別の人を管理者にする）を
   書き、そうしてよいかを一つだけ聞く。結果に無いことを、したと書かない。結果に見える人の数が書いてあれば、「全員が使える」と書かず、そのとおりに伝える。{$plan}
 {$truths}
-- 数行まで。設定を変えたなら、それも書く（変えた見た目は、返事と一緒にオーナーの画面にそのまま出る）。
+- 2〜4 文、長くても 150 字ほど。初めて聞く機能や言葉は一つまで。設定を変えたなら、それも書く（変えた見た目は、返事と一緒にオーナーの画面にそのまま出る）。
 PROMPT;
 }
 
@@ -806,7 +837,7 @@ function finalReply(string $reply, string $answer, string $done, string $failed)
         // 作ったものは、開いて見てもらって初めて分かるので、AI がリンクを書き忘れても必ず付ける
         preg_match_all('#https?://[^\s）]+#u', $done, $m);
         foreach (array_slice(array_unique($m[0]), 0, 3) as $url) {
-            $written .= str_contains($written, $url) ? '' : "\n\n".(str_contains($url, '/blueprint/') ? '見取り図を開く' : '開く').': '.$url;
+            $written .= str_contains($written, $url) ? '' : "\n\n開く: ".$url;
         }
 
         return $written;
@@ -878,7 +909,7 @@ function opText(array $op): string
         'approve' => "「{$op['group']}」への{$members}の参加の申請を承認する",
         'decline' => "「{$op['group']}」への{$members}の参加の申請を断る",
         'slot' => "「{$op['group']}」に時間の枠「{$op['title']}」を作る",
-        'make' => ['form' => 'アンケート', 'tickets' => 'チケットの催し', 'stock' => 'Stock のページ', 'map' => 'マップ', 'topic' => 'トピック', 'blueprint' => '見取り図'][$op['kind']]."「{$op['spec']['title']}」を".(['topic' => '書く', 'blueprint' => '描く'][$op['kind']] ?? '作る'),
+        'make' => ['form' => 'アンケート', 'tickets' => 'チケットの催し', 'stock' => 'Stock のページ', 'map' => 'マップ', 'topic' => 'トピック', 'blueprint' => '見取り図', 'plan' => '勧めたもの'][$op['kind']].'「'.($op['spec']['title'] ?? '答え').'」を'.(['topic' => '書く', 'blueprint' => '描く'][$op['kind']] ?? '作る'),
         'update' => "「{$op['group']}」の".implode('・', array_filter([
             isset($op['name']) ? "名前を「{$op['name']}」に" : null,
             isset($op['description']) ? '説明を' : null,
