@@ -36,6 +36,7 @@ final class ScheduleOffsetTest extends TestCase
             'priv8:flow-shifts-remind' => '25 * * * *',
             // priv8: 決済待ちのまま残ったチケットの注文の後始末（5分おきなので、ずらしは効かない）
             'priv8:tickets-release-stale' => '*/5 * * * *',
+            'site:lunch-tick' => '*/5 * * * *',
         ], $this->expressions());
     }
 
