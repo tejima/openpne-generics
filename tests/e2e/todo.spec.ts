@@ -49,7 +49,10 @@ test('a tick of what has been deleted meanwhile says so and does not stand', asy
     await other.goto('/todo');
     await other.getByRole('button', { name: 'Dentist', exact: true }).click();
     await other.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+    // The list is hidden from roles behind the dialog, so that an empty one does not say yet that it is deleted.
+    const deleted = other.waitForResponse((response) => response.url().endsWith('/delete'));
     await other.getByRole('alertdialog').or(other.getByRole('dialog', { name: 'Delete this to-do?' })).getByRole('button', { name: 'Delete' }).click();
+    await deleted;
     await expect(other.getByRole('checkbox')).toHaveCount(0);
 
     await tick.click();
