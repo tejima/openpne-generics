@@ -12,6 +12,7 @@ use App\Features\Priv8Forms\Form;
 use App\Features\Priv8Forms\FormQuestions;
 use App\Features\Priv8Forms\FormSettings;
 use App\Features\Priv8GroupAdmins\Fixed;
+use App\Features\Priv8Manager\ManagerRefused;
 use App\Features\Priv8Maps\Actions\CreateMap;
 use App\Features\Priv8Maps\Map;
 use App\Features\Priv8Maps\MapAccess;
@@ -28,6 +29,7 @@ use App\Features\Priv8Tickets\TicketEvent;
 use App\Models\Group;
 use App\Models\GroupTopic;
 use App\Models\Member;
+use App\Site\Lunch\Lunch;
 use App\Support\Feature;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -45,7 +47,7 @@ use Illuminate\Validation\ValidationException;
 class KitMaker
 {
     /** 種類 => 出し入れの印（SiteApps::APPS）。もとからある機能は null */
-    public const KINDS = ['form' => 'form', 'tickets' => 'ticket', 'stock' => 'stock', 'map' => 'map', 'topic' => null];
+    public const KINDS = ['form' => 'form', 'tickets' => 'ticket', 'stock' => 'stock', 'map' => 'map', 'topic' => null, 'lunch' => null];
 
     public function __construct(
         private readonly CreateForm $createForm,
@@ -63,7 +65,7 @@ class KitMaker
     {
         $title = Str::trim(is_scalar($spec['title'] ?? null) ? (string) $spec['title'] : '');
         $refused = match (true) {
-            ! array_key_exists($kind, self::KINDS) => '作れるのは form・tickets・stock・map・topic のどれかです。',
+            ! array_key_exists($kind, self::KINDS) => '作れるのは form・tickets・stock・map・topic・lunch のどれかです。',
             $title === '' || mb_strlen($title) > 200 => '題は 1〜200 文字で決めてください。',
             self::KINDS[$kind] !== null && ! $this->appReady($context->requestedBy, self::KINDS[$kind]) => "「{$title}」は作れませんでした。このサイトでは、そのアプリを外しています。",
             default => null,
@@ -78,8 +80,11 @@ class KitMaker
                 'tickets' => $this->tickets($context->requestedBy, $title, $spec, $group),
                 'stock' => $this->stock($context->requestedBy, $title, $spec),
                 'map' => $this->map($context->requestedBy, $title, $spec, $group),
+                'lunch' => $this->lunch($context, $spec),
                 'topic' => $this->topic($context->requestedBy, $title, $spec, $group),
             });
+        } catch (ManagerRefused $e) {
+            return $this->record($context, $kind, $group, $title, OperationResult::REFUSED, $e->getMessage());
         } catch (ValidationException $e) {
             return $this->record($context, $kind, $group, $title, OperationResult::REFUSED, "「{$title}」は作れませんでした。".implode(' ', $e->validator->errors()->all()));
         }
@@ -104,6 +109,21 @@ class KitMaker
         $this->apps->put($app, false);
 
         return false;
+    }
+
+    /**
+     * ランチランダマイザー（App\Site\Lunch、章 day4）を使い始める。もう使っていれば、時刻を変える
+     *
+     * @param  array<string, mixed>  $spec
+     * @return array{0: string, 1: string, 2: string|null}
+     */
+    private function lunch(OperationContext $context, array $spec): array
+    {
+        if (! SiteAdmin::is($context->requestedBy)) {
+            throw new ManagerRefused('ランチランダマイザーを始められるのは、サイトの管理者だけです。');
+        }
+
+        return [OperationResult::DONE, app(Lunch::class)->setUp($context, $spec), route('site.lunch.index')];
     }
 
     /**

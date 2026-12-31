@@ -53,6 +53,9 @@ if ($offset !== null) {
     // priv8: 決済待ちのまま残ったチケットの注文を片付け、押さえた在庫を戻す（Priv8TicketsReleaseStaleCommand）
     Schedule::command('priv8:tickets-release-stale')->everyFiveMinutes()->withoutOverlapping();
 
+    // ランチランダマイザー（App\Site\Lunch、章 day4）
+    Schedule::command('site:lunch-tick')->everyFiveMinutes()->withoutOverlapping(5);
+
     // priv8: 定期実行の bot の調子を見て、「AI 正常」「AI トラブル」のグループに入れ替える（Priv8AiStatusCommand、name-signs）
     if (HouseHealth::enabled()) {
         Schedule::command('priv8:ai-status')->everyFiveMinutes()->withoutOverlapping(10);

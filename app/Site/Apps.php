@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Site;
 
 use App\Features\Priv8Kit\KitSource;
+use App\Site\Lunch\LunchKitSource;
 
 /**
  * このサイトだけのアプリ（運営者が AI に頼んで足したもの）の登録先。作り方は .agents/skills/openpne-app。
@@ -19,12 +20,15 @@ final class Apps
      *
      * @var list<class-string<KitSource>>
      */
-    public const KIT_SOURCES = [];
+    public const KIT_SOURCES = [LunchKitSource::class];
 
     /**
      * 足した表の、時刻の列（例: 'site_lend_items' => ['created_at', 'updated_at']）
      *
      * @var array<string, list<string>>
      */
-    public const INSTANT_COLUMNS = [];
+    public const INSTANT_COLUMNS = [
+        'site_lunch_days' => ['closes_at', 'drawn_at', 'created_at', 'updated_at'],
+        'site_lunch_seats' => ['leaves_at'],
+    ];
 }

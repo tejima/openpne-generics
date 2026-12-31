@@ -9,6 +9,7 @@ use App\Features\Group\Actions\QuitGroup;
 use App\Features\Group\GroupController;
 use App\Features\Group\GroupMemberManageController;
 use App\Features\Group\Queries\SearchGroups;
+use App\Features\GroupEvent\Events\EventCommentPosted;
 use App\Features\GroupEvent\GroupEventController;
 use App\Features\GroupTalk\Events\GroupMessagePosted;
 use App\Features\GroupTopic\Events\TopicCommentPosted;
@@ -36,6 +37,7 @@ use App\Features\Priv8Manager\ManagerDesk;
 use App\Features\Priv8Manager\OwnerRoom;
 use App\Features\Priv8Manager\Power\PowerStopped;
 use App\Features\Priv8Manager\Welcome\ManagerTopic;
+use App\Features\Priv8Manager\Welcome\NotifyTheOneCalled;
 use App\Features\Priv8Manager\Welcome\WelcomeDoor;
 use App\Features\Priv8Manager\Welcome\WelcomeFriends;
 use App\Features\Priv8Manager\Welcome\WelcomeTour;
@@ -56,10 +58,14 @@ use App\Features\Priv8SiteEvents\Priv8GroupEventController;
 use App\Features\Priv8Stock\StockGroupPages;
 use App\Features\Priv8Wording\WordingLoader;
 use App\Features\Profile\ProfileController;
+use App\Listeners\GroupEvent\NotifyEventCommentPosted;
+use App\Listeners\GroupTopic\NotifyTopicCommentPosted;
 use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Site\Lunch\Lunch;
+use App\Site\Lunch\QuietLunch;
 use App\Support\LayoutHook;
 use App\Support\LayoutHooks;
 use Illuminate\Auth\Events\Login;
@@ -117,6 +123,12 @@ class Priv8ServiceProvider extends ServiceProvider
 
         // 退会のとき、プライベートチャンネルも消す（App\Features\Priv8PrivateChannel）
         $this->app->bind(WithdrawMember::class, Priv8WithdrawMember::class);
+
+        // 管理人が一人に話しかけたとき、部屋の全員に知らせない（App\Features\Priv8Manager\Welcome\NotifyTheOneCalled）
+        $this->app->bind(NotifyTopicCommentPosted::class, NotifyTheOneCalled::class);
+
+        // ランチの「ランチ参加！」を、書いた人みんなに何度も知らせない（App\Site\Lunch、章 day4）
+        $this->app->bind(NotifyEventCommentPosted::class, QuietLunch::class);
     }
 
     public function boot(Router $router): void
@@ -162,6 +174,8 @@ class Priv8ServiceProvider extends ServiceProvider
         // この SNS を入れた AI とは、管理人室のトピックで話す（App\Features\Priv8Manager\Welcome\ManagerTopic、設定でオンのときだけ）
         Event::listen(TopicPosted::class, [ManagerTopic::class, 'posted']);
         Event::listen(TopicCommentPosted::class, [ManagerTopic::class, 'commented']);
+        // ランチのイベントに「ランチ参加！」と書いた人を、参加にする（App\Site\Lunch、章 day4）
+        Event::listen(EventCommentPosted::class, [Lunch::class, 'commented']);
 
         // SNS 全体の見た目（App\Features\Priv8Look、設定でオンのときだけ）。上流の色の後ろに書き足す
         $this->app->make(LayoutHooks::class)->register(LayoutHook::ModernHead, LookHead::render(...));

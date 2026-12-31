@@ -48,7 +48,7 @@ export const PRIV8_HOME_SECTION: NavSection = {
 };
 
 /** このサイトだけのアプリ（resources/js/site/apps.ts）。Stock の後ろ */
-const SITE_SECTIONS: NavSection[] = SITE_APPS.map(({ href, name, icon }) => ({ id: `priv8-site-${href}`, href, match: [href], icon, label: { key: name } }));
+const SITE_SECTIONS: NavSection[] = SITE_APPS.filter((app) => !app.quiet).map(({ href, name, icon }) => ({ id: `priv8-site-${href}`, href, match: [href], icon, label: { key: name } }));
 
 export function withPriv8Home(sections: NavSection[], enabled: boolean): NavSection[] {
     return enabled ? [PRIV8_HOME_SECTION, ...sections] : sections;

@@ -96,6 +96,7 @@ class WriteThrottleRoutesTest extends TestCase
             'priv8.kit.tags' => ['priv8.kit.tags', 'throttle:mention-search'],
             'priv8.kit.search' => ['priv8.kit.search', 'throttle:mention-search'],
             'priv8.kit.create' => ['priv8.kit.create', 'throttle:posting'],
+            'site.lunch.answer' => ['site.lunch.answer', 'throttle:posting'],
             'priv8.manager.owner-name' => ['priv8.manager.owner-name', 'throttle:posting'],
             'priv8.house.key' => ['priv8.house.key', 'throttle:posting'],
             'priv8.house.invite' => ['priv8.house.invite', 'throttle:posting'],

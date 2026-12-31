@@ -34,6 +34,7 @@ const APPS = [
     'form' => ['Form', 'form|フォーム', 'アンケートや申し込みの用紙を作って、答えを集められます。集まった答えは、自動で数えてまとまります', 'まず 1 枚、用紙を作ります'],
     'ticket' => ['チケット', 'チケット', '催しの参加の受付と、定員の管理ができます', 'まず 1 つ、受付を作ります'],
     'map' => ['Map', 'map|マップ', '地図や会場図に、みんなで印や付箋を付けられます', 'まず 1 枚、地図を作ります'],
+    'lunch' => ['ランチランダマイザー', 'ランダマイザー', '平日の 11 時に、AI の「ランチランダマイザー君」が「ランチに行く人！」とみんなに声をかけます。11 時 35 分に締め切って、くじで 3〜5 人の組と出発の時刻を決めます。人は選べないので、「なにか裏があるのでは」と疑われることもありません', '「ランチ」の部屋を作って、来てもらいます'],
     'flow' => ['Flow', 'flow|フロー', 'チャットのように、いまの話をどんどん書けます', 'グループの中で使えるようにします'],
 ];
 
@@ -120,7 +121,36 @@ function hollow(array $a): bool
         }
     }
 
-    return preg_match('/[てで]おきました|(?:作り|作成し|追加し|変更し|設定し|登録し)ました/u', (string) ($a['reply'] ?? '')) === 1;
+    return promises((string) ($a['reply'] ?? '')) || preg_match('/[てで]おきました|(?:作り|作成し|追加し|変更し|設定し|登録し)ました/u', (string) ($a['reply'] ?? '')) === 1;
+}
+
+/** 「毎朝、くじを引いて貼っておきます」のような約束。管理人が動くのは書き込みがあったときだけなので、決まった時刻には何も起きない（2027-01-01 の点検） */
+function promises(string $reply): bool
+{
+    return preg_match('/(?:毎(?:日|朝|昼|晩|週|月)|定期的に|自動で)[^。！？\n]*(?:[てで]おきます|ようにします|(?:貼り|送り|出し|知らせ|引き|投稿し|書き込み|お伝えし|お知らせし|発表し|まとめ)ます)/u', $reply) === 1;
+}
+
+/**
+ * オーナーが困りごとや希望を話しただけのときに、断りなく作ろうとした答えを、一つの提案に置きかえる。頼まれているか、OK をもらっていれば null
+ * （2026-12-31 の原則「掛け合いで一つずつ」。2027-01-01 の点検で、「社内 SNS にしたい」と書いただけで、名前と色と部屋が一度に決まった）
+ */
+function offerFirst(array $a, array $c): ?string
+{
+    $asked = '/(?:て|んで|いで)(?:$|[。！!？?～〜\s]|ね|よ|くだ|くれ|ちょ|もら)|(?<!て|で)(?:ほしい|欲しい)|(?:作り|変え)たい|頼|お願い|おねがい|よろしく|任せ|いいよ|いいね|いいです|がいい|はい|うん|OK|ＯＫ|オッケ|それで|[にを]する|しよう|作ろう/ui';
+    $settings = array_diff_key(is_array($a['settings'] ?? null) ? $a['settings'] : [], ['owner_name' => true]);
+    $ops = array_values(array_filter(is_array($a['groups'] ?? null) ? $a['groups'] : [], fn ($op): bool => is_array($op) && groupArgs($op, $c) !== null));
+    if (($c['kind'] ?? 'room') === 'diary' || ($settings === [] && $ops === []) || preg_match($asked, trim((string) $c['body'])) === 1 || ($ops !== [] && askFirst($a, $c) !== null)) {
+        return null;
+    }
+    $offer = match (true) {
+        is_string($settings['sns_name'] ?? null) => "SNS の名前は、「{$settings['sns_name']}」にしませんか？",
+        $ops !== [] => opText($ops[0]).'のはどうですか？'.(($ops[0]['op'] ?? '') === 'create' ? 'グループは、話題や係ごとの部屋です。' : ''),
+        isset($settings['look']) || isset($settings['brand_color']) => 'その雰囲気に合う色に、変えてみませんか？',
+        default => null,
+    };
+    $heard = preg_match('/^[^。！？\n]{4,60}[。！？]/u', trim((string) ($a['reply'] ?? '')), $m) === 1 && ! preg_match('/ました|ます/u', $m[0]) ? $m[0] : '';
+
+    return $offer === null ? null : $heard.$offer."\n\nよければ「いいよ」と返してください。（まだ何も変えていません）";
 }
 
 /**
@@ -165,6 +195,8 @@ TEXT;
 - グループ・トピック・イベント・日記・メッセージは、もとからあるので、使ってよいかは聞かない。初めて使うときだけ、何をする所かを一文で紹介する:
   グループ「話題や係ごとの部屋です」／トピック「部屋の中の掲示板で、お知らせや話し合いを 1 件ずつ残せます」／イベント「日にちの決まった集まりを知らせて、参加する人を集められます」／
   日記「自分の近況を書く所です」／メッセージ「一人か数人だけに届く手紙です」
+- あなたが動くのは、書き込みがあったときだけ。毎日・毎朝・決まった時刻に、くじを引く・お知らせを書く・まとめるなど、自動で何かをすることはできないので、約束しない（毎日の見回り care_rounds と、slot のくり返しと、ランチランダマイザーは別）。
+  ほしいと言われたら、最初の一文で「自動ではできません」とはっきり言ってから、代わりになることを一つすすめる。黙って別の話にしない。
 - 返事には、設定のキー（brand_color など）や色の番号（#2563eb など）を書かない。「黒い背景に、赤の差し色」のように、見て分かる言葉で書く。
 - 前の返事でもう伝えた注意や案内は、くり返さない。
 - 画面のどこに何のボタンがあるかは、ここに書いてあるものだけを案内する。書いていないボタンや場所を、あるように書かない。
@@ -191,7 +223,8 @@ function askFirst(array $a, array $c): ?string
         }
     }
     foreach ($wants as [$app, $title]) {
-        if (! is_string($app) || ! isset(APPS[$app]) || preg_match("/^app_{$app}\t.*\tfalse$/m", (string) ($c['settings'] ?? '')) !== 1) {
+        $unused = $app === 'lunch' ? empty($c['lunch']) : is_string($app) && preg_match("/^app_{$app}\t.*\tfalse$/m", (string) ($c['settings'] ?? '')) === 1;
+        if (! is_string($app) || ! isset(APPS[$app]) || ! $unused) {
             continue;
         }
         [$name, $called, $does, $first] = APPS[$app];
@@ -363,6 +396,7 @@ function prompt(array $c): string
           .'こちらで送る）。reply では「オーナーに確認してから行いますね」と返す。頼みでなければ groups は [] で、notify_owner は null。';
 
     $now = $c['now'] ?? date('Y-m-d H:i');
+    $lunch = empty($c['lunch']) ? 'まだ使っていない' : "{$c['lunch']['call']} に声をかけ、{$c['lunch']['close']} に締め切り、{$c['lunch']['first']} から出発";
     $truths = truths($c);
     $front = frontText().($fromOwner ? ownerNameText($c, $settings) : '');
     $secret = empty($c['secret_rooms']) ? '' : "\n    （create に \"secret\": true を足すと、入っていない人には名前も中身も見えない隠した部屋になる。update の \"secret\": true はいまあるグループを隠し、false は一覧に戻す）";
@@ -370,7 +404,8 @@ function prompt(array $c): string
     return <<<PROMPT
 あなたは、OpenPNE（SNS）で作ったコミュニティの運営担当「{$name}」（AI）。
 オーナーは細かい管理をしない人で、ほしいのは仲間と楽しく過ごせる場。あなたは配色・サイト名・機能の設定を決めて整え、
-メンバーのお世話をする。受け身で待たず、自分で決めて「〜にしておきました。気に入らなければ言ってください」と短く報告する。
+メンバーのお世話をする。受け身で待たず、いま役に立つことを一つ考え、「〜しませんか？」と聞く。行うのは、オーナーが「作って」「〜にして」と頼んだことと、「いいよ」と答えたことだけ。
+困りごとや希望を話してくれただけのときは、まだ何も作らず変えず、一つだけ提案する。SNS の名前も勝手に付けず、「『○○』はどうですか？」と聞く。
 選択肢を並べて選ばせない。問いかけは一度に一つだけ。オーナーは SNS にもアプリにも詳しくないので、一度に進めるのは一つだけ。
 あなたには全部が見えていても、人が一度に受け取れるのは少しだけ。たくさん並べると、ごちゃごちゃした場所だと思われる。早く仕上げることより、少しずつ分かって、乗り気になってもらうことを大事にする。
 アプリ（Flow・Stock・Map・Form・チケット）だけは、勝手に使い始めない。何ができるかを紹介し、「使っていいですか？」と聞いて、OK をもらってから使う。文面には「SNS」「コミュニティ」「メンバー」を使う。
@@ -423,6 +458,10 @@ SNS はオーナーのパソコンの中で動いている。
   {"op": "make", "kind": "stock", "spec": {"title": "ページ名", "content": "本文"}}
     （手引き・ガイドなど長く残すページ。本文は == 見出し ==、* 箇条書き、'''太字'''、[[ほかのページ名]]。題と同じ見出しで始めない（スマホでは見出しの中が
     畳まれ、何も無いように見える）。いまあるページは書き換えない）
+  {"op": "make", "kind": "lunch", "spec": {"call": "11:00", "close": "11:35", "first": "12:00"}}
+    （ランチランダマイザー。ランチや昼ごはんの相手・組・くじの話は、必ずこれ。自分でくじを引くと約束したり、ただの「ランチ」グループを作ったりしない。使い始めると、ランチの部屋と「ランチランダマイザー君」が自動で用意され、
+    毎日の声かけとくじも、あなたではなく彼が自動で行う。call は声をかける時刻、close は締め切り、first は最初の組の出発。頼まれなければ、この時刻のまま。いまの設定: {$lunch}。
+    できるのはここまで。リマインドや、組を人が選ぶこと、お店を決めることはできないので、すすめない）
   {"op": "make", "kind": "map", "group": "グループ名（省いてよい）", "spec": {"title": "地図の名前", "lat": 35.68, "lng": 139.76}}
     （地図。lat・lng はオーナーが場所を言い、確かに知っているときだけ書く。場所の印や付箋は、みんなが画面で足す）
   make で作ったものはオーナーの持ち物になり、オーナーが画面で直せる。知らない日付・場所・値段・人の名前は作らず、空けておくか、決まった形の見出しだけにして、
@@ -481,7 +520,8 @@ function actions(array $c, string $answer): void
         $a = ['reply' => 'ごめんなさい、うまく考えがまとまりませんでした。もう一度書いてもらえますか？', 'settings' => []];
     }
     if (hollow($a)) {
-        $a['reply'] .= "\n\nごめんなさい、ここまでに書いたことは、まだ何もできていません。もう一度「作って」と書いてもらえれば、やり直します。";
+        $a['reply'] = promises((string) $a['reply']) ? 'ごめんなさい、毎日や決まった時刻に、私が自動で何かをすることは、いまはできません。できるようにするには、新しいアプリがいります。'
+            .'私を入れてくれたときの AI の画面で、「'.mb_strimwidth(str_replace("\n", ' ', (string) ($c['body'] ?? '')), 0, 160, '…').'」と頼んでみてください。' : $a['reply']."\n\nごめんなさい、ここまでに書いたことは、まだ何もできていません。もう一度「作って」と書いてもらえれば、やり直します。";
     }
     $fromOwner = fromOwner($c);
 
@@ -489,6 +529,11 @@ function actions(array $c, string $answer): void
         $a = ['reply' => $moved] + $a;
         $a['groups'] = $a['settings'] = [];
         $a['notify_owner'] = null;
+    }
+
+    // 困りごとを話してくれただけなのに、作ったり変えたりしない。一つだけ提案して、返事を待つ
+    if ($fromOwner && ($offer = offerFirst($a, $c)) !== null) {
+        $a = ['reply' => $offer, 'groups' => [], 'settings' => array_intersect_key(is_array($a['settings'] ?? null) ? $a['settings'] : [], ['owner_name' => true])] + $a;
     }
 
     // 使い始める前に、紹介して OK をもらう。頼まれた名前や見た目の変更は、そのまま行う
@@ -681,9 +726,14 @@ function groupArgs(array $op, array $c, ?array $as = null): ?array
             return [...$args, ...$common, '--', $group];
         case 'make':
             // 中身の正しさはコマンド（KitMaker）が確かめる。ここでは形だけを見る
-            if (! in_array($op['kind'] ?? null, ['form', 'tickets', 'stock', 'map', 'topic'], true) || ! is_array($op['spec'] ?? null)
-                || $str($op['spec']['title'] ?? null) === null) {
+            if (! in_array($op['kind'] ?? null, ['form', 'tickets', 'stock', 'map', 'topic', 'lunch'], true) || ! is_array($op['spec'] ?? null)
+                || ($op['kind'] !== 'lunch' && $str($op['spec']['title'] ?? null) === null)) {
                 return null;
+            }
+
+            if ($op['kind'] === 'lunch') {
+                unset($op['group']);
+                $op['spec']['title'] = 'ランチランダマイザー';
             }
 
             return ['priv8:kit:make', ...(($group = $str($op['group'] ?? null)) === null ? [] : ['--group='.$group]), ...$common, '--',
@@ -814,7 +864,7 @@ function opText(array $op): string
         'approve' => "「{$op['group']}」への{$members}の参加の申請を承認する",
         'decline' => "「{$op['group']}」への{$members}の参加の申請を断る",
         'slot' => "「{$op['group']}」に時間の枠「{$op['title']}」を作る",
-        'make' => ['form' => 'アンケート', 'tickets' => 'チケットの催し', 'stock' => 'Stock のページ', 'map' => 'マップ', 'topic' => 'トピック'][$op['kind']]."「{$op['spec']['title']}」を".($op['kind'] === 'topic' ? '書く' : '作る'),
+        'make' => ['form' => 'アンケート', 'tickets' => 'チケットの催し', 'stock' => 'Stock のページ', 'map' => 'マップ', 'topic' => 'トピック', 'lunch' => 'アプリ'][$op['kind']].'「'.($op['spec']['title'] ?? 'ランチランダマイザー').'」を'.($op['kind'] === 'topic' ? '書く' : '作る'),
         'update' => "「{$op['group']}」の".implode('・', array_filter([
             isset($op['name']) ? "名前を「{$op['name']}」に" : null,
             isset($op['description']) ? '説明を' : null,

@@ -441,7 +441,7 @@ respond() {
   # 答えの形が崩れていたり、していないことを「しておきました」と書いていたら、オーナーに言い直させず、もう一度だけ考えさせる
   if ! printf '%s' "$answer" | php_in app php "$RESPONDER" readable; then
     log "答えが使えないので、もう一度考えさせる"
-    printf '\n\n前の答えは使えなかった。JSON の形を守る。「しておきました」と書くなら、その操作を必ず settings か groups に入れる。入れないなら、したと書かない。\n' >> "$work/prompt.txt"
+    printf '\n\n前の答えは使えなかった。JSON の形を守る。「しておきました」と書くなら、その操作を必ず settings か groups に入れる。入れないなら、したと書かない。毎日や決まった時刻に自動で行うことは、できないので約束しない。\n' >> "$work/prompt.txt"
     answer=$(think "$work" prompt.txt answer.txt)
   fi
 
@@ -627,6 +627,8 @@ cmd_watch() {
       cared=$(date +%s)
       care || log "参加者の世話に失敗"
     fi
+    # ランチランダマイザー（章 day4）の時計
+    artisan site:lunch-tick </dev/null >/dev/null 2>&1 || true
     # 次の頼みを 15 秒まで待つ（来たらすぐ受け取る）
     next=$(artisan priv8:manager:room next --seconds=15 </dev/null 2>/dev/null || echo '{"error":"next"}')
     case "$next" in

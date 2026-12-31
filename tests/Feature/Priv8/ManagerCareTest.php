@@ -79,6 +79,18 @@ class ManagerCareTest extends TestCase
         $this->assertCount(3, $this->said());
     }
 
+    /** 2027-01-01: 12 人が続けて入ったら、出迎えのたびに、前からいる全員に知らせが届いた */
+    public function test_a_welcome_is_notified_only_to_the_one_who_joined(): void
+    {
+        $this->care()->greet();
+        $first = Member::factory()->create();
+        $this->care()->greet();
+        $before = $this->owner->notifications()->count();
+        $second = Member::factory()->create();
+        $this->care()->greet();
+        $this->assertSame([1, 1, $before], [$first->notifications()->count(), $second->notifications()->count(), $this->owner->notifications()->count()]);
+    }
+
     public function test_people_who_joined_while_greeting_was_off_are_not_called_afterwards(): void
     {
         $this->care()->greet();

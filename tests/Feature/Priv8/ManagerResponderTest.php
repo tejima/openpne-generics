@@ -66,6 +66,43 @@ class ManagerResponderTest extends TestCase
         $this->assertStringNotContainsString('/diary/new', $this->responder('followup', (string) json_encode(['context' => $this->context(), 'answer' => '', 'done' => '- 作った', 'failed' => '']))->output());
     }
 
+    /** 2027-01-01: 「社内 SNS にしたい」と話しただけで、名前と色と部屋が一度に決まった。困りごとには、一つだけ提案して返事を待つ */
+    public function test_a_wish_gets_one_proposal_and_a_request_is_done(): void
+    {
+        $did = fn (string $body, array $a): string => $this->responder('actions', (string) json_encode(['context' => ['body' => $body] + $this->context(), 'answer' => json_encode($a)]))->output();
+        $said = fn (string $out): string => (string) base64_decode((string) preg_replace('/.*^reply\t(\S*).*/ms', '$1', $out));
+        $room = ['reply' => 'それはもったいないですね。「社員のひろば」を作っておきました。', 'settings' => ['brand_color' => '#123456'], 'groups' => [['op' => 'create', 'name' => '社員のひろば']]];
+
+        foreach (['うちは20人くらいのソフトの会社。社内SNSにしたい。営業と開発がぜんぜん話さないんだよね', '営業は営業で、開発は開発で食べに行っちゃう。混ざってほしいんだけど'] as $wish) {
+            $out = $did($wish, $room);
+            $this->assertStringNotContainsString("group\t", $out);
+            $this->assertStringNotContainsString('brand_color', $out);
+            $this->assertStringContainsString('それはもったいないですね。', $said($out));
+            $this->assertStringContainsString('社員のひろば', $said($out));
+            $this->assertStringContainsString('まだ何も変えていません', $said($out));
+        }
+        foreach (['社員のひろばを作って', 'いいよ', 'みんなで話せる部屋がほしい', '部屋を作りたいです', '緑にしてください'] as $request) {
+            $this->assertStringContainsString("group\t", $did($request, $room), $request);
+        }
+        $this->assertStringContainsString('SNS の名前は、「井戸の会」にしませんか？', $said($did('井戸を掘る会です', ['reply' => '名前は「井戸の会」にしておきました。', 'settings' => ['sns_name' => '井戸の会'], 'groups' => []])));
+    }
+
+    /** 2027-01-01: 「毎朝くじを引いて貼っておきます」と 2 度約束したが、管理人が動くのは書き込みがあったときだけ */
+    public function test_it_does_not_promise_to_do_something_every_day_by_itself(): void
+    {
+        $answer = fn (string $reply): string => (string) json_encode(['reply' => $reply, 'settings' => [], 'groups' => []]);
+        foreach (['毎朝AIがくじを引いて、組み合わせを貼っておきます。', 'わかりました。毎朝貼るようにしておきますね。', '毎週、自動でお知らせします。'] as $promise) {
+            $this->assertFalse($this->responder('readable', $answer($promise))->successful(), $promise);
+        }
+        foreach (['毎日たくさんの人が来ますね。', '毎朝のくじは、いまの私にはできません。', '毎日の見回りをしましょうか？'] as $fine) {
+            $this->assertTrue($this->responder('readable', $answer($fine))->successful(), $fine);
+        }
+        $actions = $this->responder('actions', (string) json_encode(['context' => ['body' => 'いいね、作って'] + $this->context(), 'answer' => $answer('毎朝貼るようにしておきますね。')]))->output();
+        $said = implode('', array_map(fn (string $x): string => (string) base64_decode($x), preg_split('/\s+/', $actions) ?: []));
+        $this->assertStringNotContainsString('毎朝貼る', $said);
+        $this->assertStringContainsString('新しいアプリがいります', $said);
+    }
+
     /** 2026-12-31: オーナーはアプリを知らないので、紹介して OK をもらってから、一つずつ */
     public function test_an_app_not_in_use_yet_is_introduced_and_asked_about_before_it_is_used(): void
     {

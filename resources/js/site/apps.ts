@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react';
+import { type LucideIcon, Utensils } from 'lucide-react';
 import type { SiteAppKind } from '@/lib/priv8-kit';
 
 /**
@@ -15,6 +15,8 @@ export interface SiteApp {
     icon: LucideIcon;
     /** アプリの入口。物の画面は、この下の番号（例: /lend なら /lend/3） */
     href: string;
+    /** ナビとトップに並べない。入口が、グループの中の書き込みだけのアプリ */
+    quiet?: boolean;
 }
 
-export const SITE_APPS: SiteApp[] = [];
+export const SITE_APPS: SiteApp[] = [{ kind: 'site-lunch', name: 'ランチ', note: '今日の相手をくじで決める', icon: Utensils, href: '/lunch', quiet: true }];
