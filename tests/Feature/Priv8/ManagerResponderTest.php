@@ -58,6 +58,45 @@ class ManagerResponderTest extends TestCase
         $this->assertStringContainsString('まだ何もできていません', $said);
     }
 
+    public function test_what_was_made_can_be_opened_from_the_reply_and_no_diary_is_pushed_in_between(): void
+    {
+        $final = fn (string $reply): string => $this->responder('final', (string) json_encode(['answer' => json_encode(['reply' => $reply]), 'done' => '- アンケート「出欠」を作りました。（全員に見えます） http://localhost/forms/3']))->output();
+        $this->assertSame("作っておきました。\n\n開く: http://localhost/forms/3", $final('作っておきました。'));
+        $this->assertSame('ここです http://localhost/forms/3', $final('ここです http://localhost/forms/3'));
+        $this->assertStringNotContainsString('/diary/new', $this->responder('followup', (string) json_encode(['context' => $this->context(), 'answer' => '', 'done' => '- 作った', 'failed' => '']))->output());
+    }
+
+    /** 2026-12-31: オーナーはアプリを知らないので、紹介して OK をもらってから、一つずつ */
+    public function test_an_app_not_in_use_yet_is_introduced_and_asked_about_before_it_is_used(): void
+    {
+        $context = ['body' => 'だれでも見られるページがほしい', 'settings' => "sns_name\tサイト名\t\"会\"\napp_stock\tStock（アプリ）\tfalse\napp_form\tForm（アプリ）\tfalse"] + $this->context();
+        $answer = ['reply' => '', 'settings' => ['sns_name' => '井戸の会', 'app_form' => 'on'], 'groups' => [['op' => 'make', 'kind' => 'stock', 'spec' => ['title' => '寄付の使いみち', 'content' => '本文']]]];
+        $did = fn (array $c, array $a): string => $this->responder('actions', (string) json_encode(['context' => $c, 'answer' => json_encode($a)]))->output();
+        $said = fn (string $out): string => (string) base64_decode((string) preg_replace('/.*^reply\t(\S*).*/ms', '$1', $out));
+
+        $out = $did($context, $answer);
+        $this->assertStringNotContainsString("group\t", $out);
+        $this->assertStringNotContainsString('app_form', $out);
+        $this->assertStringContainsString("setting\tsns_name", $out);
+        $this->assertStringContainsString('だれでも、あとから自由に書き換えられます', $said($out));
+        $this->assertStringContainsString('『Stock』を使っていいですか？ よければ、まず「寄付の使いみち」を作ります', $said($out));
+        $this->assertStringNotContainsString('Form', $said($out));
+
+        // 聞いたあと・名指しされたとき・もう使っているときは、くり返さない
+        $asked = [['member_id' => 2, 'by' => '管理人', 'body' => $said($out)]];
+        $only = ['settings' => []] + $answer;
+        $this->assertStringContainsString("group\t", $did(['body' => 'いいよ', 'before' => $asked] + $context, $only));
+        $this->assertStringContainsString("group\t", $did(['body' => 'Stock に書いて'] + $context, $only));
+        $this->assertStringContainsString("group\t", $did(['settings' => "app_stock\tStock（アプリ）\ttrue"] + $context, $only));
+        // Stock の OK は、Form の OK ではない
+        $form = ['reply' => '', 'settings' => [], 'groups' => [['op' => 'make', 'kind' => 'form', 'spec' => ['title' => '出欠']]]];
+        $this->assertStringContainsString('『Form』を使っていいですか', $said($did(['body' => 'いいよ', 'before' => $asked] + $context, $form)));
+
+        $prompt = $this->responder('prompt', (string) json_encode($context))->output();
+        $this->assertStringContainsString('Stock「参加者みんなに読んでもらう文書', $prompt);
+        $this->assertStringNotContainsString('{APPS}', $prompt);
+    }
+
     public function test_a_secret_room_is_offered_only_where_nobody_else_reads(): void
     {
         $here = ['secret_rooms' => true, 'private' => true, 'owner_room' => 'http://localhost/groups/5'];

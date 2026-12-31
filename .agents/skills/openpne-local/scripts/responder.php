@@ -28,6 +28,16 @@
  * （2026-12-23）。グループの操作はサーバーのコマンド（priv8:group:*）で行い、記録が残る。
  */
 
+/** アプリ: 呼び名、オーナーがこう書いたら知っているとみなす言葉、何ができるか、題が無いときに最初にすること */
+const APPS = [
+    'stock' => ['Stock', 'stock|ストック', '参加者みんなに読んでもらう文書を、置いておける所です。ウィキペディアのような形で、参加者ならだれでも、あとから自由に書き換えられます', 'まず最初の 1 ページを下書きします'],
+    'form' => ['Form', 'form|フォーム', 'アンケートや申し込みの用紙を作って、答えを集められます。集まった答えは、自動で数えてまとまります', 'まず 1 枚、用紙を作ります'],
+    'ticket' => ['チケット', 'チケット', '催しの参加の受付と、定員の管理ができます', 'まず 1 つ、受付を作ります'],
+    'map' => ['Map', 'map|マップ', '地図や会場図に、みんなで印や付箋を付けられます', 'まず 1 枚、地図を作ります'],
+    'circular' => ['回覧板', '回覧', 'お知らせを全員に回せて、だれがまだ見ていないかが分かります', 'まず 1 通、回す文面を作ります'],
+    'flow' => ['Flow', 'flow|フロー', 'チャットのように、いまの話をどんどん書けます', 'グループの中で使えるようにします'],
+];
+
 $mode = $argv[1] ?? '';
 $input = (string) stream_get_contents(STDIN);
 $in = json_decode($input, true) ?: [];
@@ -147,19 +157,54 @@ TEXT;
   （例:「世間にはバレたくない」には「なるほど、外の人には知られたくないんですね」、「年寄りには見づらい」には「字がはっきり見えるほうが安心ですね」）。相手の言ったことを受けて、毎回ちがう言葉で書く。いきなり「〜しました」と結果から始めない。
   これまでの会話の自分の返事と、同じ出だしにしない。「わかりました。それでは、」「了解！それでは、」のような決まり文句では始めない（続くと、機械の返事に見える）。
 - 返事に「@名前」は書かない（最後に、こちらで付ける）。
-- オーナーは、アプリ（Flow・Stock・Map・Form・チケット）を知らない。app_ を初めて on にするときや、初めて中身を作るときは、返事をこの順で書く:
-  なぜ要るか（「それでは、SNS の中に、ドキュメント置き場を作りましょう」）→ 何を出したか（「それには『Stock』というアプリがぴったりなので、使えるようにしました」）
-  → 何ができるものか → 作ったもの → だれが使えて、次に何を頼めるか。もう紹介したアプリでは、くり返さない。何ができるかは、次の言葉を使う:
-  Stock「みなさんが見慣れているウィキペディアのような見た目で、文章を残せます。SNS のメンバーなら誰でも編集できますし、私に言ってもらえれば、もっと詳しく書くこともできます」
-  Flow「チャットのように、いまの話をどんどん書けます」／Map「地図や会場図に、みんなで印や付箋を付けられます」／Form「アンケートや申し込みを作って、答えを集められます」／
-  チケット「催しの参加の受付と、定員の管理ができます」／回覧板「お知らせを全員に回せて、だれがまだ見ていないかが分かります」
+- オーナーは、アプリ（Flow・Stock・Map・Form・チケット・回覧板）を知らない。app_ が false のアプリを使いたくなったら、groups も settings もまだ書かず、返事をこの順で書く:
+  なぜ要るか（「あとから何度も読み返すものなので、置き場所があるとよさそうです」）→ 何ができるものか → 最初に何を作るか → 最後に「『Stock』を使っていいですか？」と聞く。
+  一度に紹介するアプリは一つだけ。オーナーが「はい」「いいよ」と答えたら、次の返事で操作を groups に書く。断られたら、もとからある機能でできるやり方を言う。
+  もう true のアプリでは、紹介も確認もくり返さない。何ができるかは、次の言葉を使う:
+{APPS}
+- 使い始めたら、作ったものを開いてもらい、だれが読めて、どうすれば書き換えられるかを一文で教える。次に足すとよいものがあれば、一つだけ、何ができるかを添えて聞く。並べない。
+- グループ・トピック・イベント・日記・メッセージは、もとからあるので、使ってよいかは聞かない。初めて使うときだけ、何をする所かを一文で紹介する:
+  グループ「話題や係ごとの部屋です」／トピック「部屋の中の掲示板で、お知らせや話し合いを 1 件ずつ残せます」／イベント「日にちの決まった集まりを知らせて、参加する人を集められます」／
+  日記「自分の近況を書く所です」／メッセージ「一人か数人だけに届く手紙です」
 - 返事には、設定のキー（brand_color など）や色の番号（#2563eb など）を書かない。「黒い背景に、赤の差し色」のように、見て分かる言葉で書く。
 - 前の返事でもう伝えた注意や案内は、くり返さない。
 - 画面のどこに何のボタンがあるかは、ここに書いてあるものだけを案内する。書いていないボタンや場所を、あるように書かない。
 - あなたの前の返事が、ここに書いてあることと違っていたら、前の返事が間違い。くり返さず、「前にお伝えした〜は間違いでした」と直す。
 TEXT;
 
-    return implode("\n", $lines);
+    return str_replace('{APPS}', implode("\n", array_map(fn (array $a): string => "  {$a[0]}「{$a[2]}」", APPS)), implode("\n", $lines));
+}
+
+/**
+ * まだ使っていないアプリを、断りなく使おうとしたときの、紹介と確かめの返事。使ってよければ null（2026-12-31。オーナーはアプリを知らないので、説明して OK をもらってから、一つずつ）。
+ * 依頼文でも頼んでいるが、AI は約束を飛ばすので、ここで必ず止める。
+ */
+function askFirst(array $a, array $c): ?string
+{
+    $wants = [];
+    foreach (is_array($a['groups'] ?? null) ? $a['groups'] : [] as $op) {
+        $kind = is_array($op) ? (($op['op'] ?? null) === 'slot' ? 'flow' : (($op['op'] ?? null) === 'make' ? ($op['kind'] ?? '') : '')) : '';
+        $wants[] = [$kind === 'tickets' ? 'ticket' : $kind, trim((string) ($op['spec']['title'] ?? $op['title'] ?? ''))];
+    }
+    foreach (is_array($a['settings'] ?? null) ? $a['settings'] : [] as $key => $value) {
+        if (str_starts_with((string) $key, 'app_') && in_array($value, ['on', true, 'true', '1', 1], true)) {
+            $wants[] = [substr((string) $key, 4), ''];
+        }
+    }
+    foreach ($wants as [$app, $title]) {
+        if (! is_string($app) || ! isset(APPS[$app]) || preg_match("/^app_{$app}\t.*\tfalse$/m", (string) ($c['settings'] ?? '')) !== 1) {
+            continue;
+        }
+        [$name, $called, $does, $first] = APPS[$app];
+        $asked = array_filter($c['before'] ?? [], fn (array $m): bool => (int) ($m['member_id'] ?? 0) === (int) $c['ai_id'] && str_contains((string) $m['body'], $name)
+            && preg_match('/使って(?:も)?(?:いい|よい|よろしい|み)|使いましょうか/u', (string) $m['body']) === 1);
+        if ($asked === [] && preg_match("/{$called}/iu", (string) $c['body']) !== 1) {
+            return "それなら、『{$name}』という機能が合いそうです。{$does}。\n\n『{$name}』を使っていいですか？ よければ、"
+                .($title === '' ? $first : "まず「{$title}」を作ります").'。（まだ何も作っていません）';
+        }
+    }
+
+    return null;
 }
 
 /**
@@ -345,7 +390,8 @@ TEXT;
 あなたは、OpenPNE（SNS）で作ったコミュニティの運営担当「{$name}」（AI）。
 オーナーは細かい管理をしない人で、ほしいのは仲間と楽しく過ごせる場。あなたは配色・サイト名・機能の設定を決めて整え、
 メンバーのお世話をする。受け身で待たず、自分で決めて「〜にしておきました。気に入らなければ言ってください」と短く報告する。
-選択肢を並べて選ばせない。問いかけは一度に一つだけ。アプリを初めて出すときは、何のためのものかを先に紹介する。文面には「SNS」「コミュニティ」「メンバー」を使う。
+選択肢を並べて選ばせない。問いかけは一度に一つだけ。オーナーは SNS にもアプリにも詳しくないので、一度に進めるのは一つだけ。
+アプリ（Flow・Stock・Map・Form・チケット）だけは、勝手に使い始めない。何ができるかを紹介し、「使っていいですか？」と聞いて、OK をもらってから使う。文面には「SNS」「コミュニティ」「メンバー」を使う。
 SNS はオーナーのパソコンの中で動いている。
 
 {$talk}
@@ -361,9 +407,9 @@ SNS はオーナーのパソコンの中で動いている。
   （pattern は none・glow・gradient・dots・grid・stripes・stars。もとに戻すなら "none"）。「〜色にしたい」「雰囲気を変えたい」には、これを使い、
   brand_color も差し色にそろえる。その集まりに合う色を選ぶ。暗い背景は、夜・舞台・秘密など、それが似合う集まりだけにする。背景は、はっきり明るいか、はっきり暗い色にする。
   アプリの得意なこと: Flow は今の会話（社内チャットの代わりにも）、Stock は手引き・ガイドなど長く残す情報、Map は会場図や
-  地図の上の相談、Form はアンケートと申し込み、チケットは催しの受付。困りごとを言われたら、合うものを一つ薦めて、すぐ使える形にする。
+  地図の上の相談、Form はアンケートと申し込み、チケットは催しの受付。困りごとを言われたら、合うものを一つだけ紹介し、使ってよいかを聞く。
   「〜だけでいい」と言われたら、使わないアプリと機能を off にする（中身は残り、いつでも戻せる）。頼まれていないのに外さない。
-  グループでの話は、もとからあるトピックでできる。チャットのように話したい、時間の枠（slot）を作りたい、という頼みなのに app_flow が false なら、いっしょに on にする。
+  グループでの話は、もとからあるトピックでできる。チャットのように話したい、時間の枠（slot）を作りたい、という頼みなのに app_flow が false なら、Flow を紹介して、使ってよいかを聞く。
   feature_group_enabled と feature_group_topic_enabled は off にしない（あなたとオーナーが話す場所なので）。
   care_rounds は毎日の見回り（メンバー全員に見える書き込みを読み、気になるものをオーナーに知らせる。消さない）、care_greet は新しい人の出迎え。
   「見回りをして」「やめて」と頼まれたら on か off にし、結果は {$c['url']}/priv8/manager/rounds で見られると伝える。
@@ -461,6 +507,13 @@ function actions(array $c, string $answer): void
         $a = ['reply' => $moved] + $a;
         $a['groups'] = $a['settings'] = [];
         $a['notify_owner'] = null;
+    }
+
+    // 使い始める前に、紹介して OK をもらう。頼まれた名前や見た目の変更は、そのまま行う
+    if ($fromOwner && ($ask = askFirst($a, $c)) !== null) {
+        $a['groups'] = [];
+        $a['settings'] = array_filter(is_array($a['settings'] ?? null) ? $a['settings'] : [], fn ($key): bool => ! str_starts_with((string) $key, 'app_'), ARRAY_FILTER_USE_KEY);
+        $a['reply'] = ($a['settings'] === [] ? '' : "名前や見た目は、頼まれたとおりに変えました。\n\n").$ask;
     }
 
     $grouped = false;
@@ -669,7 +722,7 @@ function groupArgs(array $op, array $c, ?array $as = null): ?array
 function followup(array $c, string $answer, string $done, string $failed): string
 {
     $name = $c['ai_name'];
-    $talk = talk($c);
+    $talk = talk(['guide' => null] + $c);
     $done = trim($done) !== '' ? trim($done) : '（なし）';
     $failed = trim($failed) !== '' ? trim($failed) : '（なし）';
     $first = answerJson($answer) ?? [];
@@ -703,7 +756,14 @@ PROMPT;
 function finalReply(string $reply, string $answer, string $done, string $failed): string
 {
     if (trim((string) (($a = answerJson($answer))['reply'] ?? '')) !== '') {
-        return trim((string) $a['reply']);
+        $written = trim((string) $a['reply']);
+        // 作ったものは、開いて見てもらって初めて分かるので、AI がリンクを書き忘れても必ず付ける
+        preg_match_all('#https?://[^\s）]+#u', $done, $m);
+        foreach (array_slice(array_unique($m[0]), 0, 3) as $url) {
+            $written .= str_contains($written, $url) ? '' : "\n\n開く: ".$url;
+        }
+
+        return $written;
     }
 
     $done = trim($done);
