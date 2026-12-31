@@ -45,7 +45,7 @@ Each request makes it more your own. It starts on your own computer; when you wa
 
 Step-by-step examples: [tutorial](docs/tutorial/1-talk.md) (in Japanese).
 
-**Try the chapter of the day.** Every day we play the owner of a different made-up community, and build what was missing. Each feature is a branch: [day1](https://github.com/tejima/openpne-generics/tree/day1), a secret society's rooms that outsiders cannot even see (already in the main version), [day2](https://github.com/tejima/openpne-generics/tree/day2), an apartment block's circulars that show who has not read them yet, and [day3](https://github.com/tejima/openpne-generics/tree/day3), a well-building NPO that pastes its leaflet and gets a plan of the whole site, built one step at a time with each part introduced first. Ask for "openpne-generics, the day3 branch", or tell the AI that installed your site "I want to try day3". (In Japanese.)
+**Try the chapter of the day.** Every day we play the owner of a different made-up community, and build what was missing. Each feature is a branch: [day1](https://github.com/tejima/openpne-generics/tree/day1), a secret society's rooms that outsiders cannot even see (already in the main version), [day2](https://github.com/tejima/openpne-generics/tree/day2), an apartment block's circulars that show who has not read them yet, and [day3](https://github.com/tejima/openpne-generics/tree/day3), a well-building NPO that pastes its leaflet, and its AI manager turns it into a site in conversation, introducing and adding one thing at a time. Ask for "openpne-generics, the day3 branch", or tell the AI that installed your site "I want to try day3". (In Japanese.)
 
 <a id="places"></a>
 
