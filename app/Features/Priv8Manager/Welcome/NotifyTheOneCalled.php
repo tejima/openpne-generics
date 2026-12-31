@@ -25,7 +25,8 @@ class NotifyTheOneCalled extends NotifyTopicCommentPosted
 
             return;
         }
-        self::$to->notify((new TopicCommentedNotification($event->commenter, $event->topic, $event->comment, CommentReason::Reply))
+        // Reply・Related の文は「あなたのトピックに」「あなたのコメントした」で、来たばかりの人には違う
+        self::$to->notify((new TopicCommentedNotification($event->commenter, $event->topic, $event->comment, CommentReason::Group))
             ->locale(self::$to->locale ?? app()->getLocale()));
     }
 }

@@ -89,6 +89,7 @@ class ManagerCareTest extends TestCase
         $second = Member::factory()->create();
         $this->care()->greet();
         $this->assertSame([1, 1, $before], [$first->notifications()->count(), $second->notifications()->count(), $this->owner->notifications()->count()]);
+        $this->assertSame('group', $second->notifications()->sole()->data['reason']);
     }
 
     public function test_people_who_joined_while_greeting_was_off_are_not_called_afterwards(): void
