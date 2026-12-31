@@ -40,7 +40,7 @@ const SCREENS: Record<string, [(of: Records) => string, string[]]> = {
     'the calendar of all groups': [() => '/calendar', [PLAN, GROUP]],
     'the calendar of a group': [(of) => `/groups/${of.group}/calendar`, [PLAN]],
     'what is to be done in all groups': [() => '/todo', [TODO, GROUP]],
-    'the to-dos of a group': [(of) => `/groups/${of.group}/todo`, [TODO, FRIEND]],
+    'the to-dos of a group': [(of) => `/groups/${of.group}/todo`, [TODO, '山の上のロッジ']],
     // priv8: a member's page leads to their diary too.
     'a member': [(of) => `/member/${of.friend}`, [FRIEND]],
     'my friends': [() => '/friend/list', [FRIEND]],

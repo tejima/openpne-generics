@@ -33,8 +33,6 @@ class BlockTableReadersTest extends TestCase
         'Features/Priv8Manager/Reader/PowerTables.php',
         // Names each table with the columns that hold a time.
         'Database/InstantColumns.php',
-        // Imports OpenPNE 3 rows, which name no AI account.
-        'Upgrade/Steps/MemberBlockUpgrade.php',
     ];
 
     public function test_only_the_listed_files_read_the_block_table(): void

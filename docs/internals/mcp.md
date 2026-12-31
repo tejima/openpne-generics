@@ -633,7 +633,9 @@ Four tools over [group-todo.md](group-todo.md), with the rules of its forms (`To
 - **`add-todos` takes up to 100**, all or none. Bringing a list over from another app, a photograph or a message is what an AI does better than a
   form that reads CSV, and a call for each line would run into the budget. `new_list` makes the list with them. A talk message makes one to-do, and `added` says when it had one.
 - **`edit-todo` changes what is sent and marks as done**, in one transaction. An argument no one knows is refused by it and by `add-todos`, as in the calendar.
+- `starred` is for everyone in the group, so its description has it given only when asked for.
 - What a plain list cannot hold, a day and somebody in charge, is said in `note` and not kept.
+- What is sent in one call stands on the list in that order, so an AI can bring a shopping list in the order of the shop. Changing an order afterwards is left to the screen.
 - Renaming a list, making it plain and deleting it are left to the person: a list goes with every to-do on it. The description says so, or an AI sends its person to an administrator.
 
 `read-talk-messages` names the to-do of a message in `todo`, for members of the group alone. A member's own to-dos are told of as own entries of the

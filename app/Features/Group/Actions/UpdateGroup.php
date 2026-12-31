@@ -54,11 +54,13 @@ class UpdateGroup
                 'is_join_notification_enabled' => $data->isJoinNotificationEnabled,
                 'topic_read_access' => $data->topicReadAccess,
                 'topic_post_authority' => $data->topicPostAuthority,
+                ...($data->keepsColor ? [] : ['color' => $data->color]),
             ]);
 
             // A new upload wins over a remove flag.
             if ($image !== null) {
                 $previous = $locked->image()->first();
+                File::disown($previous);
                 $file = $store($image, 'group', (int) $locked->getKey());
                 $locked->update(['file_id' => $file->getKey()]);
 
@@ -67,6 +69,7 @@ class UpdateGroup
 
             if ($removeImage) {
                 $previous = $locked->image()->first();
+                File::disown($previous);
                 $locked->update(['file_id' => null]);
 
                 return $previous;

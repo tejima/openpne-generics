@@ -18,8 +18,8 @@ read only to produce it.
 [`DbBlobFileStorage`](../../app/Files/DbBlobFileStorage.php) keeps the bytes in the database, which
 is the OpenPNE 3 heritage layout and what makes a whole site, images included, one DB dump. Another
 backend, object storage for one, is a `FileStorage` implementation bound in its place by a service
-provider; `openpne:upgrade-from-3` and `openpne:copy-database` read and write `file_bin` directly,
-so such a site moves those bytes itself.
+provider; `openpne:copy-database` reads and writes `file_bin` directly, so such a site
+moves those bytes itself.
 
 ## Memory shape
 
@@ -57,6 +57,10 @@ A File must be deleted through the model: [`FileObserver`](../../app/Observers/F
 what removes the stored bytes and purges the image cache, and a query-builder delete leaves both
 behind.
 
+A save that replaces or removes a picture deletes the File after its commit, as bytes outside the database
+do not come back with a rollback. It calls `File::disown()` in its transaction, before it deletes the row
+that names the file, so that the sweep below finds what a process stopped in between has left.
+
 A request that passed the gate before the delete can still be drawing a variant, and would publish it
 after that purge. Two steps close this in either order: the observer purges again once the delete has
 committed, and [`ImageCache`](../../app/Files/ImageCache.php) re-reads the row after publishing a
@@ -79,6 +83,8 @@ of owner.
   not carry and the remains of a deleted diary, activity or banner
   ([upgrade.md](upgrade.md#openpne-3-upload-files)). `FileUploader::store`'s callers pass an owner or
   `public`.
+- No `related_entity_type`, as well: a picture a save took away, when the process stopped before it was
+  deleted.
 - The owner's row is gone. Deleting a member deletes every file the member owns once the delete
   commits, but a file outlives its member when that purge failed (reported), when the process
   stopped before it ran, or when the member left before this version. A post made while its author
@@ -94,6 +100,6 @@ The sweep keeps, whatever the owner columns say:
 - a file whose owner type is not in the morph map, a link card's picture included:
   `openpne:prune-link-cards` sweeps those.
 
-It refuses to run while an upgrade or a `--force-restart` is unfinished, because the upgrade writes `files` before the
-tables of their owners. It is not scheduled: it is a decision an operator takes, typically once after
+It refuses to run on a site whose upgrade from OpenPNE 3 is not recorded as finished
+([upgrade.md](upgrade.md#the-state-table)), because the upgrade wrote `files` before the tables of their owners. It is not scheduled: it is a decision an operator takes, typically once after
 a cutover.

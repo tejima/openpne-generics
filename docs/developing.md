@@ -1,6 +1,6 @@
 # Developing
 
-`bin/dev-up`, which the README's [installation](getting-started.ja.md#自分で動かすdocker)
+`bin/dev-up`, which [the README](getting-started.ja.md#自分で動かすdocker)
 starts a site with, is the development stack. On first start the `app` container runs
 `composer install`, creates `.env` with `APP_URL` set to the stack's address, generates `APP_KEY`,
 and runs migrations; the `vite` sidecar runs `npm ci` and starts the Vite dev server on `:5173`.
@@ -113,7 +113,7 @@ The other tests in `tests/Feature/Architecture` hold a rule each, and say why at
 
 ## Without Docker
 
-Requires PHP 8.5 or 8.6, Composer 2.x, and Node.js 26+ on the host:
+Requires PHP 8.5 or later, Composer 2.x, and Node.js 26+ on the host:
 
 ```bash
 composer install

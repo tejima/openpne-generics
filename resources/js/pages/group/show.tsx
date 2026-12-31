@@ -28,6 +28,7 @@ import type { CommunityRoleSlug, EventSummary, GroupAbout as GroupAboutData, Top
 import { DayInWords, DayTile } from '@/components/sections/day-tile';
 import { GroupGrid, type HomeGroup } from '@/components/sections/group-grid';
 import { HomeSection } from '@/components/sections/home-section';
+import { IDENTITY_COLORS, type IdentityColor } from '@/components/sections/identity-visual';
 import { PeopleGrid } from '@/components/sections/people-grid';
 import { type HomePhoto, PhotoGrid } from '@/components/sections/photo-grid';
 import { AddRow, SectionRow } from '@/components/sections/section-row';
@@ -36,6 +37,7 @@ import { type VideoData, YoutubeVideos } from '@/components/youtube-videos';
 import { GroupBasicPage } from '../priv8/basic-page';
 
 interface GroupIdentity extends HeaderProfile {
+    color: IdentityColor | null;
     bioVideos: VideoData[];
     memberCount: number;
     categoryName: string | null;
@@ -116,7 +118,7 @@ function UpstreamGroupShow() {
             )}
 
             <ProfileHeader
-                profile={group}
+                profile={{ ...group, avatarColor: group.color && IDENTITY_COLORS[group.color] }}
                 as="h1"
                 shape="square"
                 clampBio={false}

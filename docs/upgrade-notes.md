@@ -9,8 +9,18 @@ The newest is first. Read every section between the release the site runs and th
 These are the parts a site's own code is likely to use, not a full list: step 4 of the update finds
 the rest. Class names leave out the leading `App\`.
 
-## After 4.0.0-alpha.6
+## After 2027.01.01
 
+- **The upgrade from OpenPNE 3 is gone.** 2027.01.01 is the last release that has it: `app/Upgrade`, `database/upgrade` and the commands
+  `openpne:upgrade-from-3`, `openpne:upgrade-status`, `openpne:verify-upgrade` and `openpne:upgrade-matrix`. A site that runs OpenPNE
+  already loses nothing. One that still has to come from OpenPNE 3 goes through that release ([upgrading-from-openpne3.md](upgrading-from-openpne3.md)).
+  - A step of the site's own (`Upgrade\UpgradeStep`) is run on 2027.01.01, before the update.
+  - The names of OpenPNE 3's settings went with it: `op3SourceName()` and `fromOp3SourceName()` of `Support\SnsSettingKey`,
+    `Support\PreferenceKey` and `Mail\Template\MailTemplate`; `SnsSettingKey::isMigratedFromOp3()`, `op3ValueMap()`, `op3FormDefault()`
+    and `op3NullValueIsKept()`; `PreferenceKey::upgradableCases()`; `MailTemplate::importable()`; `NotificationKind::op3ConfigName()` and
+    `importableCases()`; `GroupRole::op3PositionName()`; `GadgetLayout::op3Type()` and `op3TypeMap()`. A case that a site added to one of
+    these enums leaves out its line there, and a `MailTemplateDefinition` or `NotificationKindDefinition` its `op3SourceName` or `op3Name`.
+  - `Upgrade\Runner\EmojiMap` is `Support\CarrierEmoji`.
 - **The admin sidebar no longer lists the settings**: they are on a page of their own, `/admin/settings`, by topic
   ([admin-navigation.md](internals/admin-navigation.md)). The addresses of the screens stay.
   - `AdminApp::GROUPS` is `Members`, `Content` and `Site administration`. A row that `AdminRows` adds to `__('Settings')`,
@@ -22,6 +32,10 @@ the rest. Class names leave out the leading `App\`.
   added to the `rules()` of a request in `Http\Requests` goes there.
   - `Http\Requests\Reactions\StoreReactionRequest` is gone: `ReactionInput::rules()` and `ReactionInput::removeRules()` have its rules.
   - `GroupEventFormData::of($event)` is gone: `EventInput::over($event, $changes)` gives the event with the changes put over it.
+
+## 2027.01.01
+
+Nothing that a site's own code is likely to use.
 
 ## 4.0.0-alpha.6
 

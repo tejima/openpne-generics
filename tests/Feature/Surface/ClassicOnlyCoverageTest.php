@@ -28,7 +28,7 @@ class ClassicOnlyCoverageTest extends TestCase
     /** Canonical GET route names with no Classic twin: 404 under classic_only, by the Inertia render gate. */
     private const MODERN_ONLY = [
         'dashboard', 'home.issues', 'home.latest',
-        'group.recent', 'group.calendar.mine', 'group.todo.mine', 'group.talk.saved.index',
+        'group.recent', 'group.calendar.mine', 'group.todo.mine', 'group.todo.own', 'group.talk.saved.index',
         // priv8: Discord 風のフロー（Classic の画面はない）
         'priv8.flow.index',
         // priv8: アンケート（Classic の画面はない）
@@ -73,6 +73,7 @@ class ClassicOnlyCoverageTest extends TestCase
         'priv8.maps.go',
         'timeline.index.rows', 'timeline.friend.rows', 'timeline.member.rows', 'timeline.tag.rows',
         'group.talk.mention_candidates', 'group.talk.rows',
+        'group.todo.mark',
         'message.chat.recipients',
         'message.chat.withdrawn.messages',
         'member.reauth.passkey.options',

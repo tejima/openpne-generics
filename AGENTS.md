@@ -15,7 +15,7 @@ If you were asked to work on a site and do not run on its server, ask how you ca
   site looks or works afterwards, follow
   [.agents/skills/openpne-customize/SKILL.md](.agents/skills/openpne-customize/SKILL.md).
 - **Asked for a chapter** (「day2 をインストールして」「day2 を試したい」): the branches `day1`, `day2`, … each add one
-  feature on top of `main`. For a new site clone with `-b day2`, then install as above; for a site that already runs,
+  feature on top of `main` as it was that day; most get no later fixes. For a new site clone with `-b day2`, then install as above; for a site that already runs,
   follow 「章を試す」 in [.agents/skills/openpne-support/SKILL.md](.agents/skills/openpne-support/SKILL.md).
 - **Looking after a site installed that way** (「更新して」「控えを取って」「開かない」): follow
   [.agents/skills/openpne-support/SKILL.md](.agents/skills/openpne-support/SKILL.md).

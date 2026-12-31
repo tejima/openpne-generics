@@ -1,3 +1,4 @@
+import type { IdentityColor } from '@/components/sections/identity-visual';
 import type { GroupTagGroup } from '@/lib/group-tags';
 
 export interface AuthUser {
@@ -50,6 +51,7 @@ export interface TalkNavRoom {
     id: number;
     name: string;
     imageUrl: string | null;
+    color: IdentityColor | null;
     unread: number;
     muted: boolean;
 }
