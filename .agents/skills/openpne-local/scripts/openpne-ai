@@ -686,6 +686,14 @@ mark_installed() {
   git update-ref refs/openpne/installed "origin/$(track)" 2>/dev/null || true
 }
 
+# 使われていると分かった章のほかは、公開した日のまま置いてある。本線にだけある直しがあれば知らせる
+behind_main() {
+  if [ "$1" = main ]; then return 0; fi
+  fetch_track main
+  missing=$(git rev-list --count --first-parent "origin/$1..origin/main")
+  if [ "$missing" -gt 0 ]; then echo "この章（$1）には、本線の新しい直し $missing 件が入っていない（安全の直しが含まれることもある）。本線に戻すなら openpne-ai chapter main。書いたものは残る"; fi
+}
+
 own_changes() { [ -n "$(git status --porcelain)" ] || [ "$(git rev-parse HEAD)" != "$1" ]; }
 
 cmd_update() {
@@ -696,9 +704,13 @@ cmd_update() {
   fetch_track "$from"
   new=$(git rev-parse "origin/$from")
   if [ "${1:-}" = --apply ]; then cmd_apply; return; fi   # この SNS だけの変更を、手で新しい版に載せ替えたあと
-  if [ "$old" = "$new" ]; then echo "もう最新です"; return; fi
+  if [ "$old" = "$new" ]; then
+    if [ "$from" = main ]; then echo "もう最新です"; else echo "$from に新しい版はありません"; behind_main "$from"; fi
+    return
+  fi
   echo "新しい版があります。変わったこと:"
   git log --oneline --no-merges -n 20 "$old..$new"
+  behind_main "$from"
   [ "${1:-}" != --check ] || return 0
   if own_changes "$old"; then
     echo "この SNS だけの変更があるので、自動では入れ替えない。openpne-support の「変更があるとき」に従う（入っている版 ${old}、新しい版 ${new}）" >&2
@@ -728,7 +740,7 @@ cmd_chapter() {
   fetch_track main
   fetch_track "$to" || { echo "$to という章は、まだ無い" >&2; exit 1; }
   # 章に入っている本線が、いまの本線より古いと、データベースのほうが新しくなってしまう
-  git merge-base --is-ancestor "$(git merge-base "$old" origin/main)" "origin/$to" || { echo "$to は、いま入っている版より古い本線の上にある。追いつくまで入れ替えない" >&2; exit 6; }
+  git merge-base --is-ancestor "$(git merge-base "$old" origin/main)" "origin/$to" || { echo "$to は公開した日のままで、いま入っている版より古い。そのまま入れ替えると新しい直しを失うので、入れ替えない。openpne-support の「章のほうが古いとき」に従う" >&2; exit 6; }
   cmd_backup
   git reset -q --keep "origin/$to"
   if [ "$to" = main ]; then rm -f "$CHAPTER"; else printf '%s\n' "$to" > "$CHAPTER"; fi

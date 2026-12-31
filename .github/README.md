@@ -33,13 +33,19 @@
 ねえ AI github.com/tejima/openpne-generics の day2 をインストールして
 ```
 
-もう入れてあるなら、入れてくれた AI に「**day2 を試したい**」。書いたものはそのままです。戻すときは「本線に戻して」。
+もう入れてあるなら、入れてくれた AI に「**day2 を試したい**」。書いたものはそのままです。
 
 入ったら、管理人室でこう頼みます。
 
 > **あなた**　土曜の 10 時から 12 時まで断水するって、みんなに回覧して。だれがまだ見てないかも知りたい
 
 町会、PTA、同窓会、部活の連絡にも。
+
+## この章は、公開したときのままです
+
+**2026 年 12 月 31 日の版**です。それより後の直しは、安全の直しも入っていません。使う人がいると分かった章から、新しくしていきます。[使ってみたら、ひとこと教えてください](https://github.com/tejima/openpne-generics/issues/new?template=0-use.yml&title=%E4%BD%BF%E3%81%84%E6%96%B9%3A%20day2%20)。
+
+本線に戻すときは、入れてくれた AI に「**本線に戻して**」。この章の機能の画面は消えますが、書いたものは残り、新しい直しが届くようになります。人を招いて外に公開するなら、本線をどうぞ。
 
 <p align="center"><a href="https://github.com/tejima/openpne-generics/tree/day1">← Day 1　悪の秘密結社</a> ・ <a href="https://github.com/tejima/openpne-generics#days">ほかの章を見る</a></p>
 
