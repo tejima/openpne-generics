@@ -155,6 +155,8 @@ class KitMomentsTest extends TestCase
 
     public function test_ticket_sales_flow_when_the_first_type_goes_on_sale(): void
     {
+        // 作る間に秒が変わると、下で比べる時刻と 1 秒ずれる
+        $this->freezeSecond();
         $event = TicketEvent::query()->create([
             'owner_id' => $this->hanako->id, 'group_id' => $this->camp->id, 'audience' => TicketEvent::AUDIENCE_GROUP, 'title' => '川の日',
             'status' => TicketEvent::STATUS_DRAFT, 'max_per_member' => 2,
