@@ -403,7 +403,7 @@ hanako@example.com を招待するリンクを作って
 |---|---|---|
 | [**Day 1**](https://github.com/tejima/openpne-generics/tree/day1) | 悪の秘密結社 | 入っていない人には、あることも分からない部屋<br><sub>この機能は、もう最初から入っています</sub> |
 | [**Day 2**](https://github.com/tejima/openpne-generics/tree/day2) | マンションの管理組合 | だれがまだ見ていないかが分かる回覧板と、QR コードの招待の貼り紙 |
-| [**Day 3**](https://github.com/tejima/openpne-generics/tree/day3) | 井戸を贈る NPO | 紹介文を貼ると見取り図が出て、ひと押しで SNS が建つ |
+| [**Day 3**](https://github.com/tejima/openpne-generics/tree/day3) | 井戸を贈る NPO | 紹介文を貼ると見取り図が出て、何をする所かを読みながら、一つずつ SNS ができていく |
 
 > **あなた**　ねえ AI github.com/tejima/openpne-generics の day3 をインストールして
 
