@@ -20,7 +20,7 @@ use App\Support\SnsSettingKey;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
-/** 見取り図のうち、選ばれたものだけを建てる。1 つが失敗しても、ほかは続ける。もう建てたものは二度作らない */
+/** 見取り図のうち、選ばれたものだけを作る。1 つが失敗しても、ほかは続ける。もう建てたものは二度作らない */
 final class BlueprintBuilder
 {
     public function __construct(
@@ -30,11 +30,16 @@ final class BlueprintBuilder
         private readonly SnsSettingService $settings,
     ) {}
 
-    /** @param list<int> $chosen 選んだ中身の番号 */
-    public function build(Blueprint $blueprint, Member $owner, array $chosen): void
+    /**
+     * @param  list<int>  $chosen  作る中身の番号
+     * @param  list<int>  $later  いまは作らない中身の番号。やっぱり作るなら $chosen に入れる
+     */
+    public function build(Blueprint $blueprint, Member $owner, array $chosen, array $later = []): void
     {
         $context = new OperationContext($owner, 'ai-manager', 'blueprint:'.$blueprint->id);
-        $items = $blueprint->items;
+        $items = array_map(fn (int $i, array $item): array => ['later' => in_array($i, $later, true) || (($item['later'] ?? false) && ! in_array($i, $chosen, true))] + $item,
+            array_keys($blueprint->items), $blueprint->items);
+        $blueprint->update(['items' => $items]);
         foreach ($items as $i => $item) {
             if (! in_array($i, $chosen, true) || ($item['result']['ok'] ?? false)) {
                 continue;

@@ -11,7 +11,7 @@ use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 use Symfony\Component\HttpFoundation\Response;
 
-/** 見取り図（/blueprint/番号）。描いてもらったオーナーだけが見て、選んで、建てる */
+/** 見取り図（/blueprint/番号）。描いてもらったオーナーだけが見て、紹介を読みながら、一つずつ作っていく */
 class BlueprintController extends Controller
 {
     public function show(Request $request, Blueprint $blueprint): InertiaResponse
@@ -23,7 +23,6 @@ class BlueprintController extends Controller
             'title' => $blueprint->title,
             'items' => $blueprint->items,
             'missing' => $blueprint->missing,
-            'built' => $blueprint->built_at !== null,
             // 見取り図に無くても、もうあるグループには書き込める
             'groups' => Group::query()->whereIn('name', array_values(array_unique(array_filter(array_column($blueprint->items, 'group')))))->pluck('name')->all(),
         ]]);
@@ -32,9 +31,9 @@ class BlueprintController extends Controller
     public function build(Request $request, Blueprint $blueprint, BlueprintBuilder $builder): Response
     {
         $owner = $this->owner($request, $blueprint);
-        $data = $request->validate(['items' => ['required', 'array', 'min:1'], 'items.*' => ['integer', 'between:0,'.(count($blueprint->items) - 1)]], [], ['items' => '建てるもの']);
+        $data = $request->validate(['items' => ['present', 'array'], 'later' => ['array'], 'items.*' => $number = ['integer', 'between:0,'.(count($blueprint->items) - 1)], 'later.*' => $number], [], ['items' => '作るもの']);
         // 二度押しで、同じものが二つできないように
-        Cache::lock('priv8-blueprint-'.$blueprint->id, 120)->block(30, fn () => $builder->build($blueprint->refresh(), $owner, array_map('intval', $data['items'])));
+        Cache::lock('priv8-blueprint-'.$blueprint->id, 120)->block(30, fn () => $builder->build($blueprint->refresh(), $owner, array_map('intval', $data['items']), array_map('intval', $data['later'] ?? [])));
 
         // 名前と色が変わるので、画面を丸ごと開き直す
         return Inertia::location($blueprint->url());

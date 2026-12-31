@@ -4,6 +4,8 @@ export type BlueprintItem = {
     from: string | null;
     /** もとの文に無い数字と約束の言葉 */
     odd?: string[];
+    /** いまは作らないと決めた */
+    later?: boolean;
     result?: { ok: boolean; url?: string; note?: string };
 } & (
     | { kind: 'name' | 'tagline'; value: string }
@@ -19,7 +21,6 @@ export interface BlueprintData {
     title: string;
     items: BlueprintItem[];
     missing: string[];
-    built: boolean;
     /** 書き込む先のうち、もう SNS にあるグループ */
     groups: string[];
 }

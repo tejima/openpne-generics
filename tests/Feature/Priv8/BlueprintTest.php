@@ -62,7 +62,7 @@ class BlueprintTest extends TestCase
         // 紹介文に無い「もとの文」は、もとの文として見せない
         $this->assertSame(['みずおと井戸の会', null, null, null, '活動報告会は 2027年1月24日'], array_column($blueprint->items, 'from'));
         $this->actingAs($this->owner)->get($blueprint->url())->assertOk()->assertInertia(fn (AssertableInertia $p) => $p
-            ->component('blueprint/show')->has('blueprint.items', 5)->where('blueprint.built', false)->where('blueprint.missing', ['会費']));
+            ->component('blueprint/show')->has('blueprint.items', 5)->where('blueprint.missing', ['会費']));
     }
 
     public function test_a_number_or_promise_the_text_does_not_have_is_pointed_out(): void
@@ -93,6 +93,20 @@ class BlueprintTest extends TestCase
         $this->post($blueprint->url(), ['items' => [0, 1, 3, 4]])->assertRedirect();
         $this->assertSame([1, 1, 1], [Group::query()->count(), GroupEvent::query()->count(), GroupTopic::query()->count()]);
         $this->get('/')->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->where('notices.items.0.title', 'ようこそ')->where('notices.events.0.name', '活動報告会'));
+    }
+
+    public function test_what_the_owner_puts_off_is_remembered_and_can_be_made_later(): void
+    {
+        $this->draw();
+        $blueprint = Blueprint::query()->sole();
+        $this->actingAs($this->owner)->post($blueprint->url(), ['items' => [], 'later' => [0, 1]])->assertRedirect();
+        $this->assertSame([true, true, false], array_column(array_slice($blueprint->refresh()->items, 0, 3), 'later'));
+        $this->assertSame([0, null], [Group::query()->count(), $blueprint->built_at]);
+
+        $this->post($blueprint->url(), ['items' => [1], 'later' => []])->assertRedirect();
+        $this->assertSame([true, false], array_column(array_slice($blueprint->refresh()->items, 0, 2), 'later'));
+        $this->assertSame('お知らせ', Group::query()->sole()->name);
+        $this->post($blueprint->url(), ['items' => [99]])->assertSessionHasErrors('items.0');
     }
 
     public function test_a_room_for_a_few_is_hidden_from_the_rest(): void

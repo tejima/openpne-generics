@@ -9,13 +9,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
 /**
- * 見取り図（章 day3）: 紹介文から AI が描いた、SNS の形の案。オーナーが見て、要るものだけを選び、ひと押しで建てる。
+ * 見取り図（章 day3）: 紹介文から AI が描いた、SNS の形の案。オーナーが、何をする所かの紹介を読みながら、一つずつ選んで作っていく（2026-12-31）。
  *
  * @property int $id
  * @property int $owner_id
  * @property string $title
  * @property string $source もとの紹介文
- * @property list<array<string, mixed>> $items BlueprintItems の形。建てたものには result が付く
+ * @property list<array<string, mixed>> $items BlueprintItems の形。作ったものには result、いまは作らないと決めたものには later が付く
  * @property list<string> $missing 紹介文からは分からなかったこと
  * @property Carbon|null $built_at
  * @property Carbon $created_at

@@ -286,7 +286,7 @@ class KitMaker
         $missing = array_values(array_filter(is_array($spec['missing'] ?? null) ? $spec['missing'] : [], fn (mixed $m): bool => is_string($m) && Str::trim($m) !== '' && mb_strlen($m) <= 200));
         $blueprint = Blueprint::query()->create(['owner_id' => $member->getKey(), 'title' => $title, 'source' => $source, 'items' => $items, 'missing' => array_slice($missing, 0, 8)]);
 
-        return [OperationResult::DONE, "見取り図「{$title}」を描きました（中身 ".count($items).' つ）。まだ何も作っていません。オーナーが見取り図を開いて、要らないものを外し、「この形で建てる」を押すと、まとめてできます。', url($blueprint->url())];
+        return [OperationResult::DONE, "見取り図「{$title}」を描きました（中身 ".count($items).' つ）。まだ何も作っていません。オーナーが見取り図を開くと、名前と色から順に、何をする所かの紹介を読みながら、一つずつ作っていけます。', url($blueprint->url())];
     }
 
     /**

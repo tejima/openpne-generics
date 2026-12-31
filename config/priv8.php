@@ -117,7 +117,7 @@ return Priv8SiteSettings::apply([
         'role_ids' => env('PRIV8_DISCORD_ROLE_IDS', ''),
     ],
 
-    // 見取り図（App\Features\Priv8Blueprint、/blueprint）。紹介文を渡すと、管理人が SNS の形の案を描き、オーナーが選んでひと押しで建てる
+    // 見取り図（App\Features\Priv8Blueprint、/blueprint）。紹介文を渡すと、管理人が SNS の形の案を描き、オーナーが紹介を読みながら一つずつ作っていく
     'blueprint' => (bool) env('PRIV8_BLUEPRINT', false),
 
     // 画面の確認用のログイン（App\Features\Priv8CheckLogin）。既定はオフ。オンにすると、サーバーの中の priv8:check-login が
