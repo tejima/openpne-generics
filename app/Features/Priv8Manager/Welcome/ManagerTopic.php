@@ -114,13 +114,13 @@ final class ManagerTopic
         if ($room === null || $topic === null) {
             throw new ManagerRefused('管理人室がありません。');
         }
-        $this->say($topic, self::to($member, $body));
+        $this->say($topic, self::to($member, $body), $member);
     }
 
     /** 頼みへの返事。だれへの返事かを、最後に付ける */
     public function reply(GroupTopic $topic, Member $to, string $body): void
     {
-        $this->say($topic, self::to($to, $body));
+        $this->say($topic, self::to($to, $body), $to);
     }
 
     public static function posted(TopicPosted $event): void
@@ -334,10 +334,16 @@ final class ManagerTopic
         return preg_replace(["/^\s*{$at}(さん)?[、,\s]\s*/u", "/\s+{$at}(さん)?\s*$/u"], '', $body)."\n\n@".$member->name;
     }
 
-    private function say(GroupTopic $topic, string $body): void
+    /** $to があれば、その人だけに知らせる（NotifyTheOneCalled） */
+    private function say(GroupTopic $topic, string $body, ?Member $to = null): void
     {
         $manager = app(ManagerDesk::class)->manager() ?? throw new ManagerRefused('管理人がいません。');
-        ($this->comment)($manager, $topic, $body);
+        NotifyTheOneCalled::$to = $to;
+        try {
+            ($this->comment)($manager, $topic, $body);
+        } finally {
+            NotifyTheOneCalled::$to = null;
+        }
     }
 
     private static function ownDiary(array $state): ?Diary

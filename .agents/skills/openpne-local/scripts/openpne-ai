@@ -441,7 +441,7 @@ respond() {
   # 答えの形が崩れていたり、していないことを「しておきました」と書いていたら、オーナーに言い直させず、もう一度だけ考えさせる
   if ! printf '%s' "$answer" | php_in app php "$RESPONDER" readable; then
     log "答えが使えないので、もう一度考えさせる"
-    printf '\n\n前の答えは使えなかった。JSON の形を守る。「しておきました」と書くなら、その操作を必ず settings か groups に入れる。入れないなら、したと書かない。\n' >> "$work/prompt.txt"
+    printf '\n\n前の答えは使えなかった。JSON の形を守る。「しておきました」と書くなら、その操作を必ず settings か groups に入れる。入れないなら、したと書かない。毎日や決まった時刻に自動で行うことは、できないので約束しない。\n' >> "$work/prompt.txt"
     answer=$(think "$work" prompt.txt answer.txt)
   fi
 

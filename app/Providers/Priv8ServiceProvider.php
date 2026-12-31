@@ -36,6 +36,7 @@ use App\Features\Priv8Manager\ManagerDesk;
 use App\Features\Priv8Manager\OwnerRoom;
 use App\Features\Priv8Manager\Power\PowerStopped;
 use App\Features\Priv8Manager\Welcome\ManagerTopic;
+use App\Features\Priv8Manager\Welcome\NotifyTheOneCalled;
 use App\Features\Priv8Manager\Welcome\WelcomeDoor;
 use App\Features\Priv8Manager\Welcome\WelcomeFriends;
 use App\Features\Priv8Manager\Welcome\WelcomeTour;
@@ -56,6 +57,7 @@ use App\Features\Priv8SiteEvents\Priv8GroupEventController;
 use App\Features\Priv8Stock\StockGroupPages;
 use App\Features\Priv8Wording\WordingLoader;
 use App\Features\Profile\ProfileController;
+use App\Listeners\GroupTopic\NotifyTopicCommentPosted;
 use App\Models\Diary;
 use App\Models\Group;
 use App\Models\GroupMessage;
@@ -117,6 +119,9 @@ class Priv8ServiceProvider extends ServiceProvider
 
         // 退会のとき、プライベートチャンネルも消す（App\Features\Priv8PrivateChannel）
         $this->app->bind(WithdrawMember::class, Priv8WithdrawMember::class);
+
+        // 管理人が一人に話しかけたとき、部屋の全員に知らせない（App\Features\Priv8Manager\Welcome\NotifyTheOneCalled）
+        $this->app->bind(NotifyTopicCommentPosted::class, NotifyTheOneCalled::class);
     }
 
     public function boot(Router $router): void
