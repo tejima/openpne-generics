@@ -60,5 +60,8 @@ final class Priv8InstantColumns
         'priv8_wiki_pages' => ['created_at', 'updated_at'],
         'priv8_wiki_revisions' => ['created_at'],
         'priv8_wiki_watches' => ['created_at'],
+        // ランチランダマイザー（App\Features\Priv8Lunch）
+        'site_lunch_days' => ['closes_at', 'drawn_at', 'created_at', 'updated_at'],
+        'site_lunch_seats' => ['leaves_at'],
     ];
 }

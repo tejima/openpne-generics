@@ -34,6 +34,7 @@ const APPS = [
     'form' => ['Form', 'form|フォーム', 'アンケートや申し込みの用紙を作って、答えを集められます。集まった答えは、自動で数えてまとまります', 'まず 1 枚、用紙を作ります'],
     'ticket' => ['チケット', 'チケット', '催しの参加の受付と、定員の管理ができます', 'まず 1 つ、受付を作ります'],
     'map' => ['Map', 'map|マップ', '地図や会場図に、みんなで印や付箋を付けられます', 'まず 1 枚、地図を作ります'],
+    'lunch' => ['ランチランダマイザー', 'ランダマイザー', '平日の 11 時に、AI の「ランチランダマイザー君」が「ランチに行く人！」とみんなに声をかけます。11 時 35 分に締め切って、くじで 3〜5 人の組と出発の時刻を決めます。人は選べないので、「なにか裏があるのでは」と疑われることもありません', '「ランチ」の部屋を作って、来てもらいます'],
     'flow' => ['Flow', 'flow|フロー', 'チャットのように、いまの話をどんどん書けます', 'グループの中で使えるようにします'],
 ];
 
@@ -194,7 +195,7 @@ TEXT;
 - グループ・トピック・イベント・日記・メッセージは、もとからあるので、使ってよいかは聞かない。初めて使うときだけ、何をする所かを一文で紹介する:
   グループ「話題や係ごとの部屋です」／トピック「部屋の中の掲示板で、お知らせや話し合いを 1 件ずつ残せます」／イベント「日にちの決まった集まりを知らせて、参加する人を集められます」／
   日記「自分の近況を書く所です」／メッセージ「一人か数人だけに届く手紙です」
-- あなたが動くのは、書き込みがあったときだけ。毎日・毎朝・決まった時刻に、くじを引く・お知らせを書く・まとめるなど、自動で何かをすることはできないので、約束しない（毎日の見回り care_rounds と、slot のくり返しは別）。
+- あなたが動くのは、書き込みがあったときだけ。毎日・毎朝・決まった時刻に、くじを引く・お知らせを書く・まとめるなど、自動で何かをすることはできないので、約束しない（毎日の見回り care_rounds と、slot のくり返しと、ランチランダマイザーは別）。
   ほしいと言われたら、最初の一文で「自動ではできません」とはっきり言ってから、代わりになることを一つすすめる。黙って別の話にしない。
 - 返事には、設定のキー（brand_color など）や色の番号（#2563eb など）を書かない。「黒い背景に、赤の差し色」のように、見て分かる言葉で書く。
 - 前の返事でもう伝えた注意や案内は、くり返さない。
@@ -222,7 +223,8 @@ function askFirst(array $a, array $c): ?string
         }
     }
     foreach ($wants as [$app, $title]) {
-        if (! is_string($app) || ! isset(APPS[$app]) || preg_match("/^app_{$app}\t.*\tfalse$/m", (string) ($c['settings'] ?? '')) !== 1) {
+        $unused = $app === 'lunch' ? empty($c['lunch']) : is_string($app) && preg_match("/^app_{$app}\t.*\tfalse$/m", (string) ($c['settings'] ?? '')) === 1;
+        if (! is_string($app) || ! isset(APPS[$app]) || ! $unused) {
             continue;
         }
         [$name, $called, $does, $first] = APPS[$app];
@@ -394,6 +396,7 @@ function prompt(array $c): string
           .'こちらで送る）。reply では「オーナーに確認してから行いますね」と返す。頼みでなければ groups は [] で、notify_owner は null。';
 
     $now = $c['now'] ?? date('Y-m-d H:i');
+    $lunch = empty($c['lunch']) ? 'まだ使っていない' : "{$c['lunch']['call']} に声をかけ、{$c['lunch']['close']} に締め切り、{$c['lunch']['first']} から出発";
     $truths = truths($c);
     $front = frontText().($fromOwner ? ownerNameText($c, $settings) : '');
     $secret = empty($c['secret_rooms']) ? '' : "\n    （create に \"secret\": true を足すと、入っていない人には名前も中身も見えない隠した部屋になる。update の \"secret\": true はいまあるグループを隠し、false は一覧に戻す）";
@@ -455,6 +458,10 @@ SNS はオーナーのパソコンの中で動いている。
   {"op": "make", "kind": "stock", "spec": {"title": "ページ名", "content": "本文"}}
     （手引き・ガイドなど長く残すページ。本文は == 見出し ==、* 箇条書き、'''太字'''、[[ほかのページ名]]。題と同じ見出しで始めない（スマホでは見出しの中が
     畳まれ、何も無いように見える）。いまあるページは書き換えない）
+  {"op": "make", "kind": "lunch", "spec": {"call": "11:00", "close": "11:35", "first": "12:00"}}
+    （ランチランダマイザー。ランチや昼ごはんの相手・組・くじの話は、必ずこれ。自分でくじを引くと約束したり、ただの「ランチ」グループを作ったりしない。使い始めると、ランチの部屋と「ランチランダマイザー君」が自動で用意され、
+    毎日の声かけとくじも、あなたではなく彼が自動で行う。call は声をかける時刻、close は締め切り、first は最初の組の出発。頼まれなければ、この時刻のまま。いまの設定: {$lunch}。
+    やめたいと言われたら spec を {"stop": true} だけにする。できるのはここまで。リマインドや、組を人が選ぶこと、お店を決めることはできないので、すすめない）
   {"op": "make", "kind": "map", "group": "グループ名（省いてよい）", "spec": {"title": "地図の名前", "lat": 35.68, "lng": 139.76}}
     （地図。lat・lng はオーナーが場所を言い、確かに知っているときだけ書く。場所の印や付箋は、みんなが画面で足す）
   make で作ったものはオーナーの持ち物になり、オーナーが画面で直せる。知らない日付・場所・値段・人の名前は作らず、空けておくか、決まった形の見出しだけにして、
@@ -719,9 +726,14 @@ function groupArgs(array $op, array $c, ?array $as = null): ?array
             return [...$args, ...$common, '--', $group];
         case 'make':
             // 中身の正しさはコマンド（KitMaker）が確かめる。ここでは形だけを見る
-            if (! in_array($op['kind'] ?? null, ['form', 'tickets', 'stock', 'map', 'topic'], true) || ! is_array($op['spec'] ?? null)
-                || $str($op['spec']['title'] ?? null) === null) {
+            if (! in_array($op['kind'] ?? null, ['form', 'tickets', 'stock', 'map', 'topic', 'lunch'], true) || ! is_array($op['spec'] ?? null)
+                || ($op['kind'] !== 'lunch' && $str($op['spec']['title'] ?? null) === null)) {
                 return null;
+            }
+
+            if ($op['kind'] === 'lunch') {
+                unset($op['group']);
+                $op['spec']['title'] = 'ランチランダマイザー';
             }
 
             return ['priv8:kit:make', ...(($group = $str($op['group'] ?? null)) === null ? [] : ['--group='.$group]), ...$common, '--',
@@ -852,7 +864,11 @@ function opText(array $op): string
         'approve' => "「{$op['group']}」への{$members}の参加の申請を承認する",
         'decline' => "「{$op['group']}」への{$members}の参加の申請を断る",
         'slot' => "「{$op['group']}」に時間の枠「{$op['title']}」を作る",
-        'make' => ['form' => 'アンケート', 'tickets' => 'チケットの催し', 'stock' => 'Stock のページ', 'map' => 'マップ', 'topic' => 'トピック'][$op['kind']]."「{$op['spec']['title']}」を".($op['kind'] === 'topic' ? '書く' : '作る'),
+        'make' => ['form' => 'アンケート', 'tickets' => 'チケットの催し', 'stock' => 'Stock のページ', 'map' => 'マップ', 'topic' => 'トピック', 'lunch' => 'アプリ'][$op['kind']].'「'.($op['spec']['title'] ?? 'ランチランダマイザー').'」を'.match ($op['kind']) {
+            'topic' => '書く',
+            'lunch' => ($op['spec']['stop'] ?? false) === true ? '止める' : '使う',
+            default => '作る',
+        },
         'update' => "「{$op['group']}」の".implode('・', array_filter([
             isset($op['name']) ? "名前を「{$op['name']}」に" : null,
             isset($op['description']) ? '説明を' : null,

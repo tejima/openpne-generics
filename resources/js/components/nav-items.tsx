@@ -34,7 +34,7 @@ export function NavItems({
     const { url, props } = usePage<PageProps>();
     const unread = props.unread;
     // priv8: no timeline entry (lib/priv8-nav-trim); our apps after the groups.
-    const sections = withoutSiteHiddenNav(withPriv8Home(withPriv8Apps(withoutHiddenNav(visibleNavSections(props.enabledFeatures, props.modernHome, props.menu), props.priv8NavTrim === true), props.enabledFeatures.groupTalk === true, props.priv8Forms === true, props.priv8Maps === true, props.priv8Stock === true), props.priv8BasicPages === true), props.priv8NavHidden);
+    const sections = withoutSiteHiddenNav(withPriv8Home(withPriv8Apps(withoutHiddenNav(visibleNavSections(props.enabledFeatures, props.modernHome, props.menu), props.priv8NavTrim === true), props.enabledFeatures.groupTalk === true, props.priv8Forms === true, props.priv8Maps === true, props.priv8Stock === true, props.priv8Lunch === true), props.priv8BasicPages === true), props.priv8NavHidden);
     const [roomsOpen, toggleRooms] = useFoldedRooms();
     // priv8: the operator's own categories sit after notifications (lib/priv8-nav-menu).
     const custom = props.priv8NavMenu ?? [];

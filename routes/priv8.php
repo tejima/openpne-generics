@@ -21,6 +21,7 @@ use App\Features\Priv8Kit\KitMomentsController;
 use App\Features\Priv8Kit\KitPlacesController;
 use App\Features\Priv8Kit\KitThingsController;
 use App\Features\Priv8Look\LookController;
+use App\Features\Priv8Lunch\LunchController;
 use App\Features\Priv8Manager\Care\RoundsController;
 use App\Features\Priv8Manager\Welcome\OwnerNameController;
 use App\Features\Priv8Manager\Welcome\WelcomeController;
@@ -329,6 +330,15 @@ Route::withoutMiddleware('web')->middleware(['throttle:240,1', RefuseLongMcpBody
     Route::middleware(HouseKey::class)->group(fn () => Mcp::web('/house/mcp', HouseServer::class));
     // ChatGPT など、自分のアプリから入る AI の入口
     Route::middleware(HouseKey::class.':guest')->group(fn () => Mcp::web('/house/door/{secret}', HouseServer::class)->name('priv8.house.door'));
+});
+
+// ランチランダマイザー（App\Features\Priv8Lunch、/lunch）。ランチのグループに入っている人だけ。始めるのはサイトの管理者。設定 PRIV8_LUNCH がオフなら 404
+Route::middleware(['auth', 'auth.session'])->prefix('lunch')->controller(LunchController::class)->group(function () {
+    Route::get('/', 'index')->name('priv8.lunch.index');
+    Route::post('/settings', 'save')->middleware('throttle:posting')->name('priv8.lunch.save');
+    Route::post('/stop', 'stop')->middleware('throttle:posting')->name('priv8.lunch.stop');
+    Route::get('/{day}', 'show')->whereNumber('day')->name('priv8.lunch.show');
+    Route::post('/{day}/answer', 'answer')->whereNumber('day')->middleware('throttle:posting')->name('priv8.lunch.answer');
 });
 
 // このサイトだけのアプリ（運営者が足したもの、App\Site\Apps）

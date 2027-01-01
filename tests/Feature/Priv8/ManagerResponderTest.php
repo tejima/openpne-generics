@@ -134,6 +134,19 @@ class ManagerResponderTest extends TestCase
         $this->assertStringNotContainsString('{APPS}', $prompt);
     }
 
+    /** ランチランダマイザーは、始めていなければ紹介して聞き、始めたあとの時刻の変更と止めるのは、そのまま行う */
+    public function test_the_lunch_draw_is_introduced_first_and_then_changed_or_stopped_without_asking(): void
+    {
+        $did = fn (array $c, array $spec): string => $this->responder('actions', (string) json_encode(['context' => $c + $this->context(), 'answer' => json_encode(['reply' => '', 'settings' => [], 'groups' => [['op' => 'make', 'kind' => 'lunch', 'spec' => $spec]]])]))->output();
+        $out = $did(['body' => 'ランチがいつも同じ顔ぶれなので、混ぜてほしい'], []);
+        $this->assertStringNotContainsString("group\t", $out);
+        $this->assertStringContainsString('『ランチランダマイザー』を使っていいですか', (string) base64_decode((string) preg_replace('/.*^reply\t(\S*).*/ms', '$1', $out)));
+        $using = ['lunch' => ['group' => 1, 'bot' => 2, 'call' => '11:00', 'close' => '11:35', 'first' => '12:00']];
+        $this->assertStringContainsString("group\t", $did(['body' => '声をかけるのを 10 時半にして'] + $using, ['call' => '10:30']));
+        $this->assertStringContainsString("group\t", $did(['body' => 'ランチのくじは止めて'] + $using, ['stop' => true]));
+        $this->assertStringContainsString('{"stop": true}', $this->responder('prompt', (string) json_encode(['body' => 'x'] + $using + $this->context()))->output());
+    }
+
     public function test_a_secret_room_is_offered_only_where_nobody_else_reads(): void
     {
         $here = ['secret_rooms' => true, 'private' => true, 'owner_room' => 'http://localhost/groups/5'];

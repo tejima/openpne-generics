@@ -13,6 +13,7 @@ use App\Features\PasswordHelp\PasswordHelp;
 use App\Features\PasswordHelp\PasswordHelpers;
 use App\Features\Priv8DiscordLogin\DiscordClient;
 use App\Features\Priv8DiscordLogin\DiscordSignup;
+use App\Features\Priv8Lunch\LunchAccess;
 use App\Features\Priv8Manager\Site\PictureChanges;
 use App\Features\Priv8MemberNames\MemberNames;
 use App\Features\Priv8Nav\NavMenu;
@@ -203,6 +204,8 @@ class HandleInertiaRequests extends Middleware
             'priv8DiscordSignup' => fn () => $user === null ? DiscordSignup::props() : null,
             // priv8: マップ（/map）をナビに出すか
             'priv8Maps' => $user !== null && (bool) config('priv8.maps'),
+            // priv8: ランチランダマイザー（/lunch）をナビに出すか。使い始めていて、ランチのグループに入っている人だけ
+            'priv8Lunch' => fn () => $user instanceof Member && LunchAccess::showEntry($user),
             'priv8Stock' => $user !== null && (bool) config('priv8.stock'),
             // priv8: SNS とジェネリックアプリの融合（kit-fusion、App\Features\Priv8Kit\KitThingsController）
             'priv8KitFusion' => $user !== null && (bool) config('priv8.kit_fusion'),

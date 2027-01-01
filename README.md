@@ -35,7 +35,7 @@ Claude Code や Codex のような、パソコンの中で作業できる AI に
 | [「スマホで見たい」](#t4) | パソコンの外から開けるようになる |
 | [「仲間を招きたい」](#t5) | 自分の住所を持ち、招待のリンクを渡す |
 | [「みんなのお世話をして」](#t6) | 頼みごとも、困った書き込みも、管理人が受ける |
-| [「day4 を試したい」](#days) | 毎日生まれる新しい機能を、ひと足先に使える |
+| [「day3 を試したい」](#days) | 毎日生まれる新しい機能を、ひと足先に使える |
 
 **もっと知る**: [どんな場所になる？](#places) ・ [入っている機能](#apps) ・ [SNS の力](#sns) ・ [使い方を送る](#join)
 
@@ -395,7 +395,7 @@ hanako@example.com を招待するリンクを作って
 
 <a id="days"></a>
 
-## 「day4 を試したい」と頼む
+## 「day3 を試したい」と頼む
 
 毎日ちがう団体になりきって、AI に頼みながら SNS をひとつ仕上げています。「これ、できないの？」で止まったら、その場で作る。そうして生まれた機能を、**章**として置いていきます。どれも、ひとこと頼めば使えます。
 
@@ -404,11 +404,11 @@ hanako@example.com を招待するリンクを作って
 | [**Day 1**](https://github.com/tejima/openpne-generics/tree/day1) | 悪の秘密結社 | 入っていない人には、あることも分からない部屋<br><sub>この機能は、もう最初から入っています</sub> |
 | [**Day 2**](https://github.com/tejima/openpne-generics/tree/day2) | マンションの管理組合 | だれがまだ見ていないかが分かる回覧板と、QR コードの招待の貼り紙 |
 | [**Day 3**](https://github.com/tejima/openpne-generics/tree/day3) | 井戸を贈る NPO | 紹介文を貼ると、管理人が合うものを考え、話しながら一つずつ SNS にしていく |
-| [**Day 4**](https://github.com/tejima/openpne-generics/tree/day4) | ソフトの会社の社内 SNS | 毎日 11 時に AI が声をかけ、ランチの組と出発の時刻をくじで決める |
+| [**Day 4**](https://github.com/tejima/openpne-generics/tree/day4) | ソフトの会社の社内 SNS | 毎日 11 時に AI が声をかけ、ランチの組と出発の時刻をくじで決める<br><sub>この機能は、もう最初から入っています。管理人に「ランチ、いつも同じ顔ぶれになっちゃう」と話すと始められます</sub> |
 
-> **あなた**　ねえ AI github.com/tejima/openpne-generics の day4 をインストールして
+> **あなた**　ねえ AI github.com/tejima/openpne-generics の day3 をインストールして
 
-もう SNS があるなら、入れてくれた AI に「day4 を試したい」と頼むだけ。いまの書き込みはそのままで、「本線に戻して」でいつでも戻れます。
+もう SNS があるなら、入れてくれた AI に「day3 を試したい」と頼むだけ。いまの書き込みはそのままで、「本線に戻して」でいつでも戻れます。
 
 <sub>章は、生まれたばかりの試作で、公開した日のまま置いてあります。あとからの直しが入るのは、使う人がいると分かった章だけです。人を招いて外に公開するなら、本線をどうぞ。[使ってみたら、ひとこと教えてください](https://github.com/tejima/openpne-generics/issues/new?template=0-use.yml)。団体と会話は架空です。</sub>
 

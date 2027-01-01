@@ -7,6 +7,7 @@ use App\Features\Priv8Flow\FlowLayout;
 use App\Features\Priv8Flow\UnreadChannels;
 use App\Features\Priv8GroupFlags\GroupFlags;
 use App\Features\Priv8Look\Look;
+use App\Features\Priv8Lunch\LunchAccess;
 use App\Features\Priv8Nav\TopLinks;
 use App\Features\Priv8Site\SiteApps;
 use App\Features\Priv8Tickets\TicketAccess;
@@ -97,6 +98,7 @@ class TopController extends Controller
             'stockOn' => (bool) config('priv8.stock'),
             'formsOn' => (bool) config('priv8.forms'),
             'mapsOn' => (bool) config('priv8.maps'),
+            'lunchOn' => LunchAccess::showEntry($viewer),
             'ticketsOn' => TicketAccess::showEntry($viewer),
             // ジェネリックアプリの物（kit-fusion-pages）。設定がオフなら null
             'things' => PageThings::forTop($viewer),

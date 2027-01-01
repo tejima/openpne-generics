@@ -725,6 +725,9 @@ export const NO_CONTEXT_COMPONENTS: readonly string[] = [
     'priv8/flow-announcement-mail',
     // priv8: 無料の AI の家は、部屋の並ぶ単独のページ。
     'priv8/house',
+    // ランチランダマイザー（/lunch）。専用の画面
+    'priv8/lunch/show',
+    'priv8/lunch/start',
     // priv8: リンク集を書く画面は、トップのリンク集から開く管理者だけのページ。
     'priv8/link-page',
     'dashboard',

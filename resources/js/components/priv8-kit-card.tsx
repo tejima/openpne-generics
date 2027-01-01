@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { BookOpen, ClipboardList, LayoutGrid, Lock, type LucideIcon, MapPinned, Ticket } from 'lucide-react';
+import { BookOpen, ClipboardList, LayoutGrid, Lock, type LucideIcon, MapPinned, Ticket, Utensils } from 'lucide-react';
 import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BodyLink } from '@/components/body-link';
@@ -19,6 +19,7 @@ const KINDS: Partial<Record<KitKind, { name: string; icon: LucideIcon }>> = {
     map: { name: 'マップ', icon: MapPinned },
     stock: { name: 'Stock', icon: BookOpen },
     ticket: { name: 'チケット', icon: Ticket },
+    lunch: { name: 'ランチ', icon: Utensils },
     ...Object.fromEntries(SITE_APPS.map(({ kind, name, icon }) => [kind, { name, icon }])),
 };
 

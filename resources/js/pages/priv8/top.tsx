@@ -1,5 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { AtSign, CalendarDays, ClipboardList, Hash, Library, Link2, MapPinned, Megaphone, MessagesSquare, Pencil, Ticket } from 'lucide-react';
+import { AtSign, CalendarDays, ClipboardList, Hash, Library, Link2, MapPinned, Megaphone, MessagesSquare, Pencil, Ticket, Utensils } from 'lucide-react';
 import { PageThings } from '@/components/priv8-page-things';
 import { dummyLandscape } from '@/lib/priv8-basic-page';
 import type { KitCard } from '@/lib/priv8-kit';
@@ -38,6 +38,7 @@ interface TopProps extends PageProps {
     stockOn: boolean;
     formsOn: boolean;
     mapsOn: boolean;
+    lunchOn: boolean;
     ticketsOn?: boolean;
     /** priv8: みんなへのお知らせ */
     notices: Notices | null;
@@ -181,6 +182,7 @@ export default function Top() {
                             p.formsOn && { icon: ClipboardList, title: 'Form', note: 'アンケート', href: '/forms' },
                             p.mapsOn && { icon: MapPinned, title: 'Map', note: '会場の地図', href: '/map' },
                             p.ticketsOn === true && { icon: Ticket, title: 'Tickets', note: 'イベントのチケット', href: '/tickets' },
+                            p.lunchOn && { icon: Utensils, title: 'ランチ', note: '今日の相手をくじで', href: '/lunch' },
                             ...SITE_APPS.map(({ icon, name, note, href }) => ({ icon, title: name, note, href })),
                         ],
                     },

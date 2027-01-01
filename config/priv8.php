@@ -224,6 +224,10 @@ return Priv8SiteSettings::apply([
     // オフなら今までどおり、Flow などのアプリとプロフィールにだけ出る
     'name_signs' => (bool) env('PRIV8_NAME_SIGNS', false),
 
+    // ランチランダマイザー（App\Features\Priv8Lunch、/lunch）。平日の決まった時刻に声をかけ、くじでランチの組を決める。既定はオフ。
+    // オンにしても、サイトの管理者が /lunch で始めるか、管理人に頼むまで、何も起きない
+    'lunch' => (bool) env('PRIV8_LUNCH', false),
+
     // マップを新しく作ったときの既定。背景のタイルはマップごとにも変えられる。OSM の標準タイルを使うときは
     // Tile Usage Policy（https://operations.osmfoundation.org/policies/tiles/）を守る: 見ている範囲だけを取り、
     // 先読み・一括の取得・オフライン用の保存はしない

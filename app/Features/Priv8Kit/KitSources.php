@@ -3,6 +3,7 @@
 namespace App\Features\Priv8Kit;
 
 use App\Features\Priv8Forms\FormKitSource;
+use App\Features\Priv8Lunch\LunchKitSource;
 use App\Features\Priv8Maps\MapKitSource;
 use App\Features\Priv8Stock\StockKitSource;
 use App\Features\Priv8Tickets\TicketKitSource;
@@ -19,6 +20,7 @@ final class KitSources
         TicketKitSource::class,
         MapKitSource::class,
         StockKitSource::class,
+        LunchKitSource::class,
     ];
 
     /** @return array<string, KitSource> 種類 → 設定がオンのアプリ */

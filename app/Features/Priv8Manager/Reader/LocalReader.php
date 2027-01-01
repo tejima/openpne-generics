@@ -3,6 +3,7 @@
 namespace App\Features\Priv8Manager\Reader;
 
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
+use App\Features\Priv8Lunch\Lunch;
 use App\Features\Priv8Manager\ManagerRefused;
 use App\Features\Priv8Manager\ManagerRoom;
 use App\Features\Priv8Manager\OwnerRoom;
@@ -142,13 +143,13 @@ class LocalReader
             }, 'guide' => $topic !== null && self::diaryAdvised($topic, (int) $read->manager_id) ? null : ManagerTopic::diaryGuide($read->requester)];
     }
 
-    /** @return array{private: bool, secret_rooms: bool, owner_room: string|null} 話している所が、入っている人にしか見えないか。隠した部屋を作れるか。オーナーの部屋で話すトピック */
+    /** @return array{private: bool, secret_rooms: bool, lunch: array<string, mixed>|null, owner_room: string|null} 話している所が、入っている人にしか見えないか。隠した部屋を作れるか。オーナーの部屋で話すトピック */
     private static function place(int $groupId): array
     {
         $topic = ManagerTopic::topic();
         $inside = $topic !== null && (int) $topic->group_id === OwnerRoom::id();
 
-        return ['private' => SecretRooms::is($groupId), 'secret_rooms' => SecretRooms::enabled(), 'owner_room' => $inside ? route('group.topics.show', $topic) : null];
+        return ['private' => SecretRooms::is($groupId), 'secret_rooms' => SecretRooms::enabled(), 'lunch' => app(Lunch::class)->settings(), 'owner_room' => $inside ? route('group.topics.show', $topic) : null];
     }
 
     /** 最初の日記をもう勧めたか。before は最近の分だけなので、ここで全部を見る（勧めるのは一度だけ） */

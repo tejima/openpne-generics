@@ -9,6 +9,7 @@ use App\Features\Group\Actions\QuitGroup;
 use App\Features\Group\GroupController;
 use App\Features\Group\GroupMemberManageController;
 use App\Features\Group\Queries\SearchGroups;
+use App\Features\GroupEvent\Events\EventCommentPosted;
 use App\Features\GroupEvent\GroupEventController;
 use App\Features\GroupTalk\Events\GroupMessagePosted;
 use App\Features\GroupTopic\Events\TopicCommentPosted;
@@ -32,6 +33,8 @@ use App\Features\Priv8House\HouseFriends;
 use App\Features\Priv8HqWebhook\NotifyHqOfPost;
 use App\Features\Priv8Kit\KitRefs;
 use App\Features\Priv8Look\LookHead;
+use App\Features\Priv8Lunch\Lunch;
+use App\Features\Priv8Lunch\QuietLunch;
 use App\Features\Priv8Manager\ManagerDesk;
 use App\Features\Priv8Manager\OwnerRoom;
 use App\Features\Priv8Manager\Power\PowerStopped;
@@ -57,6 +60,7 @@ use App\Features\Priv8SiteEvents\Priv8GroupEventController;
 use App\Features\Priv8Stock\StockGroupPages;
 use App\Features\Priv8Wording\WordingLoader;
 use App\Features\Profile\ProfileController;
+use App\Listeners\GroupEvent\NotifyEventCommentPosted;
 use App\Listeners\GroupTopic\NotifyTopicCommentPosted;
 use App\Models\Diary;
 use App\Models\Group;
@@ -122,6 +126,9 @@ class Priv8ServiceProvider extends ServiceProvider
 
         // 管理人が一人に話しかけたとき、部屋の全員に知らせない（App\Features\Priv8Manager\Welcome\NotifyTheOneCalled）
         $this->app->bind(NotifyTopicCommentPosted::class, NotifyTheOneCalled::class);
+
+        // ランチの「ランチ参加！」を、書いた人みんなに何度も知らせない（App\Features\Priv8Lunch）
+        $this->app->bind(NotifyEventCommentPosted::class, QuietLunch::class);
     }
 
     public function boot(Router $router): void
@@ -167,6 +174,8 @@ class Priv8ServiceProvider extends ServiceProvider
         // この SNS を入れた AI とは、管理人室のトピックで話す（App\Features\Priv8Manager\Welcome\ManagerTopic、設定でオンのときだけ）
         Event::listen(TopicPosted::class, [ManagerTopic::class, 'posted']);
         Event::listen(TopicCommentPosted::class, [ManagerTopic::class, 'commented']);
+        // ランチのイベントに「ランチ参加！」と書いた人を、参加にする（App\Features\Priv8Lunch、使い始めているときだけ）
+        Event::listen(EventCommentPosted::class, [Lunch::class, 'commented']);
 
         // SNS 全体の見た目（App\Features\Priv8Look、設定でオンのときだけ）。上流の色の後ろに書き足す
         $this->app->make(LayoutHooks::class)->register(LayoutHook::ModernHead, LookHead::render(...));

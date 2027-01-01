@@ -1,4 +1,4 @@
-import { BookOpen, ClipboardList, MapPinned, MessagesSquare, UserRound } from 'lucide-react';
+import { BookOpen, ClipboardList, MapPinned, MessagesSquare, UserRound, Utensils } from 'lucide-react';
 import type { NavSection } from '@/lib/member-chrome';
 import { SITE_APPS } from '@/site/apps';
 
@@ -38,6 +38,15 @@ export const PRIV8_STOCK_SECTION: NavSection = {
     label: { key: 'Stock' },
 };
 
+/** priv8: ランチランダマイザー（/lunch）。Stock のすぐ後ろ。使っている人にだけ */
+export const PRIV8_LUNCH_SECTION: NavSection = {
+    id: 'priv8-lunch',
+    href: '/lunch',
+    match: ['/lunch'],
+    icon: Utensils,
+    label: { key: 'ランチ' },
+};
+
 /** priv8: マイページ（/home、基本3ページ）。ナビの先頭。/home/… は「きのうのできごと」なので、/home だけで光る */
 export const PRIV8_HOME_SECTION: NavSection = {
     id: 'priv8-home',
@@ -54,12 +63,13 @@ export function withPriv8Home(sections: NavSection[], enabled: boolean): NavSect
     return enabled ? [PRIV8_HOME_SECTION, ...sections] : sections;
 }
 
-export function withPriv8Apps(sections: NavSection[], flow = false, forms = false, maps = false, stock = false): NavSection[] {
+export function withPriv8Apps(sections: NavSection[], flow = false, forms = false, maps = false, stock = false, lunch = false): NavSection[] {
     const added = [
         ...(flow ? [PRIV8_FLOW_SECTION] : []),
         ...(forms ? [PRIV8_FORMS_SECTION] : []),
         ...(maps ? [PRIV8_MAPS_SECTION] : []),
         ...(stock ? [PRIV8_STOCK_SECTION] : []),
+        ...(lunch ? [PRIV8_LUNCH_SECTION] : []),
         ...SITE_SECTIONS,
     ];
     if (added.length === 0) {

@@ -105,7 +105,7 @@ enable_features() {
   [ -z "$(tail -c 1 .env)" ] || echo >> .env
   for key in PRIV8_FLOW_TIME_SLOTS PRIV8_FLOW_SLOT_SCROLL PRIV8_MANAGER_APPS PRIV8_MANAGER_ASK PRIV8_MANAGER_LOOK \
     PRIV8_MANAGER_ROOM PRIV8_MANAGER_LOCAL PRIV8_MANAGER_CARE PRIV8_KIT_MCP PRIV8_KIT_FUSION \
-    PRIV8_SECRET_ROOM PRIV8_MANAGER_OWNER_ROOM PRIV8_MANAGER_ASK_NAME PRIV8_LOOK_REACH; do
+    PRIV8_SECRET_ROOM PRIV8_MANAGER_OWNER_ROOM PRIV8_MANAGER_ASK_NAME PRIV8_LOOK_REACH PRIV8_LUNCH; do
     grep -q "^$key=" .env || printf '%s=true\n' "$key" >> .env
   done
 }
@@ -615,7 +615,7 @@ cmd_watch() {
   log "見張りを始めた"
   # 前の版で入れた SNS を更新したときも、管理人室で話せるようにする
   if running; then enable_features; open_room || log "管理人室を用意できなかった"; fi
-  cared=0
+  cared=0 ticked=0
   while :; do
     if ! running; then sleep 30; continue; fi
     # 一日に一度、動いていないグループを確かめる
@@ -626,6 +626,11 @@ cmd_watch() {
     if [ $(($(date +%s) - cared)) -ge "$CARE_SECONDS" ]; then
       cared=$(date +%s)
       care || log "参加者の世話に失敗"
+    fi
+    # ランチランダマイザーの時計。この PC には定期実行が無いので、ここで 1 分に一度進める
+    if [ $(($(date +%s) - ticked)) -ge 60 ]; then
+      ticked=$(date +%s)
+      artisan priv8:lunch-tick </dev/null >/dev/null 2>&1 || true
     fi
     # 次の頼みを 15 秒まで待つ（来たらすぐ受け取る）
     next=$(artisan priv8:manager:room next --seconds=15 </dev/null 2>/dev/null || echo '{"error":"next"}')

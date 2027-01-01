@@ -161,6 +161,8 @@ export interface PageProps {
     priv8NameSigns?: Record<number, { groupId: number; name: string; emoji: string }[]>;
     priv8Forms?: boolean;
     priv8Maps?: boolean;
+    /** priv8: ランチランダマイザー（/lunch）をナビに出すか */
+    priv8Lunch?: boolean;
     /** priv8: ログインの画面に「Discord でログイン」を出すか（App\Features\Priv8DiscordLogin） */
     priv8DiscordLogin?: boolean;
     /** priv8: Discord から登録に来た人（登録の画面でパスワードを聞かず、名前を入れておく） */
