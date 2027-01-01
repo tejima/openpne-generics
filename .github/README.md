@@ -14,6 +14,8 @@
 
 人が決めると裏を読まれるのに、AI が決めると「そう出たんだから」と、みんな素直に食べに行く。だから、作りました。
 
+じつはこれ、OpenPNE を生んだ手嶋屋の社内 SNS で、本当に使っていた仕組みです。営業とエンジニアが交ざって話せるようにと、[2009 年の記事](https://jibun.atmarkit.co.jp/ljibun01/rensai/leader/20/01.html)にも出てきます。この章では、その話をもとに新しく作り直しました。
+
 | 11:00　声をかける | 11:35　くじを引く |
 |---|---|
 | <img src="../docs/images/chapters/day4/join.webp" width="320" alt="ランチランダマイザーの画面。「ランチに行く人！」の下に、集まった 12 人の顔と「参加します」のボタン"> | <img src="../docs/images/chapters/day4/drawn.webp" width="320" alt="くじのあとの画面。自分の組と出発の時刻が大きく出て、いっしょに行く人の顔が並ぶ"> |
@@ -51,4 +53,4 @@
 
 <p align="center"><a href="https://github.com/tejima/openpne-generics/tree/day3">← Day 3　井戸を贈る NPO</a> ・ <a href="https://github.com/tejima/openpne-generics#days">ほかの章を見る</a></p>
 
-<sub>章は、生まれたばかりの試作です。会社も社員も会話も架空です。画面は本物ですが、見た目は変わることがあります。会話は短くしています。返事は、使う AI によって変わります。</sub>
+<sub>章は、生まれたばかりの試作です。写真と会話に出てくる会社と社員は架空です。画面は本物ですが、見た目は変わることがあります。会話は短くしています。返事は、使う AI によって変わります。</sub>
