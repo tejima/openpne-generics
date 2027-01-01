@@ -59,6 +59,7 @@ class ManagerCareTest extends TestCase
         $this->assertSame([], $this->care()->greet());
         Group::factory()->create(['name' => '写真好き']);
         $new = Member::factory()->create(['name' => 'はる']);
+        Group::factory()->create(['name' => '全員の部屋'])->members()->create(['member_id' => $new->getKey(), 'role' => GroupRole::Member]);
         app(CreateAiAccount::class)($new, 'はるのAI');
         Member::factory()->create(['is_login_rejected' => true]);
 
@@ -67,6 +68,7 @@ class ManagerCareTest extends TestCase
         [$welcome, $offer] = $this->said();
         $this->assertStringStartsWith('ようこそ', $welcome);
         $this->assertStringContainsString('「写真好き」', $welcome);
+        $this->assertStringNotContainsString('「全員の部屋」', $welcome); // もう入っているグループには誘わない
         $this->assertStringStartsWith('仲間が増えてきましたね', $offer);
         $this->assertStringEndsWith("\n\n@はる", $welcome);
         $this->assertStringEndsWith("\n\n@さくら", $offer);

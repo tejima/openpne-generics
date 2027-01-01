@@ -163,6 +163,8 @@ export interface PageProps {
     priv8Maps?: boolean;
     /** priv8: ランチランダマイザー（/lunch）をナビに出すか */
     priv8Lunch?: boolean;
+    /** このサイトだけのアプリのうち、使い始めているものの kind（@/site/apps の quiet） */
+    siteAppsInUse?: string[];
     /** priv8: ログインの画面に「Discord でログイン」を出すか（App\Features\Priv8DiscordLogin） */
     priv8DiscordLogin?: boolean;
     /** priv8: Discord から登録に来た人（登録の画面でパスワードを聞かず、名前を入れておく） */

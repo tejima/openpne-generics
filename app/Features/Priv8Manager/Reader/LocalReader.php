@@ -14,6 +14,7 @@ use App\Models\GroupMessage;
 use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
+use App\Site\Seats\SeatRoom;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -143,13 +144,13 @@ class LocalReader
             }, 'guide' => $topic !== null && self::diaryAdvised($topic, (int) $read->manager_id) ? null : ManagerTopic::diaryGuide($read->requester)];
     }
 
-    /** @return array{private: bool, secret_rooms: bool, lunch: array<string, mixed>|null, owner_room: string|null} 話している所が、入っている人にしか見えないか。隠した部屋を作れるか。オーナーの部屋で話すトピック */
+    /** @return array{private: bool, secret_rooms: bool, lunch: array<string, mixed>|null, seats: list<string>, owner_room: string|null} 話している所が、入っている人にしか見えないか。隠した部屋を作れるか。オーナーの部屋で話すトピック */
     private static function place(int $groupId): array
     {
         $topic = ManagerTopic::topic();
         $inside = $topic !== null && (int) $topic->group_id === OwnerRoom::id();
 
-        return ['private' => SecretRooms::is($groupId), 'secret_rooms' => SecretRooms::enabled(), 'lunch' => app(Lunch::class)->settings(), 'owner_room' => $inside ? route('group.topics.show', $topic) : null];
+        return ['private' => SecretRooms::is($groupId), 'secret_rooms' => SecretRooms::enabled(), 'lunch' => app(Lunch::class)->settings(), 'seats' => SeatRoom::query()->orderBy('id')->limit(5)->pluck('title')->all(), 'owner_room' => $inside ? route('group.topics.show', $topic) : null];
     }
 
     /** 最初の日記をもう勧めたか。before は最近の分だけなので、ここで全部を見る（勧めるのは一度だけ） */

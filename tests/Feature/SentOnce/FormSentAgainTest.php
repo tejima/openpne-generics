@@ -60,6 +60,8 @@ class FormSentAgainTest extends TestCase
         // priv8: 値を 1 つ置き換えるもの（AI の家の鍵・入口・下書きを出す、ランチの時刻と参加、呼び名）。ランチは 1 人に 1 つの席
         'priv8.house.auto', 'priv8.house.brain', 'priv8.house.invite', 'priv8.house.key', 'priv8.house.publish',
         'priv8.lunch.answer', 'priv8.lunch.save', 'priv8.lunch.stop', 'priv8.manager.owner-name',
+        // 章 day5: 座席表は、グループに 1 つ。同じ名前は二度足さない。席は 1 人に 1 つ
+        'site.seats.delete', 'site.seats.know', 'site.seats.leave', 'site.seats.names', 'site.seats.rename', 'site.seats.sit', 'site.seats.store',
         // priv8: ストックやマップを作る。二つできたら、作った人が一覧で見て消す
         'priv8.kit.create',
     ];

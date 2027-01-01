@@ -5,7 +5,7 @@ import { dummyLandscape } from '@/lib/priv8-basic-page';
 import type { KitCard } from '@/lib/priv8-kit';
 import { Priv8LookLandscape } from '@/components/priv8-look-landscape';
 import { SiteNotice } from '@/pages/home/site-notice';
-import { SITE_APPS } from '@/site/apps';
+import { siteAppsShown } from '@/site/apps';
 import type { PageProps, PersonTile } from '@/types';
 import { Actions, Column, Faces, KeyVisual, Section, Tiles } from './basic-page';
 
@@ -183,7 +183,7 @@ export default function Top() {
                             p.mapsOn && { icon: MapPinned, title: 'Map', note: '会場の地図', href: '/map' },
                             p.ticketsOn === true && { icon: Ticket, title: 'Tickets', note: 'イベントのチケット', href: '/tickets' },
                             p.lunchOn && { icon: Utensils, title: 'ランチ', note: '今日の相手をくじで', href: '/lunch' },
-                            ...SITE_APPS.map(({ icon, name, note, href }) => ({ icon, title: name, note, href })),
+                            ...siteAppsShown(p.siteAppsInUse).map(({ icon, name, note, href }) => ({ icon, title: name, note, href })),
                         ],
                     },
                     ...(p.linksEditUrl !== null ? [{ label: '管理', items: [{ icon: Pencil, title: 'SNSリンク集', note: 'トップのリンクを書く', href: p.linksEditUrl, tone: 'admin' as const }] }] : []),

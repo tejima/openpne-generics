@@ -30,6 +30,7 @@ use App\Features\Priv8Tickets\TicketEvent;
 use App\Models\Group;
 use App\Models\GroupTopic;
 use App\Models\Member;
+use App\Site\Seats\Seats;
 use App\Support\Feature;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -47,7 +48,7 @@ use Illuminate\Validation\ValidationException;
 class KitMaker
 {
     /** 種類 => 出し入れの印（SiteApps::APPS）。もとからある機能は null */
-    public const KINDS = ['form' => 'form', 'tickets' => 'ticket', 'stock' => 'stock', 'map' => 'map', 'topic' => null, 'lunch' => null];
+    public const KINDS = ['form' => 'form', 'tickets' => 'ticket', 'stock' => 'stock', 'map' => 'map', 'topic' => null, 'lunch' => null, 'seats' => null];
 
     public function __construct(
         private readonly CreateForm $createForm,
@@ -65,7 +66,7 @@ class KitMaker
     {
         $title = Str::trim(is_scalar($spec['title'] ?? null) ? (string) $spec['title'] : '');
         $refused = match (true) {
-            ! array_key_exists($kind, self::KINDS) => '作れるのは form・tickets・stock・map・topic・lunch のどれかです。',
+            ! array_key_exists($kind, self::KINDS) => '作れるのは form・tickets・stock・map・topic・lunch・seats のどれかです。',
             $title === '' || mb_strlen($title) > 200 => '題は 1〜200 文字で決めてください。',
             self::KINDS[$kind] !== null && ! $this->appReady($context->requestedBy, self::KINDS[$kind]) => "「{$title}」は作れませんでした。このサイトでは、そのアプリを外しています。",
             default => null,
@@ -81,6 +82,7 @@ class KitMaker
                 'stock' => $this->stock($context->requestedBy, $title, $spec),
                 'map' => $this->map($context->requestedBy, $title, $spec, $group),
                 'lunch' => $this->lunch($context, $spec),
+                'seats' => $this->seats($context, $title),
                 'topic' => $this->topic($context->requestedBy, $title, $spec, $group),
             });
         } catch (ManagerRefused $e) {
@@ -109,6 +111,15 @@ class KitMaker
         $this->apps->put($app, false);
 
         return false;
+    }
+
+    /** 座席表（App\Site\Seats、章 day5）を用意する。名前は、オーナーが画面で貼る @return array{0: string, 1: string, 2: string|null} */
+    private function seats(OperationContext $context, string $title): array
+    {
+        $room = app(Seats::class)->open($context, $title);
+
+        return [$room->wasRecentlyCreated ? OperationResult::DONE : OperationResult::UNCHANGED, "「{$title}」の座席表を".($room->wasRecentlyCreated ? '作りました' : '、もう使っています')
+            .'。席はオーナーが、画面の「名前を並べる」に卒業のときの名前を貼ると並びます。見えるのは、「'.$room->group?->name.'」のグループの人だけです。', url('/seats/'.$room->id)];
     }
 
     /**
@@ -162,7 +173,7 @@ class KitMaker
         ]));
         ($this->setFormStatus)($saved, Form::STATUS_OPEN);
 
-        return [OperationResult::DONE, "アンケート「{$title}」（質問 ".count($questions).' 個）を作り、受け付けを始めました。'.self::seenBy($group), route('priv8.forms.show', $saved)];
+        return [OperationResult::DONE, "アンケート「{$title}」（質問 ".count($questions).' 個）を作り、受け付けを始めました。答えてほしい人には、もう通知が届いています（リンクを配らなくてよい）。'.self::seenBy($group), route('priv8.forms.show', $saved)];
     }
 
     /**

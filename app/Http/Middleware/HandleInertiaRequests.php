@@ -24,6 +24,7 @@ use App\Models\Member;
 use App\Notifications\Push\WebPushConfig;
 use App\Services\SnsSettingService;
 use App\Services\TermService;
+use App\Site\Seats\SeatAccess;
 use App\Support\AdminRealm;
 use App\Support\Autoplay;
 use App\Support\BrandColor;
@@ -206,6 +207,8 @@ class HandleInertiaRequests extends Middleware
             'priv8Maps' => $user !== null && (bool) config('priv8.maps'),
             // priv8: ランチランダマイザー（/lunch）をナビに出すか。使い始めていて、ランチのグループに入っている人だけ
             'priv8Lunch' => fn () => $user instanceof Member && LunchAccess::showEntry($user),
+            // このサイトだけのアプリのうち、使い始めてから出すもの（resources/js/site/apps.ts の quiet）
+            'siteAppsInUse' => fn () => $user instanceof Member && SeatAccess::visible($user)->exists() ? ['site-seats'] : [],
             'priv8Stock' => $user !== null && (bool) config('priv8.stock'),
             // priv8: SNS とジェネリックアプリの融合（kit-fusion、App\Features\Priv8Kit\KitThingsController）
             'priv8KitFusion' => $user !== null && (bool) config('priv8.kit_fusion'),

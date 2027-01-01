@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Site;
 
 use App\Features\Priv8Kit\KitSource;
+use App\Site\Seats\SeatKitSource;
 
 /**
  * このサイトだけのアプリ（運営者が AI に頼んで足したもの）の登録先。作り方は .agents/skills/openpne-app。
@@ -19,12 +20,16 @@ final class Apps
      *
      * @var list<class-string<KitSource>>
      */
-    public const KIT_SOURCES = [];
+    public const KIT_SOURCES = [SeatKitSource::class];
 
     /**
      * 足した表の、時刻の列（例: 'site_lend_items' => ['created_at', 'updated_at']）
      *
      * @var array<string, list<string>>
      */
-    public const INSTANT_COLUMNS = [];
+    public const INSTANT_COLUMNS = [
+        'site_seat_rooms' => ['created_at', 'updated_at'],
+        'site_seats' => ['created_at', 'updated_at'],
+        'site_seat_hints' => ['created_at', 'updated_at'],
+    ];
 }

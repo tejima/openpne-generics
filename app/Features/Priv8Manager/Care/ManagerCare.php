@@ -98,7 +98,7 @@ final class ManagerCare
         foreach ($new as $member) {
             $this->remember(['greeted' => (int) $member->getKey()]); // 先に覚える（しくじっても、同じ人を呼び続けないように）
             if (! CheckLogin::is($member)) {
-                $this->topic->call($member, $this->welcome());
+                $this->topic->call($member, $this->welcome($member));
                 $greeted[] = (int) $member->getKey();
             }
         }
@@ -189,9 +189,10 @@ final class ManagerCare
         return $out;
     }
 
-    private function welcome(): string
+    private function welcome(Member $member): string
     {
         $groups = Group::query()->where('register_policy', JoinPolicy::Open->value)->whereNotIn('id', [(int) ManagerRoom::id(), ...GroupFlags::unlistedIds()])
+            ->whereDoesntHave('members', fn ($q) => $q->where('member_id', $member->getKey())) // 全員が入るグループには、もう入っている
             ->orderByDesc('id')->limit(3)->pluck('name');
 
         return "ようこそ。この場所のお世話をしている管理人です。\n\nまずは、ひとこと自己紹介の日記を書いてみませんか。\n".route('diary.new')

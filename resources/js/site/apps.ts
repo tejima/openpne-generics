@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react';
+import { Armchair, type LucideIcon } from 'lucide-react';
 import type { SiteAppKind } from '@/lib/priv8-kit';
 
 /**
@@ -15,6 +15,11 @@ export interface SiteApp {
     icon: LucideIcon;
     /** アプリの入口。物の画面は、この下の番号（例: /lend なら /lend/3） */
     href: string;
+    /** 使い始めるまで、ナビとトップに出さない（使っているかは、サーバーの siteAppsInUse） */
+    quiet?: boolean;
 }
 
-export const SITE_APPS: SiteApp[] = [];
+export const SITE_APPS: SiteApp[] = [{ kind: 'site-seats', name: '座席表', note: '自分の席に座る', icon: Armchair, href: '/seats', quiet: true }];
+
+/** 出してよいアプリ */
+export const siteAppsShown = (inUse: string[] = []): SiteApp[] => SITE_APPS.filter((app) => !app.quiet || inUse.includes(app.kind));

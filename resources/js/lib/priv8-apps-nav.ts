@@ -1,6 +1,6 @@
 import { BookOpen, ClipboardList, MapPinned, MessagesSquare, UserRound, Utensils } from 'lucide-react';
 import type { NavSection } from '@/lib/member-chrome';
-import { SITE_APPS } from '@/site/apps';
+import { siteAppsShown } from '@/site/apps';
 
 /** priv8: Discord に近い見た目のフロー（/flow）。グループのすぐ後ろ */
 export const PRIV8_FLOW_SECTION: NavSection = {
@@ -57,20 +57,20 @@ export const PRIV8_HOME_SECTION: NavSection = {
 };
 
 /** このサイトだけのアプリ（resources/js/site/apps.ts）。Stock の後ろ */
-const SITE_SECTIONS: NavSection[] = SITE_APPS.map(({ href, name, icon }) => ({ id: `priv8-site-${href}`, href, match: [href], icon, label: { key: name } }));
+const siteSections = (inUse: string[]): NavSection[] => siteAppsShown(inUse).map(({ href, name, icon }) => ({ id: `priv8-site-${href}`, href, match: [href], icon, label: { key: name } }));
 
 export function withPriv8Home(sections: NavSection[], enabled: boolean): NavSection[] {
     return enabled ? [PRIV8_HOME_SECTION, ...sections] : sections;
 }
 
-export function withPriv8Apps(sections: NavSection[], flow = false, forms = false, maps = false, stock = false, lunch = false): NavSection[] {
+export function withPriv8Apps(sections: NavSection[], flow = false, forms = false, maps = false, stock = false, lunch = false, inUse: string[] = []): NavSection[] {
     const added = [
         ...(flow ? [PRIV8_FLOW_SECTION] : []),
         ...(forms ? [PRIV8_FORMS_SECTION] : []),
         ...(maps ? [PRIV8_MAPS_SECTION] : []),
         ...(stock ? [PRIV8_STOCK_SECTION] : []),
         ...(lunch ? [PRIV8_LUNCH_SECTION] : []),
-        ...SITE_SECTIONS,
+        ...siteSections(inUse),
     ];
     if (added.length === 0) {
         return sections;
