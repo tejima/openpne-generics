@@ -147,6 +147,26 @@ class ManagerResponderTest extends TestCase
         $this->assertStringContainsString('{"stop": true}', $this->responder('prompt', (string) json_encode(['body' => 'x'] + $using + $this->context()))->output());
     }
 
+    /** 「作ってみませんか？」に「いいね」と答えた人に、同じことをもう一度聞かない */
+    public function test_an_answer_to_any_way_of_asking_is_enough(): void
+    {
+        $did = fn (string $asked): string => $this->responder('actions', (string) json_encode(['context' => ['body' => 'いいね、やってみよう', 'before' => [['member_id' => $this->context()['ai_id'], 'body' => $asked]]] + $this->context(),
+            'answer' => json_encode(['reply' => '', 'settings' => [], 'groups' => [['op' => 'make', 'kind' => 'lunch', 'spec' => []]]])]))->output();
+        $this->assertStringContainsString("group\t", $did('『ランチランダマイザー』を作ってみませんか？'));
+        $this->assertStringNotContainsString("group\t", $did('ランチのこと、もう少し教えてください'));
+    }
+
+    /** 中身の無いひな形を、オーナーの名前でみんなに届けない */
+    public function test_a_topic_with_only_a_template_in_it_is_not_posted(): void
+    {
+        $did = fn (string $content): string => $this->responder('actions', (string) json_encode(['context' => ['body' => 'いいね、それで'] + $this->context(),
+            'answer' => json_encode(['reply' => '', 'settings' => [], 'groups' => [['op' => 'make', 'kind' => 'topic', 'group' => '掲示板', 'spec' => ['title' => '行方の分からない人', 'content' => $content]]]])]))->output();
+        $blank = $did("ここに 17 人の名前を書いてください。\n（例）山田太郎");
+        $this->assertStringNotContainsString("group\t", $blank);
+        $this->assertStringContainsString('中に書くことを、ここにそのまま書いてもらえますか', (string) base64_decode((string) preg_replace('/.*^reply\t(\S*).*/ms', '$1', $blank)));
+        $this->assertStringContainsString("group\t", $did('5 月の連休に集まります。会場は駅前です。'));
+    }
+
     public function test_a_secret_room_is_offered_only_where_nobody_else_reads(): void
     {
         $here = ['secret_rooms' => true, 'private' => true, 'owner_room' => 'http://localhost/groups/5'];

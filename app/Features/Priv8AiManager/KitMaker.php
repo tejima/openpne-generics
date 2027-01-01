@@ -162,7 +162,7 @@ class KitMaker
         ]));
         ($this->setFormStatus)($saved, Form::STATUS_OPEN);
 
-        return [OperationResult::DONE, "アンケート「{$title}」（質問 ".count($questions).' 個）を作り、受け付けを始めました。'.self::seenBy($group), route('priv8.forms.show', $saved)];
+        return [OperationResult::DONE, "アンケート「{$title}」（質問 ".count($questions).' 個）を作り、受け付けを始めました。答えてほしい人には、もう通知が届いています（リンクを配らなくてよい）。'.self::seenBy($group), route('priv8.forms.show', $saved)];
     }
 
     /**

@@ -405,6 +405,7 @@ hanako@example.com を招待するリンクを作って
 | [**Day 2**](https://github.com/tejima/openpne-generics/tree/day2) | マンションの管理組合 | だれがまだ見ていないかが分かる回覧板と、QR コードの招待の貼り紙 |
 | [**Day 3**](https://github.com/tejima/openpne-generics/tree/day3) | 井戸を贈る NPO | 紹介文を貼ると、管理人が合うものを考え、話しながら一つずつ SNS にしていく |
 | [**Day 4**](https://github.com/tejima/openpne-generics/tree/day4) | ソフトの会社の社内 SNS | 毎日 11 時に AI が声をかけ、ランチの組と出発の時刻をくじで決める<br><sub>この機能は、もう最初から入っています。管理人に「ランチ、いつも同じ顔ぶれになっちゃう」と話すと始められます</sub> |
+| [**Day 5**](https://github.com/tejima/openpne-generics/tree/day5) | 卒業 35 年の同窓会 | 教室の座席表。卒業のときの名前で席が並び、来た人が座っていく。空いた席の人は「知ってるよ」でさがす |
 
 > **あなた**　ねえ AI github.com/tejima/openpne-generics の day3 をインストールして
 
