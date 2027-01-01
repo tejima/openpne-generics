@@ -5,7 +5,7 @@ namespace App\Features\Priv8GroupAdmins;
 use App\Features\Block\BlockLookup;
 use App\Features\Group\GroupMembership;
 use App\Features\GroupTalk\Events\GroupMessagePosted;
-use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\Post\PostAccess;
 use App\Features\Priv8PrivateChannel\PrivateChannels;
 use App\Models\Group;
 use App\Models\Member;
@@ -43,7 +43,7 @@ class NotifyGroupMentions
             ->orderBy('id')
             ->each(function (Member $member) use ($skip, $channel, $event, $message): void {
                 if (isset($skip[(int) $member->getKey()])
-                    || ! GroupTalkAccess::canView($channel, $member)
+                    || ! PostAccess::canViewBoard($channel, $member)
                     || BlockLookup::hasAnyBlockBetween($member, $event->author)) {
                     return;
                 }

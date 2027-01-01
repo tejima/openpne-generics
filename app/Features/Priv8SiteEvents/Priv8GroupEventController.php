@@ -7,6 +7,7 @@ use App\Features\GroupEvent\GroupEventController;
 use App\Features\GroupEvent\Queries\ListGroupEvents;
 use App\Http\Requests\GroupEvent\StoreEventRequest;
 use App\Models\Group;
+use App\Support\SentOnce;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -35,10 +36,10 @@ class Priv8GroupEventController extends GroupEventController
         return parent::new($request, $group);
     }
 
-    public function store(StoreEventRequest $request, Group $group, CreateEvent $action): RedirectResponse
+    public function store(StoreEventRequest $request, Group $group, CreateEvent $action, SentOnce $once): RedirectResponse
     {
         abort_unless(SiteEvents::allows($group), 404);
 
-        return parent::store($request, $group, $action);
+        return parent::store($request, $group, $action, $once);
     }
 }

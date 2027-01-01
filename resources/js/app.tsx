@@ -23,13 +23,14 @@ import { installKeepFocus } from '@/lib/keep-focus';
 import { installKeptWriting } from '@/lib/kept-writing';
 import { installLinkPreview } from '@/lib/link-preview';
 import { installNotificationOpen } from '@/lib/notification-open';
-import { trackPageLanding } from '@/lib/page-landing';
+import { installReturnLanding, trackPageLanding } from '@/lib/page-landing';
 import { installPageMember } from '@/lib/page-member';
 import { aFetchAheadFailed, pageModules, pagePath } from '@/lib/page-modules';
 import { preloadPlaces } from '@/lib/preload-places';
 import { installPlaceReturn } from '@/lib/page-box';
 import { installPutKeyboardAway } from '@/lib/put-keyboard-away';
 import { installSubmitKey } from '@/lib/submit-key';
+import { installSendKey } from '@/lib/send-key';
 import { installReferrerPolicy } from '@/lib/referrer-policy';
 import { installRefreshOnReturn } from '@/lib/refresh-on-return';
 import { installRetryImages } from '@/lib/retry-images';
@@ -100,7 +101,9 @@ void createInertiaApp({
         // Before the app mounts, so the first `navigate` (the initial load) is counted as the
         // session's floor rather than as a step the detail bar could offer to go back from.
         installBackNav(router);
+        installReturnLanding(router);
         installPageMember(router, http, props.initialPage);
+        installSendKey(router);
         installHttpExceptionHandling();
         installFileHandOver();
         installByPointer();

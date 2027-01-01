@@ -5,11 +5,11 @@ namespace App\Features\GroupTalk\Actions;
 use App\Features\GroupTalk\Events\GroupMessagePosted;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionFailure;
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\GroupTalkRoomNotificationRows;
 use App\Features\GroupTalk\TalkReadCursor;
 use App\Features\Polls\Actions\CreatePoll;
 use App\Features\Polls\PollDraft;
+use App\Features\Post\PostAccess;
 use App\Features\Stickers\SentSticker;
 use App\Features\Stickers\StickerLook;
 use App\Features\Timeline\Actions\ResolveMentions;
@@ -58,7 +58,7 @@ class CreateGroupMessage
         ?PollDraft $poll = null,
         ?string $sendKey = null,
     ): GroupMessage {
-        if (! GroupTalkAccess::canPost($group, $author)) {
+        if (! PostAccess::canPost($group, $author)) {
             throw new GroupTalkActionException(GroupTalkActionFailure::CannotPost);
         }
 

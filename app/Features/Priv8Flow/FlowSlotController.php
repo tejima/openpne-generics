@@ -4,7 +4,7 @@ namespace App\Features\Priv8Flow;
 
 use App\Database\StoredTime;
 use App\Features\Group\GroupMembership;
-use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\Post\PostAccess;
 use App\Features\Priv8SiteAdminMembers\SiteAdmin;
 use App\Models\Group;
 use App\Models\Member;
@@ -25,7 +25,7 @@ class FlowSlotController
     public function index(Request $request, Group $group): JsonResponse
     {
         $member = $this->member($request);
-        abort_unless(GroupTalkAccess::canView($group, $member), 404);
+        abort_unless(PostAccess::canViewBoard($group, $member), 404);
 
         $now = CarbonImmutable::now();
         $state = FlowSlots::state($group, $now);
@@ -45,7 +45,7 @@ class FlowSlotController
     /** 終わった回の締めのカードの中身（flow-slot-closing）。読めるのは枠と同じ、チャンネルを見られる人 */
     public function closings(Request $request, Group $group): JsonResponse
     {
-        abort_unless(GroupTalkAccess::canView($group, $this->member($request)) && SlotClosings::enabled(), 404);
+        abort_unless(PostAccess::canViewBoard($group, $this->member($request)) && SlotClosings::enabled(), 404);
 
         return response()->json(['closings' => SlotClosings::of($group, CarbonImmutable::now())]);
     }
@@ -54,7 +54,7 @@ class FlowSlotController
     public function volumes(Request $request, Group $group): JsonResponse
     {
         $member = $this->member($request);
-        abort_unless(GroupTalkAccess::canView($group, $member) && SlotClosings::enabled(), 404);
+        abort_unless(PostAccess::canViewBoard($group, $member) && SlotClosings::enabled(), 404);
         $data = $request->validate(['from' => ['required', 'date'], 'to' => ['required', 'date', 'after:from']]);
         $volumes = SlotVolumes::between($group, CarbonImmutable::parse($data['from']), CarbonImmutable::parse($data['to']));
 
@@ -70,7 +70,7 @@ class FlowSlotController
     public function addThing(Request $request, Group $group, int $slot): JsonResponse
     {
         $member = $this->member($request);
-        abort_unless(SlotThings::enabled() && GroupTalkAccess::canView($group, $member), 404);
+        abort_unless(SlotThings::enabled() && PostAccess::canViewBoard($group, $member), 404);
         $data = $request->validate(['scheduled' => ['required', 'date'], 'href' => ['required', 'string', 'max:2000']]);
         $now = CarbonImmutable::now();
         $scheduled = CarbonImmutable::parse($data['scheduled']);
@@ -87,7 +87,7 @@ class FlowSlotController
     public function removeThing(Request $request, Group $group, int $thing): JsonResponse
     {
         $member = $this->member($request);
-        abort_unless(SlotThings::enabled() && GroupTalkAccess::canView($group, $member), 404);
+        abort_unless(SlotThings::enabled() && PostAccess::canViewBoard($group, $member), 404);
         SlotThings::remove($group, $member, $thing, $this->canManage($group, $member));
 
         return $this->index($request, $group);
@@ -96,7 +96,7 @@ class FlowSlotController
     public function store(Request $request, Group $group): JsonResponse
     {
         $member = $this->member($request);
-        abort_unless(GroupTalkAccess::canView($group, $member) && $this->canManage($group, $member), 403);
+        abort_unless(PostAccess::canViewBoard($group, $member) && $this->canManage($group, $member), 403);
         $data = $request->validate([
             'title' => ['required', 'string', 'max:80'],
             'starts_at' => ['required', 'date'],
@@ -115,7 +115,7 @@ class FlowSlotController
     public function try(Request $request, Group $group): JsonResponse
     {
         $member = $this->member($request);
-        abort_unless(GroupTalkAccess::canView($group, $member) && $this->canManage($group, $member), 403);
+        abort_unless(PostAccess::canViewBoard($group, $member) && $this->canManage($group, $member), 403);
         $start = CarbonImmutable::now()->addSeconds(30);
         $this->insert($group, $member, '試し', $start, $start->addMinute(), 'none', SlotArt::bundled('meeting'), trial: true);
 
@@ -125,7 +125,7 @@ class FlowSlotController
     public function destroy(Request $request, Group $group, int $slot): JsonResponse
     {
         $member = $this->member($request);
-        abort_unless(GroupTalkAccess::canView($group, $member) && $this->canManage($group, $member), 403);
+        abort_unless(PostAccess::canViewBoard($group, $member) && $this->canManage($group, $member), 403);
         $row = DB::table('priv8_flow_slots')->where('group_id', $group->getKey())->where('id', $slot)->first();
         if ($row !== null) {
             FlowSlots::settle($row, CarbonImmutable::now(), (int) $member->getKey());
@@ -142,7 +142,7 @@ class FlowSlotController
     public function update(Request $request, Group $group, int $slot): JsonResponse
     {
         $member = $this->member($request);
-        abort_unless(GroupTalkAccess::canView($group, $member) && $this->canManage($group, $member), 403);
+        abort_unless(PostAccess::canViewBoard($group, $member) && $this->canManage($group, $member), 403);
         $row = DB::table('priv8_flow_slots')->where('group_id', $group->getKey())->where('id', $slot)->first();
         abort_if($row === null, 404);
         $data = $request->validate([
@@ -192,7 +192,7 @@ class FlowSlotController
     private function shift(Request $request, Group $group, int $slot, string $what): JsonResponse
     {
         $member = $this->member($request);
-        abort_unless(GroupTalkAccess::canView($group, $member) && $this->canManage($group, $member), 403);
+        abort_unless(PostAccess::canViewBoard($group, $member) && $this->canManage($group, $member), 403);
         $row = DB::table('priv8_flow_slots')->where('group_id', $group->getKey())->where('id', $slot)->first();
         abort_if($row === null, 404);
         $scheduled = CarbonImmutable::parse($request->validate(['scheduled' => ['required', 'date']])['scheduled']);
@@ -209,7 +209,7 @@ class FlowSlotController
     public function art(Request $request, Group $group, int $slot): JsonResponse
     {
         $member = $this->member($request);
-        abort_unless(GroupTalkAccess::canView($group, $member) && $this->canManage($group, $member), 403);
+        abort_unless(PostAccess::canViewBoard($group, $member) && $this->canManage($group, $member), 403);
         $row = DB::table('priv8_flow_slots')->where('group_id', $group->getKey())->where('id', $slot)->first();
         abort_if($row === null, 404);
         $data = $request->validate([
@@ -243,7 +243,7 @@ class FlowSlotController
     public function artImage(Request $request, Group $group, int $slot): Response
     {
         $member = $this->member($request);
-        abort_unless(GroupTalkAccess::canView($group, $member), 404);
+        abort_unless(PostAccess::canViewBoard($group, $member), 404);
         $art = DB::table('priv8_flow_slots')->where('group_id', $group->getKey())->where('id', $slot)->value('art');
 
         return $this->image(is_string($art) ? $art : null);
@@ -252,7 +252,7 @@ class FlowSlotController
     /** 残した巻の絵。枠の絵が替わっても、枠が消えても、その巻のときの絵を返す */
     public function volumeImage(Request $request, Group $group, int $volume): Response
     {
-        abort_unless(GroupTalkAccess::canView($group, $this->member($request)) && SlotClosings::enabled(), 404);
+        abort_unless(PostAccess::canViewBoard($group, $this->member($request)) && SlotClosings::enabled(), 404);
         $art = DB::table('priv8_flow_slot_volumes')->where('group_id', $group->getKey())->where('id', $volume)->value('art');
 
         return $this->image(is_string($art) ? $art : null);

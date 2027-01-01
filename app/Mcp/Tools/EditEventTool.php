@@ -7,9 +7,9 @@ namespace App\Mcp\Tools;
 use App\Features\GroupEvent\Actions\UpdateEvent;
 use App\Features\GroupEvent\Data\GroupEventFormData;
 use App\Features\GroupEvent\EventInput;
-use App\Features\GroupEvent\Exceptions\GroupEventActionException;
-use App\Features\GroupEvent\GroupEventAccess;
 use App\Features\GroupEvent\Serializers\McpGroupEventSerializer;
+use App\Features\Post\Exceptions\PostActionException;
+use App\Features\Post\PostAccess;
 use App\Files\ImageEdit;
 use App\Mcp\Attributes\AsMember;
 use App\Mcp\Attributes\Spends;
@@ -52,7 +52,7 @@ class EditEventTool extends GroupEventTool
         $event = GroupEvent::find($id);
 
         // The caller's own only: a group's administrator changes another's on the screen, where a person decides it.
-        if ($event?->group === null || (int) $event->member_id !== (int) $member->getKey() || ! GroupEventAccess::canEditEvent($event, $member)) {
+        if ($event?->group === null || (int) $event->member_id !== (int) $member->getKey() || ! PostAccess::canEdit($member, $event)) {
             return $this->refused();
         }
 
@@ -74,7 +74,7 @@ class EditEventTool extends GroupEventTool
 
         try {
             $update($member, $event, $whole, ImageEdit::none());
-        } catch (GroupEventActionException|ModelNotFoundException) {
+        } catch (PostActionException|ModelNotFoundException) {
             return $this->refused();
         }
 

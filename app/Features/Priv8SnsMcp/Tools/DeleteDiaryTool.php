@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\Priv8SnsMcp\Tools;
 
-use App\Features\Diary\Actions\DeleteDiary;
-use App\Features\Diary\Exceptions\DiaryActionException;
 use App\Features\Diary\Queries\ShowDiary;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Features\Priv8SnsMcp\SnsTool;
 use App\Support\Feature;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -19,7 +19,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Attributes\Title;
 
-/** priv8-mcp: 自分の日記を消す（画面と同じ DeleteDiary。コメントと画像もいっしょに消え、戻せない）。 */
+/** priv8-mcp: 自分の日記を消す（画面と同じ DeletePost。コメントと画像もいっしょに消え、戻せない）。 */
 #[Name('delete-diary')]
 #[Title('Delete your diary entry')]
 #[Description('Delete a diary entry you wrote, with its comments and pictures. This cannot be undone. Pass confirm true.')]
@@ -32,7 +32,7 @@ class DeleteDiaryTool extends SnsTool
         return Feature::Diary;
     }
 
-    public function handle(Request $request, ShowDiary $show, DeleteDiary $delete): Response|ResponseFactory
+    public function handle(Request $request, ShowDiary $show, DeletePost $delete): Response|ResponseFactory
     {
         $member = $this->member($request);
         if ($refusal = $this->writeRefusal($member)) {
@@ -49,7 +49,7 @@ class DeleteDiaryTool extends SnsTool
 
         try {
             $delete($member, $diary);
-        } catch (DiaryActionException) {
+        } catch (PostActionException) {
             return $this->refused();
         }
 

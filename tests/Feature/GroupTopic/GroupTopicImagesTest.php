@@ -4,11 +4,10 @@ namespace Tests\Feature\GroupTopic;
 
 use App\Features\Group\GroupRole;
 use App\Features\GroupTopic\Actions\CreateTopic;
-use App\Features\GroupTopic\Actions\CreateTopicComment;
-use App\Features\GroupTopic\Actions\DeleteTopic;
-use App\Features\GroupTopic\Actions\DeleteTopicComment;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Post\Actions\CreateComment;
+use App\Features\Post\Actions\DeletePost;
 use App\Files\FileStorage;
 use App\Models\File;
 use App\Models\Group;
@@ -105,12 +104,12 @@ class GroupTopicImagesTest extends TestCase
         $group = Group::factory()->create();
         $author = $this->joined($group);
         $topic = app(CreateTopic::class)($author, $group, $this->form(), [UploadedFile::fake()->image('t.png', 20, 20)]);
-        app(CreateTopicComment::class)($author, $topic, 'reply', [UploadedFile::fake()->image('c.png', 20, 20)]);
+        app(CreateComment::class)($author, $topic, 'reply', [UploadedFile::fake()->image('c.png', 20, 20)]);
 
         $topicFile = $topic->images()->with('file')->first()->file;
         $commentFile = $topic->comments()->firstOrFail()->images()->with('file')->first()->file;
 
-        app(DeleteTopic::class)($author, $topic->fresh());
+        app(DeletePost::class)($author, $topic->fresh());
 
         // The link rows go with the cascade; the owned File bytes are purged explicitly.
         $this->assertNull(File::find($topicFile->getKey()));
@@ -125,10 +124,10 @@ class GroupTopicImagesTest extends TestCase
         $group = Group::factory()->create();
         $author = $this->joined($group);
         $topic = GroupTopic::factory()->create(['group_id' => $group->getKey(), 'member_id' => $author->getKey()]);
-        $comment = app(CreateTopicComment::class)($author, $topic, 'reply', [UploadedFile::fake()->image('c.png', 20, 20)]);
+        $comment = app(CreateComment::class)($author, $topic, 'reply', [UploadedFile::fake()->image('c.png', 20, 20)]);
         $file = $comment->images()->with('file')->first()->file;
 
-        app(DeleteTopicComment::class)($author, $comment->fresh());
+        app(DeletePost::class)($author, $comment->fresh());
 
         $this->assertNull(File::find($file->getKey()));
         $this->assertSame(0, DB::table('file_bin')->where('file_id', $file->getKey())->count());

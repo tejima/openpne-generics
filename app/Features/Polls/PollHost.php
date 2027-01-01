@@ -4,19 +4,10 @@ declare(strict_types=1);
 
 namespace App\Features\Polls;
 
-use App\Features\Diary\DiaryCommentThread;
-use App\Features\Diary\DiaryReactionSurface;
 use App\Features\Diary\DiaryTitle;
-use App\Features\Group\BoardReactionSurface;
-use App\Features\GroupEvent\GroupEventAccess;
-use App\Features\GroupEvent\GroupEventCommentThread;
-use App\Features\GroupTalk\GroupTalkAccess;
-use App\Features\GroupTalk\TalkReactionSurface;
-use App\Features\GroupTopic\GroupTopicAccess;
-use App\Features\GroupTopic\GroupTopicCommentThread;
-use App\Features\Reactions\ReactionSurface;
+use App\Features\Post\CommentThread;
+use App\Features\Post\PostAccess;
 use App\Features\Timeline\ReplyWindow;
-use App\Features\Timeline\TimelineReactionSurface;
 use App\LinkCard\CardContext;
 use App\Models\Diary;
 use App\Models\DiaryComment;
@@ -64,20 +55,7 @@ final class PollHost
 
     public static function canVote(Poll $poll, ?Member $viewer): bool
     {
-        if ($viewer === null || ! self::canView($poll, $viewer)) {
-            return false;
-        }
-
-        $host = $poll->pollable;
-
-        return match ($host::class) {
-            GroupMessage::class => GroupTalkAccess::canPost($host->group, $viewer),
-            GroupTopic::class => GroupTopicAccess::canComment($host, $viewer),
-            GroupTopicComment::class => GroupTopicAccess::canComment($host->topic, $viewer),
-            GroupEvent::class => GroupEventAccess::canComment($host, $viewer),
-            GroupEventComment::class => GroupEventAccess::canComment($host->event, $viewer),
-            default => true,
-        };
+        return self::canView($poll, $viewer) && PostAccess::canAnswer($viewer, $poll->pollable);
     }
 
     /** Its author's alone, or the owner's of the AI account that made it, which has no screen; someone who moderates the place deletes the post. */
@@ -96,17 +74,6 @@ final class PollHost
     public static function author(Poll $poll): ?Member
     {
         return $poll->pollable instanceof GroupMessage ? $poll->pollable->author : $poll->pollable?->member;
-    }
-
-    /** The locks and the talk's version, which a vote needs exactly as a reaction on the post does. */
-    public static function surface(Model $host): ReactionSurface
-    {
-        return match ($host::class) {
-            GroupMessage::class => new TalkReactionSurface,
-            TimelinePost::class => new TimelineReactionSurface,
-            Diary::class, DiaryComment::class => new DiaryReactionSurface,
-            default => new BoardReactionSurface,
-        };
     }
 
     /** The name of the place, for a poll drawn away from it. */
@@ -143,10 +110,8 @@ final class PollHost
             GroupMessage::class => route('group.talk.show', ['group' => $host->group_id, 'm' => $host->getKey()]),
             GroupTopic::class => route('group.topics.show', $host->getKey()),
             GroupEvent::class => route('group.events.show', $host->getKey()),
-            GroupTopicComment::class => route('group.topics.show', ['topic' => $host->group_topic_id, ...GroupTopicCommentThread::pageOf($host)]),
-            GroupEventComment::class => route('group.events.show', ['event' => $host->group_event_id, ...GroupEventCommentThread::pageOf($host)]),
             Diary::class => route('diary.show', $host->getKey()),
-            DiaryComment::class => route('diary.show', ['diary' => $host->diary_id, ...DiaryCommentThread::pageOf($host)]),
+            DiaryComment::class, GroupTopicComment::class, GroupEventComment::class => CommentThread::pageUrl($host),
             default => ReplyWindow::page($host),
         };
 

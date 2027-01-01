@@ -4,15 +4,9 @@ declare(strict_types=1);
 
 namespace App\Features\AiProposals;
 
-use App\Admin\Content\ContentKind;
 use App\Admin\Content\PostReading;
-use App\Features\Diary\DiaryAccess;
-use App\Features\GroupEvent\GroupEventAccess;
-use App\Features\GroupTalk\Actions\DeleteGroupMessage;
-use App\Features\GroupTalk\GroupTalkAccess;
-use App\Features\GroupTopic\GroupTopicAccess;
-use App\Features\Timeline\Actions\DeleteTimelinePost;
-use App\Features\Timeline\TimelineAccess;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\PostAccess;
 use App\Mcp\PostKind;
 use App\Models\Diary;
 use App\Models\DiaryComment;
@@ -25,52 +19,28 @@ use App\Models\GroupTopic;
 use App\Models\GroupTopicComment;
 use App\Models\Member;
 use App\Models\Poll;
+use App\Models\Post;
 use App\Models\TimelinePost;
 use App\Support\Visibility;
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /** One post a proposal is about, of any kind (docs/internals/ai-proposals.md). */
 final readonly class ProposedPost
 {
-    private function __construct(public PostKind $kind, public Model $record) {}
-
-    /** @return class-string<Model> */
-    private static function model(PostKind $kind): string
-    {
-        return match ($kind) {
-            PostKind::Diary => Diary::class,
-            PostKind::DiaryComment => DiaryComment::class,
-            PostKind::TimelinePost => TimelinePost::class,
-            PostKind::TalkMessage => GroupMessage::class,
-            PostKind::Topic => GroupTopic::class,
-            PostKind::TopicComment => GroupTopicComment::class,
-            PostKind::Event => GroupEvent::class,
-            PostKind::EventComment => GroupEventComment::class,
-        };
-    }
+    private function __construct(public PostKind $kind, public Post $record) {}
 
     /** Null for one that is gone and for one the reader does not see, by the checks of the screens and the reading tools. */
     public static function readableBy(Member $reader, PostKind $kind, int $id): ?self
     {
         $post = $kind->feature()->enabled() ? self::standing($kind, $id) : null;
-        $record = $post?->record;
-        $on = $record instanceof GroupTopicComment ? $record->topic : ($record instanceof GroupEventComment ? $record->event : $record);
 
-        return match (true) {
-            $record instanceof Diary => DiaryAccess::canView($reader, $record),
-            $record instanceof DiaryComment => $record->diary !== null && DiaryAccess::canView($reader, $record->diary),
-            $record instanceof TimelinePost => TimelineAccess::canViewThread($reader, $record),
-            $record instanceof GroupMessage => $record->group !== null && GroupTalkAccess::canView($record->group, $reader),
-            $on instanceof GroupTopic => $on->group !== null && GroupTopicAccess::canViewTopic($on, $reader),
-            $on instanceof GroupEvent => $on->group !== null && GroupEventAccess::canViewEvent($on, $reader),
-            default => false,
-        } ? $post : null;
+        return PostAccess::canView($reader, $post?->record) ? $post : null;
     }
 
     /** For the administrator who judges a proposal: the post as it is now, whoever may see it. */
     public static function standing(PostKind $kind, int $id): ?self
     {
-        $record = self::model($kind)::query()->find($id);
+        $record = $kind->stored()->model()::query()->find($id);
 
         return $record === null ? null : new self($kind, $record);
     }
@@ -164,18 +134,15 @@ final readonly class ProposedPost
         };
     }
 
-    /** No authorization: the caller has decided. */
+    /**
+     * No authorization: the caller has decided.
+     *
+     * @throws ModelNotFoundException when it has gone meanwhile
+     */
     public function delete(): void
     {
-        match ($this->kind) {
-            PostKind::TimelinePost => app(DeleteTimelinePost::class)($this->record),
-            PostKind::TalkMessage => app(DeleteGroupMessage::class)->purge($this->record),
-            PostKind::Diary => ContentKind::Diaries->delete($this->record),
-            PostKind::DiaryComment => ContentKind::DiaryComments->delete($this->record),
-            PostKind::Topic => ContentKind::Topics->delete($this->record),
-            PostKind::TopicComment => ContentKind::TopicComments->delete($this->record),
-            PostKind::Event => ContentKind::Events->delete($this->record),
-            PostKind::EventComment => ContentKind::EventComments->delete($this->record),
-        };
+        if (! app(DeletePost::class)->purge($this->record)) {
+            throw (new ModelNotFoundException)->setModel($this->record::class, [$this->record->getKey()]);
+        }
     }
 }

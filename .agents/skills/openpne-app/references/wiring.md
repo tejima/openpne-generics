@@ -52,13 +52,14 @@ $q->whereIn('owner_id', KitAudience::memberIds($groupId));              // そ�
 | 誕生日・年齢 | `Profile\Queries\VisibleBirthday`・`Profile\Queries\VisibleAge`。生まれた年は年齢の設定に従うので、誕生日から年を出さない |
 | 自己紹介（まとめて） | `Member\Queries\VisibleSelfIntroductions` |
 | ほかの人のフレンド | `Friend\Queries\ListFriends`。自分のフレンドで絞るだけなら `KitAudience::friendIds` |
-| 日記 | 一覧は `Diary\DiaryVisibilityScope`、1 件は `Diary\DiaryAccess::canView` |
-| タイムライン | 一覧は `Timeline\TimelineVisibilityScope`、1 件は `Timeline\TimelineAccess::canView` |
-| トーク・トピック・イベント | `GroupTalkAccess`・`GroupTopicAccess`・`GroupEventAccess` |
+| 日記・タイムライン | 一覧は `Post\PostScope::readable($query, $viewer)`（1 人の分は `by`）、1 件は `Post\PostAccess::canView($viewer, $post)` |
+| トーク・トピック・イベント | 一覧は `Post\PostScope::readable`、1 件は `Post\PostAccess::canView`、グループごとは `PostAccess::canViewBoard($group, $viewer)`。書けるかは `canPost($group, $member)`、答えられるかは `canAnswer($member, $post)` |
 | ダイレクトメッセージ | アプリからは読まない |
 | 相手のプロフィールを開けるか | `Profile\ProfileAccess::canView($viewer, $member)` |
 
 - 決まりの元は `docs/internals/feature-modules.md`「Authorization and visibility」
+- `DiaryAccess`・`DiaryVisibilityScope`・`TimelineAccess`・`GroupTalkAccess`・`GroupTopicAccess`・`GroupEventAccess` は 2027-01-02 に
+  `PostAccess`・`PostScope` にまとまって無くなった。前に作ったアプリが使っていたら上の口に替える（引数は見る人が先になった）
 - 件数・合計・順位は、上の口で絞った**あと**の物だけで出す。`count()` を絞る前に取らない
 - 見る人によって中身が変わるので、`Cache` に入れない。入れるなら、だれが見ても同じ物だけ
 - メールアドレス、生まれた年、ログインの時刻、IP は、画面にも通知にも出さない

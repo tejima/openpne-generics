@@ -68,6 +68,7 @@ use App\Models\GroupMessage;
 use App\Models\Member;
 use App\Support\LayoutHook;
 use App\Support\LayoutHooks;
+use App\Support\Priv8PreloadedRows;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Console\Events\CommandStarting;
 use Illuminate\Contracts\Translation\Loader;
@@ -112,6 +113,7 @@ class Priv8ServiceProvider extends ServiceProvider
 
         // メンバーの名前のバッジ（App\Features\Priv8MemberNames）。1回のリクエストの中で読んだものを使い回す
         $this->app->scoped(MemberNames::class);
+        $this->app->scoped(Priv8PreloadedRows::class);
 
         // グループの表示の属性（App\Features\Priv8GroupFlags）: 一覧に出さないグループを検索から除き、プロフィールの一覧とバッジを出し分ける
         $this->app->bind(SearchGroups::class, Priv8SearchGroups::class);

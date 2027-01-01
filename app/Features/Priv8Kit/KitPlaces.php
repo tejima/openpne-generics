@@ -2,8 +2,8 @@
 
 namespace App\Features\Priv8Kit;
 
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\Queries\JoinedTalkRooms;
+use App\Features\Post\PostAccess;
 use App\Features\Priv8GroupIcon\GroupIcon;
 use App\Features\Priv8PrivateChannel\PrivateChannels;
 use App\Models\Group;
@@ -32,7 +32,7 @@ final class KitPlaces
         $icons = GroupIcon::many($ids);
 
         return $groups
-            ->filter(fn (Group $g): bool => ! PrivateChannels::isPrivate((int) $g->getKey()) && GroupTalkAccess::canPost($g, $viewer))
+            ->filter(fn (Group $g): bool => ! PrivateChannels::isPrivate((int) $g->getKey()) && PostAccess::canPost($g, $viewer))
             ->map(fn (Group $g): array => [
                 'id' => (int) $g->getKey(),
                 'name' => (string) $g->name,

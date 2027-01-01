@@ -5,13 +5,12 @@ declare(strict_types=1);
 namespace Tests\Feature\GroupEvent;
 
 use App\Features\GroupEvent\Actions\CreateEvent;
-use App\Features\GroupEvent\Actions\CreateEventComment;
-use App\Features\GroupEvent\Actions\DeleteEvent;
-use App\Features\GroupEvent\Actions\DeleteEventComment;
 use App\Features\GroupEvent\Actions\SubmitEventComment;
 use App\Features\GroupEvent\Actions\UpdateEvent;
-use App\Features\GroupEvent\Exceptions\GroupEventActionFailure;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Post\Actions\CreateComment;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\Exceptions\PostActionFailure;
 use App\Files\FileStorage;
 use App\Files\ImageEdit;
 use App\Models\File;
@@ -87,14 +86,14 @@ class EventAttachmentsTest extends GroupEventTestCase
     public function test_what_is_deleted_takes_its_bytes_along(): void
     {
         $event = $this->eventWith('t.png');
-        [$first, $second] = [app(CreateEventComment::class)($this->author, $event, 'x', [$this->picture()]), app(CreateEventComment::class)($this->author, $event, 'y', [$this->picture()])];
+        [$first, $second] = [app(CreateComment::class)($this->author, $event, 'x', [$this->picture()]), app(CreateComment::class)($this->author, $event, 'y', [$this->picture()])];
         $files = [$first->images()->sole()->file, $second->images()->sole()->file, $event->images()->sole()->file];
 
-        app(DeleteEventComment::class)($this->author, $first->fresh());
+        app(DeletePost::class)($this->author, $first->fresh());
         $this->assertPurged($files[0]);
         $this->assertModelExists($files[1]);
 
-        app(DeleteEvent::class)($this->author, $event->fresh());
+        app(DeletePost::class)($this->author, $event->fresh());
         $this->assertPurged($files[1]);
         $this->assertPurged($files[2]);
         $this->assertDatabaseCount('group_event_images', 0);
@@ -139,7 +138,7 @@ class EventAttachmentsTest extends GroupEventTestCase
         $this->assertSame([1 => '1.png', 2 => '2.png', 3 => '3.png'], $this->slots($full));
 
         // Two edits at once can both pass the form; the action counts again.
-        $this->assertRefused(GroupEventActionFailure::TooManyImages, fn () => app(UpdateEvent::class)($this->author, $full, $this->data(), ImageEdit::of([$this->picture()])));
+        $this->assertRefused(PostActionFailure::TooManyImages, fn () => app(UpdateEvent::class)($this->author, $full, $this->data(), ImageEdit::of([$this->picture()])));
     }
 
     public function test_a_write_that_fails_midway_leaves_everything_as_it_was(): void

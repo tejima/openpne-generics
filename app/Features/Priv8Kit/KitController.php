@@ -2,8 +2,8 @@
 
 namespace App\Features\Priv8Kit;
 
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Post\PostAccess;
 use App\Features\Priv8MemberNames\MemberNames;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
@@ -28,7 +28,7 @@ class KitController extends Controller
         $group = null;
         if ($request->filled('group')) {
             $group = Group::find($request->integer('group'));
-            abort_if($group === null || ! GroupTalkAccess::canView($group, $viewer), 404);
+            abort_if($group === null || ! PostAccess::canViewBoard($group, $viewer), 404);
         }
 
         return response()->json([

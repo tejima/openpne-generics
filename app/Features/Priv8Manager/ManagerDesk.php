@@ -6,8 +6,8 @@ use App\Features\AiAccount\Actions\CreateAiAccount;
 use App\Features\AiAccount\Exceptions\AiAccountActionException;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\GroupTalk\Events\GroupMessagePosted;
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\Member\Actions\SetAvatar;
+use App\Features\Post\PostAccess;
 use App\Features\Priv8AiManager\GroupOperator;
 use App\Features\Priv8AiManager\OperationContext;
 use App\Features\Priv8Flow\TalkChoice;
@@ -256,7 +256,7 @@ class ManagerDesk
 
     private function enter(Group $group, Member $manager, Member $author, GroupMessage $message): void
     {
-        if (! GroupTalkAccess::canPost($group, $manager)) {
+        if (! PostAccess::canPost($group, $manager)) {
             // 呼ばれたチャンネルに入る（ただのメンバーとして）
             $this->groups->add(new OperationContext($author, 'ai-manager', 'talk:'.$message->getKey()), $group, $manager);
         }

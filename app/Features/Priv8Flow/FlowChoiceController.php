@@ -3,7 +3,7 @@
 namespace App\Features\Priv8Flow;
 
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
-use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\Post\PostAccess;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\GroupMessage;
@@ -17,7 +17,7 @@ class FlowChoiceController extends Controller
     public function answer(Request $request, Group $group, GroupMessage $message, AnswerTalkChoice $answer): JsonResponse
     {
         $member = $request->user();
-        abort_unless($member instanceof Member && GroupTalkAccess::canView($group, $member), 404);
+        abort_unless($member instanceof Member && PostAccess::canViewBoard($group, $member), 404);
         abort_unless((int) $message->group_id === (int) $group->getKey(), 404);
         $data = $request->validate(['index' => ['required', 'integer', 'min:0', 'max:'.(TalkChoices::MAX - 1)]]);
 

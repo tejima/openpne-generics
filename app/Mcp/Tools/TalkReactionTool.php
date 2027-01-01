@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
-use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\Post\PostAccess;
+use App\Features\Reactions\Exceptions\ReactionRefused;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\Serializers\McpReactionSerializer;
 use App\Models\GroupMessage;
@@ -31,7 +31,7 @@ abstract class TalkReactionTool extends TalkTool
     }
 
     /**
-     * @param  callable(Member, GroupMessage, string): void  $write
+     * @param  callable(Member, GroupMessage, string): bool  $write
      * @param  array<int, mixed>  $emojiRules
      */
     protected function react(Request $request, ReactionAggregates $reactions, callable $write, array $emojiRules): Response|ResponseFactory
@@ -48,7 +48,7 @@ abstract class TalkReactionTool extends TalkTool
         ]);
 
         $group = $this->readableRoom($member, (int) $validated['group_id']);
-        if ($group === null || ! GroupTalkAccess::canPost($group, $member)) {
+        if ($group === null || ! PostAccess::canPost($group, $member)) {
             return $this->refused();
         }
 
@@ -65,7 +65,7 @@ abstract class TalkReactionTool extends TalkTool
 
         try {
             $write($member, $message, $emoji);
-        } catch (GroupTalkActionException) {
+        } catch (ReactionRefused) {
             // Gone between the read above and the write's own lock.
             return $this->refused();
         }

@@ -74,6 +74,30 @@ The FormRequest and the tool read it there, and neither reads the other.
 What differs by who is asking stays at the door: the names of the arguments and their descriptions, what may be left out, how a refusal is told,
 what is answered, and what an AI may not do. Who may do a thing is in the feature's `Access` class, which the Action asks too.
 
+## Sent once
+
+An answer can be lost after the post was written: the connection drops, the server is stopped. The member finds the text
+still in the form, or back in it after a reload, and sends it again. A form that makes something new each time is written
+through [`SentOnce`](../../app/Support/SentOnce.php), which writes it once and answers the second time as it did the first.
+
+- **The page names each form it sends** with a random key. On Classic `@csrf` prints it into the form. On Modern
+  [`lib/send-key.ts`](../../resources/js/lib/send-key.ts) puts it in a header of what the router sends, and keeps it for that
+  address until an answer comes. On another page, or after a reload that does not bring the text back, the same words written anew are meant.
+  [`TakeSendKey`](../../app/Http/Middleware/TakeSendKey.php) takes it out of the input.
+- **The key counts together with what was sent**, pictures included. Back brings a Classic form back with its old key,
+  and other words written in it then are another post.
+- **The record is written in the transaction that makes the post**, on the model's `created` event, in the table of the AI tools'
+  guard ([mcp.md](mcp.md#written-once)). Of two at once, the second waits on the unique index for the first. It counts for an hour,
+  and no longer once the post is deleted. Where a form's outcome can change and leave the row, as a draft in the trash or a place given up,
+  the caller says so with `$stands`.
+- **What it looks for comes before the write**, so that a limit the first one filled does not refuse the second. The checks of the
+  request and of access come earlier still, and may refuse it: nothing is written then either.
+- Another answered send to the same address, such as a sticker beside a comment, ends the wait: what was unanswered there gets a new key.
+- What a second press cannot double needs none of this: an edit, a place at an event, the one to-do of a message.
+  `FormSentAgainTest` lists these, and sends every other form twice.
+- What follows the commit, such as a notice, is lost where the server stops in between, and the second time does not make up for it.
+- A page opened before the site had this sends no key, and is served as before.
+
 ## Surface selection
 
 A feature that serves both Classic and Modern registers one **canonical** route
@@ -213,7 +237,8 @@ slides both bars away and collapses the FAB (one shell-level listener,
 scroll up brings all of it back. Only the reader's own scrolling counts — a scroll
 the browser makes on its own (a history restore, iOS reporting a stale position
 after Inertia's scroll to the top) leaves both bars standing until the reader's
-first touch, wheel or key on the page. A page the registry marks `form` keeps its chrome
+first touch, wheel or key on the page. A bar the keyboard stands on keeps them all until the
+focus has moved on or a finger takes over. A page the registry marks `form` keeps its chrome
 throughout, which makes that flag a behavior contract — a full-page edit / create /
 settings / confirmation screen is a form; an inline comment box, a search row or a
 hub's instant-save controls are not.
@@ -293,10 +318,14 @@ may read it:
 
 | Kind | What | Who may read it | Rule |
 | --- | --- | --- | --- |
-| A member's | diary, timeline post, profile value | the member, and whoever is within its `Visibility` and not blocked by them | `DiaryAccess`, `TimelineAccess`, `ShowProfile` |
-| A group's | talk, topic, event, calendar entry | the group's members, or every member where the group lets everyone read | `GroupTalkAccess`, `GroupTopicAccess`, `GroupEventAccess`, `GroupCalendarAccess` |
+| A member's | diary, timeline post, profile value | the member, and whoever is within its `Visibility` and not blocked by them | `PostAccess`, `ShowProfile` |
+| A group's | talk, topic, event, calendar entry | the group's members, or every member where the group lets everyone read | `PostAccess`, `GroupCalendarAccess` |
 | A group's, for its members alone | to-do | the group's members, also where the group lets everyone read | `GroupTodoAccess` |
-| A message | direct message | its sender and its recipients; a draft, its sender alone | `DirectMessageAccess` |
+| A message | direct message | its sender and its recipients; a draft, its sender alone | `PostAccess`, by `DirectMessageAccess` |
+
+Everything written as a post is an [`App\Models\Post`](../../app/Models/Post.php) that names its
+[`PostKind`](../../app/Features/Post/PostKind.php). `PostAccess::canView` takes any of them, a comment or a reply
+included, and puts the question to the post at its root; `PostScope` is the same rule for a list.
 
 What hangs on one of them (a comment, a reply, a picture, a file, a link card, a poll) has no rule of
 its own: it asks the rule of what it hangs on. A new feature picks a kind and calls that kind's rule.
@@ -313,7 +342,7 @@ One that seems to need a rule of its own is a reason to look at the design again
 - An administrator reads posts in the admin panel ([administrators.md](administrators.md)).
 
 - **Policies** answer "can this actor perform this operation on this object?" An
-  adapter gates a mutation through a Policy or capability check before calling the
+  adapter gates a mutation through a Policy or capability check (for a post, `PostAccess`) before calling the
   Action; an Action reachable from several surfaces may also assert critical
   capabilities itself.
 - **Queries** answer "which objects can this actor see in this workflow?" A read
@@ -321,7 +350,7 @@ One that seems to need a rule of its own is a reason to look at the design again
   friendships, blocks, membership) rather than returning a broad set for the UI to
   filter. [`ListDiaries`](../../app/Features/Diary/Queries/ListDiaries.php) is the
   reference: it delegates to
-  [`DiaryVisibilityScope`](../../app/Features/Diary/DiaryVisibilityScope.php), which
+  [`PostScope::by`](../../app/Features/Post/PostScope.php), which
   short-circuits when the owner blocks the viewer, then constrains
   `visibility <= clearanceFor(viewer, owner)`.
 - **Who asks about blocks row by row.** A list that stops at a page keeps the block as a `NOT EXISTS`

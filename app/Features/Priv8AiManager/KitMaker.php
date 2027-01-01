@@ -4,7 +4,7 @@ namespace App\Features\Priv8AiManager;
 
 use App\Features\GroupTopic\Actions\CreateTopic;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
-use App\Features\GroupTopic\GroupTopicAccess;
+use App\Features\Post\PostAccess;
 use App\Features\Priv8Forms\Actions\CreateForm;
 use App\Features\Priv8Forms\Actions\SaveForm;
 use App\Features\Priv8Forms\Actions\SetFormStatus;
@@ -277,7 +277,7 @@ class KitMaker
      */
     private function topic(Member $member, string $title, array $spec, ?Group $group): array
     {
-        if ($group === null || ! Feature::GroupTopic->enabled() || ! GroupTopicAccess::canPostTopic($group, $member)) {
+        if ($group === null || ! Feature::GroupTopic->enabled() || ! PostAccess::canPost($group, $member)) {
             throw ValidationException::withMessages(['group' => 'トピックは、書き込めるグループを選んで書いてください。']);
         }
         $body = validator($spec, ['content' => ['required', 'string', 'max:10000']], [], ['content' => '本文'])->validate()['content'];

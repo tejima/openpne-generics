@@ -2,19 +2,15 @@
 
 namespace App\Features\GroupEvent;
 
-use App\Compat\RouteParityRegistry;
-use App\Features\GroupEvent\Actions\DeleteEventComment;
 use App\Features\GroupEvent\Actions\SubmitEventComment;
 use App\Features\GroupEvent\Exceptions\GroupEventActionException;
+use App\Features\Post\Exceptions\PostActionException;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\GroupEvent\StoreEventCommentRequest;
-use App\Models\GroupEvent;
+use App\Http\Requests\Post\StoreCommentRequest;
 use App\Models\GroupEventComment;
 use App\Models\Sticker;
-use App\Support\SurfaceResolver;
+use App\Support\SentOnce;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\View\View;
 
 /**
  * OpenPNE 3 posts participation through the same comment-create endpoint, as Classic does: the participate/cancel
@@ -23,9 +19,9 @@ use Illuminate\View\View;
  */
 class GroupEventCommentController extends Controller
 {
-    public function store(StoreEventCommentRequest $request, int $event, SubmitEventComment $submit): RedirectResponse
+    public function store(StoreCommentRequest $request, SubmitEventComment $submit, SentOnce $once): RedirectResponse
     {
-        $found = GroupEvent::findOrFail($event);
+        $found = $request->commented();
         $sticker = $request->sticker($found->group);
         $body = $sticker instanceof Sticker ? $sticker->name : $request->validated('body');
         $images = $request->file('images', []);
@@ -34,52 +30,23 @@ class GroupEventCommentController extends Controller
         $toggleRoster = ! $request->filled('comment');
 
         try {
-            $joined = $submit($this->viewer(), $found, $body, $images, $toggleRoster, $request->pollDraft(), $sticker, match (true) {
+            $asked = match (true) {
                 $request->has('participate') => true,
                 $request->has('cancel') => false,
                 default => null,
-            });
+            };
+            $joined = $asked;
+            // Sent again, the roster is left alone too: a button that flips would take back what the first press did.
+            $once->unlessWritten($request, GroupEventComment::class, function () use (&$joined, $submit, $found, $body, $images, $toggleRoster, $request, $sticker, $asked): void {
+                $joined = $submit($this->viewer(), $found, $body, $images, $toggleRoster, $request->pollDraft(), $sticker, $asked);
+            }, fn (): bool => $asked === null || $found->isParticipant($this->viewer()) === $asked);
         } catch (GroupEventActionException $e) {
-            // Without a roster message it is the membership gate (defensive; the request already enforces it).
-            return $this->redirectToEvent($request, $found)->with('error', $e->reason->rosterMessage() ?? abort(404));
-        }
-
-        return $this->redirectToEvent($request, $found)->with('status', $this->postedMessage($joined));
-    }
-
-    public function showDelete(Request $request, GroupEventComment $comment): View|RedirectResponse
-    {
-        abort_unless(GroupEventAccess::canDeleteComment($comment, $this->viewer()), 404);
-
-        if (SurfaceResolver::resolve($request, 'group') === SurfaceResolver::MODERN) {
-            return redirect()->route('group.events.show', $comment->event);
-        }
-
-        $this->markLocalNavGroup($comment->event->group);
-
-        return view('group-event.comment-delete', [
-            'comment' => $comment,
-            'pageId' => RouteParityRegistry::bodyId('group.events.comment.delete.show'),
-        ]);
-    }
-
-    public function delete(Request $request, GroupEventComment $comment, DeleteEventComment $action): RedirectResponse
-    {
-        $event = $comment->event;
-
-        try {
-            $action($this->viewer(), $comment);
-        } catch (GroupEventActionException) {
+            return redirect()->route('group.events.show', $found)->with('error', $e->reason->rosterMessage() ?? abort(404));
+        } catch (PostActionException) {
             abort(404);
         }
 
-        return $this->redirectToEvent($request, $event)->with('status', __('The comment was deleted.'));
-    }
-
-    /** Both surfaces key off {event}, so $request selects nothing here. */
-    private function redirectToEvent(Request $request, GroupEvent $event): RedirectResponse
-    {
-        return redirect()->route('group.events.show', $event);
+        return redirect()->route('group.events.show', $found)->with('status', $this->postedMessage($joined));
     }
 
     /** A toggle reports joined/left; a comment-only post ($joined === null) just confirms the comment. */

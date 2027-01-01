@@ -92,10 +92,9 @@ again: ask the class that holds it, under `app/Features/`. The reader is the mem
 
 | What you show | One thing in hand | A list, a count or a total |
 | --- | --- | --- |
-| A diary | `Diary/DiaryAccess` | `Diary/DiaryVisibilityScope`: `apply` for one member's, `applyReadable` for everyone's |
-| A timeline post | `Timeline/TimelineAccess`: `canViewThread` for a reply | `Timeline/TimelineVisibilityScope`, for one member's, with `whereNull('in_reply_to_id')`: a reply is a row of the same table, and it is as open as the post it answers |
-| Talk | `GroupTalk/GroupTalkAccess` | the same, asked of each group |
-| A topic, an event | `GroupTopic/GroupTopicAccess`, `GroupEvent/GroupEventAccess` | the same, asked of each group |
+| A diary | `Post/PostAccess`: `canView` | `Post/PostScope`: `by` for one member's, `readable` for everyone's |
+| A timeline post | `Post/PostAccess`: `canView`, for a reply too | `Post/PostScope`, with `whereNull('in_reply_to_id')`: a reply is a row of the same table, and it is as open as the post it answers |
+| Talk, a topic, an event | `Post/PostAccess`: `canView`, or `canViewBoard` of the group | `Post/PostScope`: `readable` |
 | The group's calendar | `GroupCalendar/GroupCalendarAccess` | the same, asked of each group |
 | A to-do | `GroupTodo/GroupTodoAccess` | the same, asked of each group. A member's own is theirs alone |
 | A direct message | `DirectMessage/DirectMessageAccess` | leave them out |

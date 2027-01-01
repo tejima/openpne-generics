@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Priv8Flow\Mcp;
 
-use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\Post\PostAccess;
 use App\Features\Priv8Flow\FlowSearch;
 use App\Mcp\Tools\TalkTool;
 use App\Models\Group;
@@ -42,7 +42,7 @@ class SearchTalkTool extends TalkTool
             ->when(isset($validated['group_id']), fn ($q) => $q->whereKey((int) $validated['group_id']))
             ->orderBy('id')
             ->get()
-            ->filter(fn (Group $g) => GroupTalkAccess::canView($g, $member))
+            ->filter(fn (Group $g) => PostAccess::canViewBoard($g, $member))
             ->values();
         if (isset($validated['group_id']) && $groups->isEmpty()) {
             return $this->refused();

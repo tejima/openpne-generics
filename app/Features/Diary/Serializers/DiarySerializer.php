@@ -3,10 +3,10 @@
 namespace App\Features\Diary\Serializers;
 
 use App\Database\StoredTime;
-use App\Features\Diary\DiaryAccess;
-use App\Features\Diary\DiaryCommentThread;
 use App\Features\Diary\DiaryTitle;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Post\CommentThread;
+use App\Features\Post\PostAccess;
 use App\Features\Stickers\SentSticker;
 use App\Files\AttachmentShape;
 use App\Files\ImageLadder;
@@ -96,7 +96,7 @@ class DiarySerializer
             'images' => $images,
             'files' => $attachments['files']->map([AttachmentShape::class, 'of'])->all(),
             'author' => MemberRefSerializer::ref($diary->member),
-            'canDelete' => $viewer !== null && DiaryAccess::canDelete($viewer, $diary),
+            'canDelete' => $viewer !== null && PostAccess::canDelete($viewer, $diary),
             ...BodyAttachments::for($diary, $viewer),
             'createdAt' => $diary->created_at->toIso8601String(),
             'reactions' => $reactions,
@@ -158,7 +158,7 @@ class DiarySerializer
             ...BodyAttachments::for($comment, $viewer),
             'author' => $comment->member ? MemberRefSerializer::ref($comment->member) : null,
             'createdAt' => $comment->created_at->toIso8601String(),
-            'deletable' => $comment->offersDeleteTo($viewer),
+            'deletable' => PostAccess::offersDelete($viewer, $comment),
             'reactions' => $reactions,
         ];
     }
@@ -177,19 +177,11 @@ class DiarySerializer
      * @param  array<int, list<array{emoji: string, count: int, mine: bool}>>  $reactions  keyed by comment id
      * @return array{comments: list<array>, total: int, size: int, page: int, lastPage: int, ascending: bool, hasOlder: bool, hasNewer: bool, olderPage: int|null, newerPage: int|null}
      */
-    public static function thread(DiaryCommentThread $thread, ?Member $viewer, array $reactions): array
+    public static function thread(CommentThread $thread, ?Member $viewer, array $reactions): array
     {
         return [
             'comments' => self::comments($thread->comments, $viewer, $reactions),
-            'total' => $thread->total,
-            'size' => $thread->size,
-            'page' => $thread->page,
-            'lastPage' => $thread->lastPage,
-            'ascending' => $thread->ascending,
-            'hasOlder' => $thread->hasOlder(),
-            'hasNewer' => $thread->hasNewer(),
-            'olderPage' => $thread->hasOlder() ? $thread->olderPage() : null,
-            'newerPage' => $thread->hasNewer() ? $thread->newerPage() : null,
+            ...$thread->toPage(),
         ];
     }
 

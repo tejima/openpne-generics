@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Mcp\Tools;
 
-use App\Features\GroupTopic\GroupTopicAccess;
-use App\Features\GroupTopic\GroupTopicCommentThread;
 use App\Features\GroupTopic\Queries\ShowTopic;
 use App\Features\GroupTopic\Serializers\McpGroupTopicSerializer;
+use App\Features\Post\CommentThread;
+use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Models\GroupTopicComment;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -35,7 +35,7 @@ class ReadTopicTool extends GroupTopicTool
 
         $member = $this->member($request);
         $topic = $show((int) $validated['topic_id']);
-        if ($topic === null || ! GroupTopicAccess::canViewTopic($topic, $member)) {
+        if ($topic === null || ! PostAccess::canView($member, $topic)) {
             return $this->refused();
         }
 
@@ -45,14 +45,14 @@ class ReadTopicTool extends GroupTopicTool
             ->withCount(['pictures', 'nonPictures'])
             ->when($after !== null, fn ($query) => $query->where('id', '>', $after))
             ->orderBy('id')
-            ->limit(GroupTopicCommentThread::SIZE + 1)
+            ->limit(CommentThread::SIZE + 1)
             ->get();
-        $comments = $rows->take(GroupTopicCommentThread::SIZE);
+        $comments = $rows->take(CommentThread::SIZE);
 
         return Response::structured(['topic' => McpGroupTopicSerializer::detail(
             $topic,
             $comments,
-            $rows->count() > GroupTopicCommentThread::SIZE,
+            $rows->count() > CommentThread::SIZE,
             $after,
             $member,
             $reactions->of($member, $topic),
@@ -63,7 +63,7 @@ class ReadTopicTool extends GroupTopicTool
     /** @return array<string, int> */
     public function limits(): array
     {
-        return ['Comments per page' => GroupTopicCommentThread::SIZE];
+        return ['Comments per page' => CommentThread::SIZE];
     }
 
     /**

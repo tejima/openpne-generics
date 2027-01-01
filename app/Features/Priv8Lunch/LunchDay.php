@@ -2,7 +2,7 @@
 
 namespace App\Features\Priv8Lunch;
 
-use App\Features\GroupEvent\GroupEventAccess;
+use App\Features\Post\PostAccess;
 use App\Models\Concerns\StoresTimesInUtc;
 use App\Models\Group;
 use App\Models\GroupEvent;
@@ -57,7 +57,7 @@ class LunchDay extends Model
     /** 画面やカードに出すときは、必ずこちら。イベントを見られない人には、無いものにする */
     public function eventFor(Member $viewer): ?GroupEvent
     {
-        return $this->event !== null && GroupEventAccess::canViewEvent($this->event, $viewer) ? $this->event : null;
+        return $this->event !== null && PostAccess::canView($viewer, $this->event) ? $this->event : null;
     }
 
     /** @return HasMany<LunchSeat, $this> */

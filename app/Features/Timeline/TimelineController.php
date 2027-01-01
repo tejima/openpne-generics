@@ -8,13 +8,15 @@ use App\Features\AdminOperations\AdminOperationType;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\Actions\EditWords;
+use App\Features\Post\Exceptions\PostActionException;
+use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
 use App\Features\Stickers\WordSticker;
 use App\Features\Timeline\Actions\CreateReply;
 use App\Features\Timeline\Actions\CreateTimelinePost;
-use App\Features\Timeline\Actions\DeleteTimelinePost;
-use App\Features\Timeline\Actions\UpdateTimelinePost;
 use App\Features\Timeline\Queries\ClassicRowReactions;
 use App\Features\Timeline\Queries\FriendFeed;
 use App\Features\Timeline\Queries\HomeFeed;
@@ -34,6 +36,7 @@ use App\LinkCard\LinkCardSync;
 use App\Models\Member;
 use App\Models\Sticker;
 use App\Models\TimelinePost;
+use App\Support\SentOnce;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamProps;
@@ -41,6 +44,7 @@ use App\Support\Stream\StreamRequest;
 use App\Support\SurfaceResolver;
 use App\Support\Visibility;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -280,10 +284,10 @@ class TimelineController extends Controller
         ]);
     }
 
-    public function store(StoreTimelinePostRequest $request, CreateTimelinePost $action): RedirectResponse
+    public function store(StoreTimelinePostRequest $request, CreateTimelinePost $action, SentOnce $once): RedirectResponse
     {
         $viewer = $this->viewer();
-        $action($viewer, $request->toData(), $request->file('image'), poll: $request->pollDraft());
+        $once->write($request, TimelinePost::class, fn (): TimelinePost => $action($viewer, $request->toData(), $request->file('image'), poll: $request->pollDraft()));
 
         // The inline forms return to their own page (allowlisted token), its head, where the fresh
         // post now leads the feed; the standalone compose page keeps its member-timeline landing.
@@ -292,7 +296,7 @@ class TimelineController extends Controller
             ->with('status', __('Posted.'));
     }
 
-    public function storeReply(StoreReplyRequest $request, int $timelinePost, ShowTimelinePost $query, CreateReply $action, ClassicRowReactions $rowReactions): JsonResponse|RedirectResponse
+    public function storeReply(StoreReplyRequest $request, int $timelinePost, ShowTimelinePost $query, CreateReply $action, ClassicRowReactions $rowReactions, SentOnce $once): JsonResponse|RedirectResponse
     {
         $viewer = $this->viewer();
         // Replying requires viewing the thread; ShowTimelinePost re-centers to the root and applies
@@ -300,7 +304,7 @@ class TimelineController extends Controller
         $root = $query($viewer, $timelinePost);
         abort_if($root === null, 404);
         $sticker = $request->sticker();
-        $reply = $action($viewer, $root, $sticker instanceof Sticker ? $sticker->name : $request->validated('body'), $request->toMentions(), $request->pollDraft(), $sticker);
+        $reply = $once->write($request, TimelinePost::class, fn (): TimelinePost => $action($viewer, $root, $sticker instanceof Sticker ? $sticker->name : $request->validated('body'), $request->toMentions(), $request->pollDraft(), $sticker));
 
         // The Classic row's inline form: the answer is the row to put where the form is, so the
         // page never has to guess what the server made of what was typed.
@@ -432,7 +436,7 @@ class TimelineController extends Controller
 
     public function edit(Request $request, TimelinePost $timelinePost): View|RedirectResponse
     {
-        abort_unless(TimelineAccess::canEdit($this->viewer(), $timelinePost), 404);
+        abort_unless(PostAccess::canEdit($this->viewer(), $timelinePost), 404);
 
         // Modern edits in a dialog over the row, so this address is only its thread's.
         if (SurfaceResolver::resolve($request, 'timeline') === SurfaceResolver::MODERN) {
@@ -442,10 +446,14 @@ class TimelineController extends Controller
         return $this->classicPage('timeline.edit', ['post' => $timelinePost]);
     }
 
-    public function update(UpdateTimelinePostRequest $request, TimelinePost $timelinePost, UpdateTimelinePost $action): JsonResponse|RedirectResponse
+    public function update(UpdateTimelinePostRequest $request, TimelinePost $timelinePost, EditWords $action): JsonResponse|RedirectResponse
     {
         $viewer = $this->viewer();
-        $post = $action($viewer, $timelinePost, $request->validated('body'), $request->toMentions());
+        try {
+            $post = $action($viewer, $timelinePost, $request->validated('body'), $request->toMentions());
+        } catch (PostActionException|ModelNotFoundException) {
+            abort(404);
+        }
 
         if ($request->wantsJson()) {
             $post->load(['member.avatar.file', 'images.file', 'mentions', 'tags', 'linkCard.image']);
@@ -463,7 +471,7 @@ class TimelineController extends Controller
 
     public function showDelete(Request $request, TimelinePost $timelinePost): View|RedirectResponse
     {
-        abort_unless(TimelineAccess::canDelete($this->viewer(), $timelinePost), 404);
+        abort_unless(PostAccess::canDelete($this->viewer(), $timelinePost), 404);
 
         // Modern confirms delete inline (Radix AlertDialog) — send a Modern viewer to the post's thread.
         if (SurfaceResolver::resolve($request, 'timeline') === SurfaceResolver::MODERN) {
@@ -473,16 +481,16 @@ class TimelineController extends Controller
         return $this->classicPage('timeline.delete', ['post' => $timelinePost]);
     }
 
-    public function delete(Request $request, TimelinePost $timelinePost, DeleteTimelinePost $action): JsonResponse|RedirectResponse
+    public function delete(Request $request, TimelinePost $timelinePost, DeletePost $action): JsonResponse|RedirectResponse
     {
-        abort_unless(TimelineAccess::canDelete($this->viewer(), $timelinePost), 404);
+        abort_unless(PostAccess::canDelete($this->viewer(), $timelinePost), 404);
         // Capture the thread root before the row is gone: deleting a reply returns to its thread,
         // deleting a top-level post returns to the author's timeline.
         $parentId = $timelinePost->in_reply_to_id;
         $authorId = $timelinePost->member_id;
-        $action($timelinePost);
+        $deleted = $action->purge($timelinePost);
 
-        if (TimelineAccess::deletesAsAdministrator($this->viewer(), $timelinePost)) {
+        if ($deleted && PostAccess::deletesAsAdministrator($this->viewer(), $timelinePost)) {
             app(RecordAdminOperation::class)(
                 AdminOperationType::ContentDeleted,
                 $this->viewer(),

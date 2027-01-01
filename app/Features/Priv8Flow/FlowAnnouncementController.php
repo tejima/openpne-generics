@@ -2,7 +2,7 @@
 
 namespace App\Features\Priv8Flow;
 
-use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\Post\PostAccess;
 use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\GroupMessage;
@@ -31,7 +31,7 @@ class FlowAnnouncementController extends Controller
     public function store(Request $request, Group $group): JsonResponse
     {
         $member = $this->member($request);
-        abort_unless(GroupTalkAccess::canView($group, $member), 404);
+        abort_unless(PostAccess::canViewBoard($group, $member), 404);
         $id = (int) $request->validate(['message_id' => ['required', 'integer']])['message_id'];
         $message = GroupMessage::query()->where('group_id', $group->getKey())->find($id);
         abort_if($message === null, 404);

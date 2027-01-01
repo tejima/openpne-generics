@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Features\Priv8Manager\Mcp;
 
-use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\Post\PostAccess;
 use App\Features\Priv8Manager\ManagerChanges;
 use App\Features\Priv8Manager\ManagerDesk;
 use App\Features\Priv8Manager\ManagerRefused;
@@ -60,7 +60,7 @@ class ProposeChangeTool extends TalkTool
 
         $group = Group::query()->find((int) $data['group_id']);
         $asked = $group === null ? null : GroupMessage::query()->where('group_id', $group->getKey())->with('author')->find((int) $data['request_message_id']);
-        if ($group === null || $asked?->author === null || ! GroupTalkAccess::canPost($group, $member)) {
+        if ($group === null || $asked?->author === null || ! PostAccess::canPost($group, $member)) {
             return $this->refused();
         }
         if (ManagerRoom::enabled() && ! ManagerRoom::takes($group)) {

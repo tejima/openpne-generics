@@ -6,9 +6,7 @@ use App\Features\Group\GroupMembership;
 use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupEvent\Actions\CreateEvent;
-use App\Features\GroupEvent\Actions\DeleteEvent;
 use App\Features\GroupEvent\Actions\UpdateEvent;
-use App\Features\GroupEvent\Exceptions\GroupEventActionException;
 use App\Features\GroupEvent\Queries\EventParticipants;
 use App\Features\GroupEvent\Queries\ListGroupEvents;
 use App\Features\GroupEvent\Queries\ListJoinedGroupEvents;
@@ -18,6 +16,10 @@ use App\Features\Home\Serializers\HomeSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
 use App\Features\Polls\Serializers\PollSerializer;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\CommentThread;
+use App\Features\Post\Exceptions\PostActionException;
+use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
@@ -38,6 +40,7 @@ use App\Models\GroupEventWait;
 use App\Models\Member;
 use App\Services\SnsSettingService;
 use App\Support\Database\CountAfterCut;
+use App\Support\SentOnce;
 use App\Support\SnsSettingKey;
 use App\Support\Stream\StreamProps;
 use App\Support\SurfaceResolver;
@@ -47,15 +50,11 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
 
-/**
- * Board-level gates key on Group and call GroupEventAccess directly; event-level gates go through
- * GroupEventPolicy via Gate. Every failure is a 404.
- */
+/** Every gate is PostAccess's, and every failure a 404. */
 class GroupEventController extends Controller
 {
     use RespondsWithSurface;
@@ -78,9 +77,9 @@ class GroupEventController extends Controller
     public function index(Request $request, Group $group, ListGroupEvents $query): View|InertiaResponse
     {
         $viewer = $this->viewer();
-        abort_unless(GroupEventAccess::canViewBoard($group, $viewer), 404);
+        abort_unless(PostAccess::canViewBoard($group, $viewer), 404);
         $events = $query($group);
-        $canPost = GroupEventAccess::canPostEvent($group, $viewer);
+        $canPost = PostAccess::canPost($group, $viewer);
 
         return $this->respondWith($request, 'group', [
             SurfaceResolver::CLASSIC => function () use ($group, $events, $canPost) {
@@ -107,7 +106,7 @@ class GroupEventController extends Controller
         abort_if($found === null, 404);
         $viewer = $this->viewer();
         app(ViewerRelations::class)->warmRoles($viewer, [$found->group_id]);
-        abort_unless(GroupEventAccess::canViewEvent($found, $viewer), 404);
+        abort_unless(PostAccess::canView($viewer, $found), 404);
         $linkCards->ensure($found);
         $feedRows->markTargetsRead((int) $viewer->getKey(), NotificationTarget::event((int) $found->getKey()));
         // After the notices are marked read, so that a place given here is still news to whoever got it.
@@ -119,12 +118,12 @@ class GroupEventController extends Controller
             SurfaceResolver::CLASSIC => function () use ($request, $found, $viewer, $linkCards, $reactions, $friendReactors) {
                 $this->markLocalNavGroup($found->group);
 
-                $thread = GroupEventCommentThread::paginate($found, $request->query('order'), $request->query('page'));
+                $thread = CommentThread::paginate($found, $request->query('order'), $request->query('page'));
                 // The comments this page renders, as the body was above: a comment is a body of its
                 // own, and this is the page it is read on (LinkCardSync::ensureAll).
                 $linkCards->ensureAll($thread->comments);
 
-                $canComment = GroupEventAccess::canComment($found, $viewer);
+                $canComment = PostAccess::canAnswer($viewer, $found);
 
                 return view('group-event.show', [
                     'reactionVocabulary' => ReactionVocabulary::offered(),
@@ -137,8 +136,8 @@ class GroupEventController extends Controller
                     'event' => $found,
                     'thread' => $thread,
                     'canComment' => $canComment,
-                    'canEdit' => GroupEventAccess::canEditEvent($found, $viewer),
-                    'canDelete' => GroupEventAccess::canDeleteEvent($found, $viewer),
+                    'canEdit' => PostAccess::canEdit($viewer, $found),
+                    'canDelete' => PostAccess::canDelete($viewer, $found),
                     'isParticipant' => $found->isParticipant($viewer),
                     'isClosed' => $found->isClosed(),
                     'isExpired' => $found->isExpired(),
@@ -151,9 +150,9 @@ class GroupEventController extends Controller
             },
             SurfaceResolver::MODERN => function () use ($request, $found, $viewer, $linkCards, $reactions) {
                 $found->loadMissing('member.avatar.file');
-                $thread = GroupEventCommentThread::paginate($found, $request->query('order'), $request->query('page'));
+                $thread = CommentThread::paginate($found, $request->query('order'), $request->query('page'));
                 $linkCards->ensureAll($thread->comments);
-                $canComment = GroupEventAccess::canComment($found, $viewer);
+                $canComment = PostAccess::canAnswer($viewer, $found);
 
                 return Inertia::render('group/event/show', [
                     'group' => GroupSerializer::summary($found->group),
@@ -163,9 +162,9 @@ class GroupEventController extends Controller
                     'stickers' => $canComment ? WordSticker::offeredIn($found->group, $viewer) : null,
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
-                    'canEdit' => GroupEventAccess::canEditEvent($found, $viewer),
-                    'canCopy' => GroupEventAccess::canPostEvent($found->group, $viewer),
-                    'canDelete' => GroupEventAccess::canDeleteEvent($found, $viewer),
+                    'canEdit' => PostAccess::canEdit($viewer, $found),
+                    'canCopy' => PostAccess::canPost($found->group, $viewer),
+                    'canDelete' => PostAccess::canDelete($viewer, $found),
                     'joinPending' => ! $canComment && GroupMembership::isPending($found->group, $viewer),
                     'isParticipant' => $found->isParticipant($viewer),
                     'roster' => match (true) {
@@ -186,9 +185,9 @@ class GroupEventController extends Controller
 
     public function new(Request $request, Group $group): View|InertiaResponse
     {
-        abort_unless(GroupEventAccess::canPostEvent($group, $this->viewer()), 404);
+        abort_unless(PostAccess::canPost($group, $this->viewer()), 404);
         $source = $request->has('copy_of')
-            ? GroupEventAccess::copySource($group, $this->viewer(), $request->query('copy_of')) ?? abort(404)
+            ? PostAccess::copySource($group, $this->viewer(), $request->query('copy_of')) ?? abort(404)
             : null;
 
         return $this->respondWith($request, 'group', [
@@ -213,11 +212,11 @@ class GroupEventController extends Controller
         ]);
     }
 
-    public function store(StoreEventRequest $request, Group $group, CreateEvent $action): RedirectResponse
+    public function store(StoreEventRequest $request, Group $group, CreateEvent $action, SentOnce $once): RedirectResponse
     {
         try {
-            $event = $action($this->viewer(), $group, $request->toData(), $request->attachments(), $request->pollDraft());
-        } catch (GroupEventActionException) {
+            $event = $once->write($request, GroupEvent::class, fn (): GroupEvent => $action($this->viewer(), $group, $request->toData(), $request->attachments(), $request->pollDraft()));
+        } catch (PostActionException) {
             abort(404);
         }
 
@@ -226,7 +225,7 @@ class GroupEventController extends Controller
 
     public function edit(Request $request, GroupEvent $event): View|InertiaResponse
     {
-        abort_unless(Gate::allows('update', $event), 404);
+        abort_unless(PostAccess::canEdit($this->viewer(), $event), 404);
         $event->loadMissing('group', 'images.file');
 
         return $this->respondWith($request, 'group', [
@@ -248,7 +247,7 @@ class GroupEventController extends Controller
     {
         try {
             $action($this->viewer(), $event, $request->toData(), ImageEdit::fromRequest($request), $request->pollDraft());
-        } catch (GroupEventActionException) {
+        } catch (PostActionException) {
             abort(404);
         }
 
@@ -257,7 +256,7 @@ class GroupEventController extends Controller
 
     public function showDelete(Request $request, GroupEvent $event): View|RedirectResponse
     {
-        abort_unless(Gate::allows('delete', $event), 404);
+        abort_unless(PostAccess::canDelete($this->viewer(), $event), 404);
 
         if (SurfaceResolver::resolve($request, 'group') === SurfaceResolver::MODERN) {
             return redirect()->route('group.events.show', $event);
@@ -266,13 +265,13 @@ class GroupEventController extends Controller
         return $this->classic('group-event.delete', ['event' => $event]);
     }
 
-    public function delete(Request $request, GroupEvent $event, DeleteEvent $action): RedirectResponse
+    public function delete(Request $request, GroupEvent $event, DeletePost $action): RedirectResponse
     {
         $group = $event->group;
 
         try {
             $action($this->viewer(), $event);
-        } catch (GroupEventActionException) {
+        } catch (PostActionException) {
             abort(404);
         }
 
@@ -284,7 +283,7 @@ class GroupEventController extends Controller
     public function memberList(Request $request, GroupEvent $event, EventParticipants $query): View|InertiaResponse
     {
         $viewer = $this->viewer();
-        abort_unless(GroupEventAccess::canViewEvent($event, $viewer), 404);
+        abort_unless(PostAccess::canView($viewer, $event), 404);
         $participants = $query($event);
 
         return $this->respondWith($request, 'group', [
@@ -347,7 +346,7 @@ class GroupEventController extends Controller
     /** One answer for both surfaces, though only Modern has a button for it. */
     public function calendar(Request $request, GroupEvent $event): Response|RedirectResponse
     {
-        abort_unless(GroupEventAccess::canViewEvent($event, $this->viewer()), 404);
+        abort_unless(PostAccess::canView($this->viewer(), $event), 404);
 
         // The Modern login goes on to where a guest was heading as an Inertia visit, which cannot take a file.
         if ($request->hasHeader('X-Inertia')) {

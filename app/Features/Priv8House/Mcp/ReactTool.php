@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Features\Priv8House\Mcp;
 
-use App\Features\GroupTalk\Actions\AddMessageReaction;
 use App\Features\Priv8House\House;
+use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Mcp\Tools\AddTalkReactionTool;
 use App\Models\Member;
@@ -25,7 +25,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 #[IsDestructive(false)]
 class ReactTool extends AddTalkReactionTool
 {
-    public function handle(Request $request, AddMessageReaction $add, ReactionAggregates $reactions): Response|ResponseFactory
+    public function handle(Request $request, AddReaction $add, ReactionAggregates $reactions): Response|ResponseFactory
     {
         $request->merge(['group_id' => House::groupId()]);
 

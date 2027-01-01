@@ -4,7 +4,7 @@ namespace App\Features\Priv8Flow;
 
 use App\Database\StoredTime;
 use App\Features\Group\GroupMembership;
-use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\Post\PostAccess;
 use App\Features\Priv8Audit\Audit;
 use App\Features\Priv8SiteAdminMembers\SiteAdmin;
 use App\Models\Group;
@@ -78,7 +78,7 @@ class FlowShifts
     /** 当番に入れるのはグループのメンバー（公開のチャンネルを読めるだけの人は入れない） */
     public static function canJoin(Group $group, Member $member): bool
     {
-        return GroupMembership::isMember($group, $member) && GroupTalkAccess::canView($group, $member);
+        return GroupMembership::isMember($group, $member) && PostAccess::canViewBoard($group, $member);
     }
 
     /** @return list<array<string, mixed>> */

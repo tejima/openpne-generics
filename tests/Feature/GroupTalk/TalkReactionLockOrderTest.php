@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\GroupTalk;
 
 use App\Features\Group\Actions\DeleteGroup;
-use App\Features\GroupTalk\Actions\DeleteGroupMessage;
-use App\Features\GroupTalk\TalkReactionSurface;
+use App\Features\Post\Actions\DeletePost;
 use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Actions\RemoveReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
@@ -63,7 +62,7 @@ class TalkReactionLockOrderTest extends TestCase
             ];
         });
 
-        app(DeleteGroupMessage::class)->purge($message);
+        app(DeletePost::class)->purge($message);
 
         $this->assertWaitedOnTheGroup($outcomes);
         $this->assertSame('refused', $this->raceReaction(AddReaction::class, $reactor, $message));
@@ -107,7 +106,7 @@ class TalkReactionLockOrderTest extends TestCase
     {
         return $this->onSecondConnection(function () use ($action, $reactor, $message): string {
             try {
-                app($action)($reactor, $message, ReactionVocabulary::all()[0], new TalkReactionSurface);
+                app($action)($reactor, $message, ReactionVocabulary::all()[0]);
 
                 return 'written';
             } catch (QueryException $e) {

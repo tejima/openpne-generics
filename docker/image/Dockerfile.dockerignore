@@ -1,0 +1,26 @@
+# What is made here again, what belongs to one site, and what a running site never reads.
+/.git
+/.github
+/.agents
+/.env*
+!/.env.example
+/auth.json
+/bootstrap/cache/*
+/database/*.sqlite*
+/docs
+/node_modules
+/public/build
+/public/hot
+/public/storage
+/storage
+/tests
+/vendor
+/docker/*
+!/docker/image
+# What a site lays beside them, such as a compose.yaml with passwords or a backup, stays out.
+/docker/image/*
+!/docker/image/Caddyfile
+!/docker/image/database.php
+!/docker/image/develop
+!/docker/image/openpne
+!/docker/image/worker.php

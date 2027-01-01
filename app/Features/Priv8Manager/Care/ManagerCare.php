@@ -3,9 +3,9 @@
 namespace App\Features\Priv8Manager\Care;
 
 use App\Features\Block\BlockLookup;
-use App\Features\Diary\DiaryVisibilityScope;
 use App\Features\Group\JoinPolicy;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Post\PostScope;
 use App\Features\Priv8CheckLogin\CheckLogin;
 use App\Features\Priv8GroupFlags\GroupFlags;
 use App\Features\Priv8Manager\ManagerDesk;
@@ -230,8 +230,8 @@ final class ManagerCare
         $board = fn (Builder $group) => $group->where('topic_read_access', TopicReadAccess::Everyone->value)->where('groups.id', '!=', (int) ManagerRoom::id());
         $all = fn (Builder $post) => $post->where('visibility', '<=', Visibility::Members->value);
         $query = match ($kind) {
-            RoundsKind::Diary => tap(Diary::query(), fn (Builder $q) => DiaryVisibilityScope::applyFeed($q, $manager)),
-            RoundsKind::DiaryComment => DiaryComment::query()->whereHas('diary', fn (Builder $q) => DiaryVisibilityScope::applyFeed($q, $manager)),
+            RoundsKind::Diary => tap(Diary::query(), fn (Builder $q) => PostScope::open($q, $manager)),
+            RoundsKind::DiaryComment => DiaryComment::query()->whereHas('diary', fn (Builder $q) => PostScope::open($q, $manager)),
             RoundsKind::TimelinePost => $all(TimelinePost::query())->where(fn (Builder $q) => $q->whereNull('in_reply_to_id')->orWhereHas('parent', $all)),
             RoundsKind::Topic => GroupTopic::query()->whereHas('group', $board),
             RoundsKind::TopicComment => GroupTopicComment::query()->whereHas('topic.group', $board),

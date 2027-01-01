@@ -6,11 +6,11 @@ use App\Features\AiAccount\Actions\CreateAiAccount;
 use App\Features\AiAccount\Exceptions\AiAccountActionException;
 use App\Features\Block\BlockLookup;
 use App\Features\GroupEvent\Actions\CreateEvent;
-use App\Features\GroupEvent\Actions\CreateEventComment;
-use App\Features\GroupEvent\Actions\DeleteEvent;
 use App\Features\GroupEvent\Actions\SetParticipation;
 use App\Features\GroupEvent\Data\GroupEventFormData;
 use App\Features\GroupEvent\Events\EventCommentPosted;
+use App\Features\Post\Actions\CreateComment;
+use App\Features\Post\Actions\DeletePost;
 use App\Features\Priv8AiManager\GroupOperator;
 use App\Features\Priv8AiManager\OperationContext;
 use App\Features\Priv8Kit\KitAudience;
@@ -90,7 +90,7 @@ final class Lunch
         $day?->update(['drawn_at' => now()]);
         $bot = Member::query()->find($s['bot']);
         if ($day?->event !== null && $bot !== null) {
-            app(CreateEventComment::class)($bot, $day->event, '今日のくじは、とりやめになりました。');
+            app(CreateComment::class)($bot, $day->event, '今日のくじは、とりやめになりました。');
         }
 
         return 'ランチランダマイザーを止めました。もう声はかけません。「'.self::GROUP.'」の部屋と、これまでの書き込みは残っています。';
@@ -203,7 +203,7 @@ final class Lunch
             // だれも来なかった日は、呼びかけだけが残らないように片付ける
             $day->update(['drawn_at' => $now]);
             if ($event !== null && $event->comments()->doesntExist()) {
-                app(DeleteEvent::class)->purge($event);
+                app(DeletePost::class)->purge($event);
             }
 
             return;
@@ -224,7 +224,7 @@ final class Lunch
             // 締め切ったあとに参加を押しても、組は無いので、満員にしておく
             $event->update(['capacity' => count($people), 'accepts_waiting' => false]);
         });
-        app(CreateEventComment::class)($bot, $event, count($people) === 1
+        app(CreateComment::class)($bot, $event, count($people) === 1
             ? "今日は {$people->first()->name}さんだけでした。だれかに声をかけてみてください。"
             : "くじを引きました！\n\n".implode("\n\n", $lines)."\n\nこの顔ぶれで、時間になったら食べに行ってください。いってらっしゃい！");
         foreach ($parties as $n => $party) {
@@ -294,7 +294,7 @@ final class Lunch
             } elseif ($joining && ! $day->seats()->where('member_id', $member->getKey())->exists()) {
                 $bot = Member::query()->find(app(self::class)->settings()['bot'] ?? 0);
                 if ($bot !== null) {
-                    app(CreateEventComment::class)($bot, $posted->event, "{$member->name}さん、ごめんなさい、今日のくじはもう引いてしまいました。引き直しはしない決まりなので、また次のランチで！");
+                    app(CreateComment::class)($bot, $posted->event, "{$member->name}さん、ごめんなさい、今日のくじはもう引いてしまいました。引き直しはしない決まりなので、また次のランチで！");
                 }
             }
         } catch (Throwable $e) {
@@ -310,7 +310,7 @@ final class Lunch
             throw new ManagerRefused('今日のくじは、もう締め切りました。');
         }
         if ($event->isParticipant($member) !== $joining) {
-            app(CreateEventComment::class)($member, $event, $joining ? 'ランチ参加！' : 'やっぱり、今日はやめておきます。');
+            app(CreateComment::class)($member, $event, $joining ? 'ランチ参加！' : 'やっぱり、今日はやめておきます。');
         }
     }
 }

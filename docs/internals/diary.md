@@ -3,8 +3,8 @@
 A diary is a member's entry with a numbered comment thread, ported from OpenPNE 3's
 `opDiaryPlugin`. Who may read one is the reference case for
 [feature-modules.md](feature-modules.md#authorization-and-visibility): the query scope
-([`DiaryVisibilityScope`](../../app/Features/Diary/DiaryVisibilityScope.php)) and its row-level twin
-([`DiaryAccess`](../../app/Features/Diary/DiaryAccess.php)) answer the same rule, and the web-public
+([`PostScope`](../../app/Features/Post/PostScope.php)) and its row-level twin
+([`PostAccess`](../../app/Features/Post/PostAccess.php)) answer the same rule, and the web-public
 switch is read by both rather than by the controller.
 
 Its author alone edits a diary. A diary is deleted by its author, and a comment by whoever wrote it or by the
@@ -33,7 +33,7 @@ which carries neither, takes the label.
 
 ## Comment numbering
 
-`number` is the per-diary sequence a reader cites. [`CreateComment`](../../app/Features/Diary/Actions/CreateComment.php)
+`number` is the per-diary sequence a reader cites. [`CreateComment`](../../app/Features/Post/Actions/CreateComment.php)
 takes `max(number) + 1` after locking the parent **diary** row: an empty thread has no comment row to
 serialize on, so two commenters would both claim 1.
 
@@ -47,11 +47,11 @@ not a position in a dense sequence.
 
 ## The thread pages by number
 
-[`DiaryCommentThread`](../../app/Features/Diary/DiaryCommentThread.php) pages by `number`; the boards
+[`CommentThread`](../../app/Features/Post/CommentThread.php) pages a diary by `number`; the boards
 page by `id` instead, and for their own reason
 ([group-boards.md](group-boards.md#comment-threads-page-by-id)): the two pagers are ports of two
 different OpenPNE 3 configurations, not one shape that drifted. The `read-diary` MCP tool orders the
-same thread by `(number, id)` too. A comment has no page of its own: `DiaryCommentThread::addressOf()` counts what is
+same thread by `(number, id)` too. A comment has no page of its own: `CommentThread::addressOf()` counts what is
 newer and gives the page it is on now, with the row's `#comment-ID`.
 
 Modern reuses the same pager, as the boards do, so it does not serialize an unbounded thread in one
@@ -105,8 +105,8 @@ that filter spends the `search` rate limit the search screens share. Modern's
 ## Reactions
 
 A diary and each of its comments take the emoji reactions of [reactions.md](reactions.md)
-([`DiaryReactionController`](../../app/Features/Diary/DiaryReactionController.php)). The lock is the
+([`PostReactionController`](../../app/Features/Post/PostReactionController.php)). The lock is the
 diary row, for a comment's reaction too: a diary is deleted from its row, and its comments go by FK
 cascade while their reactions go by nothing
-([`DiaryThreadLock`](../../app/Features/Diary/DiaryThreadLock.php)). Nothing polls the page, so no
+([`PostLock`](../../app/Features/Post/PostLock.php)). Nothing polls the page, so no
 watermark moves.

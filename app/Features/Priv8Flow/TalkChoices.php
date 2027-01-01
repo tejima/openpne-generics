@@ -2,10 +2,11 @@
 
 namespace App\Features\Priv8Flow;
 
-use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\Post\PostAccess;
 use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\Member;
+use App\Support\Priv8PreloadedRows;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\ObjectType;
 use Illuminate\Support\Collection;
@@ -23,9 +24,6 @@ class TalkChoices
     public const MAX = 5;
 
     public const OPTION_MAX = 80;
-
-    /** 一覧を出す前にまとめて読んだ分（message id => 行 or null）。読んだら外す */
-    private static array $preloaded = [];
 
     /**
      * post-talk-message が投稿している間だけ置く、これから付ける選択肢（whilePosting）。
@@ -109,21 +107,15 @@ class TalkChoices
         }
         $rows = TalkChoice::query()->with('answerer')->whereIn('group_message_id', $ids)->get()->keyBy('group_message_id');
         foreach ($ids as $id) {
-            self::$preloaded[$id] = $rows->get($id);
+            Priv8PreloadedRows::put(self::class, $id, $rows->get($id));
         }
     }
 
     public static function of(GroupMessage $message): ?TalkChoice
     {
         $id = (int) $message->getKey();
-        if (array_key_exists($id, self::$preloaded)) {
-            $row = self::$preloaded[$id];
-            unset(self::$preloaded[$id]);
 
-            return $row;
-        }
-
-        return TalkChoice::query()->with('answerer')->where('group_message_id', $id)->first();
+        return Priv8PreloadedRows::take(self::class, $id, fn () => TalkChoice::query()->with('answerer')->where('group_message_id', $id)->first());
     }
 
     public static function canAnswer(?Member $member, TalkChoice $choice, GroupMessage $message, ?Group $group = null): bool
@@ -132,7 +124,7 @@ class TalkChoices
             return false;
         }
         $group ??= $message->group;
-        if (! $group instanceof Group || ! GroupTalkAccess::canPost($group, $member)) {
+        if (! $group instanceof Group || ! PostAccess::canPost($group, $member)) {
             return false;
         }
         $allowed = $choice->allowed_member_ids;

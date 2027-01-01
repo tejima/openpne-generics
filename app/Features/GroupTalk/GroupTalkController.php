@@ -8,10 +8,8 @@ use App\Features\Group\GroupPlace;
 use App\Features\Group\Serializers\GroupSerializer;
 use App\Features\GroupCalendar\GroupCalendarAccess;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
-use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTalk\Actions\MarkTalkRead;
 use App\Features\GroupTalk\Actions\SetTalkNotifyLevel;
-use App\Features\GroupTalk\Actions\UpdateGroupMessage;
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
 use App\Features\GroupTalk\Queries\GroupTalkMentionCandidates;
 use App\Features\GroupTalk\Queries\GroupTalkMessages;
@@ -21,9 +19,12 @@ use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
 use App\Features\GroupTalk\Queries\TouchedGroupMessages;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
 use App\Features\GroupTodo\GroupTodoAccess;
-use App\Features\GroupTopic\GroupTopicAccess;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\Actions\EditWords;
+use App\Features\Post\Exceptions\PostActionException;
+use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
@@ -46,9 +47,11 @@ use App\Notifications\Settings\NotificationChannel;
 use App\Notifications\Settings\NotificationKind;
 use App\Support\Feature;
 use App\Support\ReadOnlySite;
+use App\Support\SentOnce;
 use App\Support\SurfaceResolver;
 use App\Support\ViewerRelations;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -72,7 +75,7 @@ class GroupTalkController extends Controller
     {
         $viewer = $this->viewer();
         app(ViewerRelations::class)->warmRoles($viewer, [$group->getKey()]);
-        abort_unless(GroupTalkAccess::canView($group, $viewer), 404);
+        abort_unless(PostAccess::canViewBoard($group, $viewer), 404);
         $permissions = GroupTalkPermissions::for($group, $viewer);
         // Resolved after the gate, so a link into a conversation the viewer may not read changes
         // nothing about the refusal.
@@ -137,7 +140,7 @@ class GroupTalkController extends Controller
     private function alreadyWritten(GroupMessageSend $send, Member $viewer, ReplyReferences $replies): JsonResponse|Response
     {
         $message = $send->message;
-        if ($message === null || ! GroupTalkAccess::canView($message->group, $viewer)) {
+        if ($message === null || ! PostAccess::canViewBoard($message->group, $viewer)) {
             return response()->noContent();
         }
         $reactions = app(ReactionAggregates::class)($viewer, GroupMessage::class, [$message->getKey()]);
@@ -163,7 +166,7 @@ class GroupTalkController extends Controller
             'canPost' => $permissions->canPost,
             'canAddToCalendar' => Feature::GroupCalendar->enabled() && GroupCalendarAccess::canWrite($group, $viewer),
             'canAddToTodos' => Feature::GroupTodo->enabled() && GroupTodoAccess::canUse($group, $viewer),
-            'canPostTopic' => Feature::GroupTopic->enabled() && GroupTopicAccess::canPostTopic($group, $viewer),
+            'canPostTopic' => Feature::GroupTopic->enabled() && PostAccess::canPost($group, $viewer),
             // Whether what is said here is read by fewer people than a diary may be.
             'membersOnly' => $group->topic_read_access === TopicReadAccess::MembersOnly,
             // Only a member holds a cursor or a notification choice, so only a member is offered either.
@@ -225,7 +228,7 @@ class GroupTalkController extends Controller
     {
         $viewer = $this->viewer();
         app(ViewerRelations::class)->warmRoles($viewer, [$group->getKey()]);
-        abort_unless(GroupTalkAccess::canView($group, $viewer), 404);
+        abort_unless(PostAccess::canViewBoard($group, $viewer), 404);
         $permissions = GroupTalkPermissions::for($group, $viewer);
 
         $after = GroupTalkCursor::tryParse($request->query('after'));
@@ -274,7 +277,7 @@ class GroupTalkController extends Controller
     {
         $viewer = $this->viewer();
         app(ViewerRelations::class)->warmRoles($viewer, [$group->getKey()]);
-        abort_unless(GroupTalkAccess::canView($group, $viewer), 404);
+        abort_unless(PostAccess::canViewBoard($group, $viewer), 404);
 
         $context = GroupTalkCursor::tryParse($request->query('context'));
         $after = GroupTalkCursor::tryParse($request->query('after'));
@@ -349,7 +352,7 @@ class GroupTalkController extends Controller
         $request->validate(['q' => ['nullable', 'string', 'max:100']]);
 
         $viewer = $this->viewer();
-        abort_unless(GroupTalkAccess::canPost($group, $viewer), 404);
+        abort_unless(PostAccess::canPost($group, $viewer), 404);
 
         return response()->json([
             'candidates' => array_map(
@@ -359,7 +362,7 @@ class GroupTalkController extends Controller
         ]);
     }
 
-    public function store(StoreGroupMessageRequest $request, Group $group, CreateGroupMessage $action, ReplyReferences $replies): JsonResponse|RedirectResponse|Response
+    public function store(StoreGroupMessageRequest $request, Group $group, CreateGroupMessage $action, ReplyReferences $replies, SentOnce $once): JsonResponse|RedirectResponse|Response
     {
         $viewer = $this->viewer();
         $sendKey = $request->validated('send_key');
@@ -369,15 +372,15 @@ class GroupTalkController extends Controller
         }
         // Gated before the reply id is resolved: the resolve's 422 would otherwise be an existence
         // oracle over a group the viewer may not post to.
-        abort_unless(GroupTalkAccess::canPost($group, $viewer), 404);
+        abort_unless(PostAccess::canPost($group, $viewer), 404);
         $inReplyTo = $this->replyTo($group, $request->replyToMessageId());
 
         $picture = PictureSticker::picked($request->input('sticker'), $group, $request->pickedImages() !== []);
 
         try {
-            $message = $picture === null
+            $message = $once->write($request, GroupMessage::class, fn (): GroupMessage => $picture === null
                 ? $action($viewer, $group, $request->validated('body'), $request->mentions(), $request->pickedImages(), inReplyTo: $inReplyTo, sticker: $request->pollDraft() === null ? $request->sticker() : null, poll: $request->pollDraft(), sendKey: $sendKey)
-                : $action($viewer, $group, $picture->name, inReplyTo: $inReplyTo, sticker: $picture, sendKey: $sendKey);
+                : $action($viewer, $group, $picture->name, inReplyTo: $inReplyTo, sticker: $picture, sendKey: $sendKey));
         } catch (GroupTalkActionException) {
             abort(404);
         } catch (UniqueConstraintViolationException $e) {
@@ -428,7 +431,7 @@ class GroupTalkController extends Controller
 
     public function read(MarkTalkReadRequest $request, Group $group, MarkTalkRead $action): Response
     {
-        abort_unless(GroupTalkAccess::canView($group, $this->viewer()), 404);
+        abort_unless(PostAccess::canViewBoard($group, $this->viewer()), 404);
 
         try {
             $action($this->viewer(), $group, $request->messageId());
@@ -441,7 +444,7 @@ class GroupTalkController extends Controller
 
     public function setNotifyLevel(Request $request, Group $group, SetTalkNotifyLevel $action): Response|RedirectResponse
     {
-        abort_unless(GroupTalkAccess::canView($group, $this->viewer()), 404);
+        abort_unless(PostAccess::canViewBoard($group, $this->viewer()), 404);
         $level = TalkNotifyLevel::tryFrom((string) $request->validate(['level' => ['present', 'nullable', Rule::enum(TalkNotifyLevel::class)]])['level']);
 
         try {
@@ -480,13 +483,13 @@ class GroupTalkController extends Controller
         return view('group-talk.edit', ['group' => $group, 'message' => $message->load('mentions', 'images.file')]);
     }
 
-    public function update(UpdateGroupMessageRequest $request, Group $group, GroupMessage $message, UpdateGroupMessage $action, ReplyReferences $replies): JsonResponse|RedirectResponse
+    public function update(UpdateGroupMessageRequest $request, Group $group, GroupMessage $message, EditWords $action, ReplyReferences $replies): JsonResponse|RedirectResponse
     {
         $viewer = $this->viewer();
 
         try {
             $message = $action($viewer, $message, $request->validated('body'), $request->mentions());
-        } catch (GroupTalkActionException) {
+        } catch (PostActionException|ModelNotFoundException) {
             abort(404);
         }
 
@@ -519,13 +522,13 @@ class GroupTalkController extends Controller
         return view('group-talk.delete', ['group' => $group, 'message' => $message->load('author.avatar.file', 'mentions', 'images.file', 'pictureSticker.file')]);
     }
 
-    public function delete(Request $request, Group $group, GroupMessage $message, DeleteGroupMessage $action): JsonResponse|RedirectResponse
+    public function delete(Request $request, Group $group, GroupMessage $message, DeletePost $action): JsonResponse|RedirectResponse
     {
         abort_unless($message->group_id === $group->getKey(), 404);
 
         try {
             $action($this->viewer(), $message);
-        } catch (GroupTalkActionException) {
+        } catch (PostActionException) {
             abort(404);
         }
 

@@ -1,8 +1,9 @@
 # Reactions
 
 An emoji, or a word or picture of the site's own, that a member puts on a piece of content, in the one `reactions` table
-([`app/Features/Reactions`](../../app/Features/Reactions)). Each surface owns its screens, its
-routes and its authorization, and shares everything below. A reaction moves no read position or
+([`app/Features/Reactions`](../../app/Features/Reactions)). Each surface owns its screens; the routes
+([`PostReactionController`](../../app/Features/Post/PostReactionController.php)), the authorization
+([`PostAccess`](../../app/Features/Post/PostAccess.php)) and everything below are one for all. A reaction moves no read position or
 unread count of the content it is on; it notifies the content's author through one row per content ([notifications.md](notifications.md#reaction-rows)).
 
 ## One table, no foreign key to the content
@@ -72,17 +73,14 @@ same response.
 A gate is answered before the write it guards runs, and nothing at the engine level would refuse a
 reaction onto content deleted in between; what it left would be a row nothing ever collects. So
 [`AddReaction`](../../app/Features/Reactions/Actions/AddReaction.php) and
-[`RemoveReaction`](../../app/Features/Reactions/Actions/RemoveReaction.php) take the surface's locks
-inside their transaction through its [`ReactionSurface`](../../app/Features/Reactions/ReactionSurface.php),
+[`RemoveReaction`](../../app/Features/Reactions/Actions/RemoveReaction.php) take the content's locks
+inside their transaction, by one rule for every kind of post,
 and a content found gone (`ReactionRefused`) becomes the surface's usual 404.
 
 The order is **member → container → content**: the reactor's own member row, shared
 ([`ReactorLock`](../../app/Features/Reactions/ReactorLock.php)), then the surface's container row,
-then the content re-read under it. Each surface's lock class names its container
-([`TalkWriteLock`](../../app/Features/GroupTalk/TalkWriteLock.php),
-[`TimelineThreadLock`](../../app/Features/Timeline/TimelineThreadLock.php),
-[`DiaryThreadLock`](../../app/Features/Diary/DiaryThreadLock.php),
-[`BoardLock`](../../app/Features/Group/BoardLock.php)). A surface's own delete and teardown keep to
+then the content re-read under it. The container is the post a comment or a reply is under, and for talk the group
+([`PostLock`](../../app/Features/Post/PostLock.php)). A surface's own delete and teardown keep to
 the same order before they sweep (a withdrawal takes its author's member row first, a delete only
 the container), which is what keeps the paths from deadlocking as well as from racing. The member
 cascade (which locks the rows it deletes and sweeps nothing) and the OpenPNE 3 transfer write outside

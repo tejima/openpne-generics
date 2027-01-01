@@ -109,6 +109,9 @@ the app added to the Home Screen.
   is attached goes between the two, only once there is any.
 - A text link or a checkbox that stands by itself takes `touch-room-*` (`app.css`), which widens where it can
   be pressed and moves nothing. One inside a running text does not.
+- Two buttons that undo or refuse what the other does (accept and reject, delete and cancel) are 44px high and stand 20px
+  apart, and links one under the other are 36px high each (`pointer-coarse:`): with a finger that lands 4 mm off on average,
+  the wrong one is hit far less often.
 
 ## While a page is on its way
 
@@ -180,7 +183,8 @@ profile, a group, an invitation and a friend request do.
 
 - It is gone once it is sent, once the member says to leave the page, at a sign-out or a withdrawal,
   when another member opens a Modern page signed in on the same browser, and after seven days. What was
-  sent but not answered when the page ended comes back, as nobody knows whether it arrived.
+  sent but not answered when the page ended comes back, as nobody knows whether it arrived. Sent again as it
+  is, it is written once ([feature-modules.md](feature-modules.md#sent-once)).
 - A new entry is kept whole, so that who will read it and its format come back with the text. Of an
   edited one only what was changed is, and its format.
 - Two tabs keep apart: a form asks the other tabs over a `BroadcastChannel` before it takes anything

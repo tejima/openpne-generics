@@ -3,9 +3,9 @@
 namespace Tests\Feature\Diary;
 
 use App\Features\Diary\Actions\CreateDiary;
-use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\Diary\Data\DiaryFormData;
-use App\Features\Diary\DiaryAccess;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\PostAccess;
 use App\Files\FileStorage;
 use App\Models\Diary;
 use App\Models\File;
@@ -102,8 +102,8 @@ class DiaryImagesTest extends TestCase
         $open = $this->diaryWith($owner, [$this->fake()], Visibility::Open);
         $members = $this->diaryWith($owner, [$this->fake()], Visibility::Members);
 
-        $this->assertTrue(DiaryAccess::canView(null, $open));
-        $this->assertFalse(DiaryAccess::canView(null, $members));
+        $this->assertTrue(PostAccess::canView(null, $open));
+        $this->assertFalse(PostAccess::canView(null, $members));
     }
 
     public function test_a_private_diary_image_is_visible_only_to_the_owner(): void
@@ -122,7 +122,7 @@ class DiaryImagesTest extends TestCase
         $diary = $this->diaryWith($owner, [$this->fake('a.png'), $this->fake('b.png')]);
         $files = $diary->images()->with('file')->get()->pluck('file');
 
-        app(DeleteDiary::class)($owner, $diary->fresh());
+        app(DeletePost::class)($owner, $diary->fresh());
 
         foreach ($files as $file) {
             $this->assertNull(File::find($file->getKey()));

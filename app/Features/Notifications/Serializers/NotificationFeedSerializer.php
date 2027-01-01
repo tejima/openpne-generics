@@ -3,16 +3,9 @@
 namespace App\Features\Notifications\Serializers;
 
 use App\Features\AiAccount\OwnerDisclosure;
-use App\Features\Diary\DiaryAccess;
-use App\Features\Diary\DiaryCommentThread;
 use App\Features\Group\GroupMembership;
-use App\Features\GroupEvent\GroupEventAccess;
-use App\Features\GroupEvent\GroupEventCommentThread;
 use App\Features\GroupEvent\Notifications\EventParticipationNews;
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTodo\GroupTodoAccess;
-use App\Features\GroupTopic\GroupTopicAccess;
-use App\Features\GroupTopic\GroupTopicCommentThread;
 use App\Features\Member\MemberDisplayName;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Notifications\NotificationCenterCategory;
@@ -26,9 +19,10 @@ use App\Features\Notifications\Queries\ListNotificationCenterRows;
 use App\Features\Notifications\ReactionRowActors;
 use App\Features\PasswordHelp\PasswordHelp;
 use App\Features\PasswordHelp\PasswordHelpers;
+use App\Features\Post\CommentThread;
+use App\Features\Post\PostAccess;
 use App\Features\Priv8Notify\Priv8NotificationRows;
 use App\Features\Timeline\ReplyWindow;
-use App\Features\Timeline\TimelineAccess;
 use App\Models\Diary;
 use App\Models\DirectMessageRecipient;
 use App\Models\Group;
@@ -371,8 +365,8 @@ class NotificationFeedSerializer
         $viewer = Member::find($row->notifiable_id);
         $comment = $diary->comments()->find(NotificationPreview::id($row->data, 'comment_id'));
 
-        return $viewer !== null && DiaryAccess::canView($viewer, $diary)
-            ? ($comment === null ? '/diary/'.$diary->getKey() : DiaryCommentThread::addressOf($comment))
+        return $viewer !== null && PostAccess::canView($viewer, $diary)
+            ? ($comment === null ? '/diary/'.$diary->getKey() : CommentThread::addressOf($comment))
             : null;
     }
 
@@ -387,8 +381,8 @@ class NotificationFeedSerializer
         $viewer = Member::find($row->notifiable_id);
         $comment = $topic->comments()->find(NotificationPreview::id($row->data, 'comment_id'));
 
-        return $viewer !== null && GroupTopicAccess::canViewTopic($topic, $viewer)
-            ? ($comment === null ? '/topics/'.$topic->getKey() : GroupTopicCommentThread::addressOf($comment))
+        return $viewer !== null && PostAccess::canView($viewer, $topic)
+            ? ($comment === null ? '/topics/'.$topic->getKey() : CommentThread::addressOf($comment))
             : null;
     }
 
@@ -402,8 +396,8 @@ class NotificationFeedSerializer
         $viewer = Member::find($row->notifiable_id);
         $comment = $event->comments()->find(NotificationPreview::id($row->data, 'comment_id'));
 
-        return $viewer !== null && GroupEventAccess::canViewEvent($event, $viewer)
-            ? ($comment === null ? '/events/'.$event->getKey() : GroupEventCommentThread::addressOf($comment))
+        return $viewer !== null && PostAccess::canView($viewer, $event)
+            ? ($comment === null ? '/events/'.$event->getKey() : CommentThread::addressOf($comment))
             : null;
     }
 
@@ -421,7 +415,7 @@ class NotificationFeedSerializer
         $viewer = Member::find($row->notifiable_id);
         $group = $message->group;
 
-        if ($viewer === null || $group === null || ! GroupTalkAccess::canView($group, $viewer)) {
+        if ($viewer === null || $group === null || ! PostAccess::canViewBoard($group, $viewer)) {
             return null;
         }
 
@@ -444,7 +438,7 @@ class NotificationFeedSerializer
 
         $viewer = Member::find($row->notifiable_id);
 
-        return $viewer !== null && GroupTalkAccess::canView($group, $viewer)
+        return $viewer !== null && PostAccess::canViewBoard($group, $viewer)
             ? '/groups/'.$group->getKey().'/talk'
             : null;
     }
@@ -481,7 +475,7 @@ class NotificationFeedSerializer
 
         $viewer = Member::find($row->notifiable_id);
 
-        return $viewer !== null && TimelineAccess::canView($viewer, $root)
+        return $viewer !== null && PostAccess::canView($viewer, $root)
             ? ReplyWindow::address($post, absolute: false)
             : null;
     }

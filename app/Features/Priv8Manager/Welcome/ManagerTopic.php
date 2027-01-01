@@ -2,12 +2,12 @@
 
 namespace App\Features\Priv8Manager\Welcome;
 
-use App\Features\Diary\DiaryAccess;
 use App\Features\GroupTopic\Actions\CreateTopic;
-use App\Features\GroupTopic\Actions\CreateTopicComment;
 use App\Features\GroupTopic\Data\GroupTopicFormData;
 use App\Features\GroupTopic\Events\TopicCommentPosted;
 use App\Features\GroupTopic\Events\TopicPosted;
+use App\Features\Post\Actions\CreateComment;
+use App\Features\Post\PostAccess;
 use App\Features\Priv8CheckLogin\CheckLogin;
 use App\Features\Priv8Manager\ManagerDesk;
 use App\Features\Priv8Manager\ManagerRefused;
@@ -47,7 +47,7 @@ final class ManagerTopic
     /** 呼び名の次に聞くこと。responder.php の ownerNameText でも同じことを聞く */
     private const PURPOSE = 'ここは、何のコミュニティとして使いますか？ 同窓会、イベントの連絡、サークルなど、ひとことで書いてください。名前も色も、そこから一緒に決めていきましょう。';
 
-    public function __construct(private readonly CreateTopic $create, private readonly CreateTopicComment $comment) {}
+    public function __construct(private readonly CreateTopic $create, private readonly CreateComment $comment) {}
 
     /**
      * 設置した直後の支度（priv8:manager:room start）。まだだれも使っていない SNS なら、アプリを全部しまって「どんな SNS にしますか」と聞いておく。
@@ -183,7 +183,7 @@ final class ManagerTopic
         }
         self::remember(['diary' => (int) $diary->getKey()] + $state);
 
-        return DiaryAccess::canView(app(ManagerDesk::class)->manager(), $diary) ? $diary : null;
+        return PostAccess::canView(app(ManagerDesk::class)->manager(), $diary) ? $diary : null;
     }
 
     private static function ask(GroupTopic $topic, ?GroupTopicComment $comment, Member $author): void

@@ -17,11 +17,11 @@ use App\Models\McpWrite;
 use App\Models\Member;
 use App\Models\TimelinePost;
 use App\Models\Todo;
+use App\Support\ToldOfCreated;
 use Closure;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
@@ -50,8 +50,6 @@ final class WrittenOnce
     /** The call has its record: what else is made while it runs, such as the line on the timeline that tells of a diary, is not its own. */
     private bool $kept = false;
 
-    private bool $listening = false;
-
     public function __construct(private readonly Dispatcher $events) {}
 
     /**
@@ -64,10 +62,7 @@ final class WrittenOnce
     public function during(Member $member, string $tool, array $arguments, Closure $handle): mixed
     {
         // The post's own event and not a transaction around the tool: a read before the Action's lock would fix what MySQL shows it.
-        if (! $this->listening) {
-            $this->events->listen(array_map(static fn (string $made): string => 'eloquent.created: '.$made, self::MADE), $this->keep(...));
-            $this->listening = true;
-        }
+        ToldOfCreated::tell($this->events, self::class, self::MADE);
 
         $outer = [$this->call, $this->repeatOf, $this->kept];
         $this->kept = false;
@@ -109,11 +104,15 @@ final class WrittenOnce
 
     private function stands(McpWrite $before): bool
     {
-        return $before->created_at->gt(now()->subMinutes(self::MINUTES)) && $before->made_id !== $this->repeatOf && self::isThere($before);
+        return $before->created_at->gt(now()->subMinutes(self::MINUTES)) && $before->made_id !== $this->repeatOf && $before->made(self::MADE) !== null;
     }
 
-    /** @throws ValidationException where the call was carried out already, which rolls this one back */
-    private function keep(Model $made): void
+    /**
+     * Called by ToldOfCreated.
+     *
+     * @throws ValidationException where the call was carried out already, which rolls this one back
+     */
+    public function keep(Model $made): void
     {
         if ($this->call === null || $this->kept) {
             return;
@@ -122,16 +121,9 @@ final class WrittenOnce
             throw new LogicException('What a tool makes once is written in a transaction.');
         }
 
-        $record = new McpWrite([...$this->call, 'made' => self::nameOf($made::class), 'made_id' => $made->getKey(), 'created_at' => now()]);
-        // One statement that locks the row there is. An insert that fails would share it first, and two of those deadlock on MySQL.
-        McpWrite::query()->upsert([$record->getAttributes()], ['member_id', 'call_hash'], ['member_id']);
-        $before = McpWrite::query()->where($this->call)->lockForUpdate()->firstOrFail();
-
-        if ($before->made_id !== $record->made_id || $before->made !== $record->made) {
-            if ($this->stands($before)) {
-                throw ValidationException::withMessages([self::REPEAT_OF => [self::told($before)]]);
-            }
-            $before->update($record->only(['made', 'made_id', 'created_at']));
+        $before = McpWrite::claim($this->call, $made, $this->stands(...));
+        if ($before !== null) {
+            throw ValidationException::withMessages([self::REPEAT_OF => [self::told($before)]]);
         }
 
         $this->kept = true;
@@ -139,20 +131,6 @@ final class WrittenOnce
         DB::afterRollBack(function (): void {
             $this->kept = false;
         });
-    }
-
-    /** What was deleted since may be written again. A locking read, as a plain one may not see on MySQL what was just committed. */
-    private static function isThere(McpWrite $before): bool
-    {
-        $class = array_find(self::MADE, static fn (string $made): bool => self::nameOf($made) === $before->made);
-
-        return $class !== null && $class::query()->whereKey($before->made_id)->sharedLock()->first() !== null;
-    }
-
-    /** @param  class-string<Model>  $class */
-    private static function nameOf(string $class): string
-    {
-        return Str::snake(class_basename($class), ' ');
     }
 
     private static function told(McpWrite $before): string

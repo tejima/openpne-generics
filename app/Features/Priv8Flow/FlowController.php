@@ -3,11 +3,11 @@
 namespace App\Features\Priv8Flow;
 
 use App\Features\GroupTalk\Exceptions\GroupTalkActionException;
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\GroupTalkCursor;
 use App\Features\GroupTalk\Queries\TalkUnreadSnapshot;
 use App\Features\GroupTalk\Serializers\GroupMessageSerializer;
 use App\Features\Member\Serializers\MemberRefSerializer;
+use App\Features\Post\PostAccess;
 use App\Features\Priv8GroupIcon\GroupIcon;
 use App\Features\Priv8Kit\KitMoments;
 use App\Features\Priv8Manager\ManagerRoom;
@@ -67,7 +67,7 @@ class FlowController extends Controller
     public function show(Request $request, Group $group): InertiaResponse
     {
         $member = $this->member($request);
-        abort_unless(GroupTalkAccess::canView($group, $member), 404);
+        abort_unless(PostAccess::canViewBoard($group, $member), 404);
         // 自分だけのチャンネル（flow-private-channel）。並びの一番上に、ほかのグループと分けて出す
         $private = PrivateChannels::ensure($member);
         $isPrivate = $private !== null && $private->is($group);
@@ -107,7 +107,7 @@ class FlowController extends Controller
                 'emoji' => GroupIcon::of((int) $group->id),
                 'picture' => GroupIcon::usesPicture((int) $group->id) ? $group->image?->thumbnailUrl(120, 120, square: true) : null,
                 'description' => mb_substr((string) ($group->description ?? ''), 0, 120),
-                'canPost' => GroupTalkAccess::canPost($group, $member),
+                'canPost' => PostAccess::canPost($group, $member),
                 // 自分だけのチャンネルなら、誘える自分の AI
                 'private' => $isPrivate ? ['ais' => PrivateChannels::ais($member, $group)] : null,
             ],
@@ -175,7 +175,7 @@ class FlowController extends Controller
     public function notify(Request $request, Group $group): JsonResponse
     {
         $member = $this->member($request);
-        abort_unless(GroupTalkAccess::canView($group, $member), 404);
+        abort_unless(PostAccess::canViewBoard($group, $member), 404);
         $level = $request->validate(['level' => ['required', 'string', 'in:'.implode(',', FlowSilence::LEVELS)]])['level'];
 
         try {
@@ -284,7 +284,7 @@ class FlowController extends Controller
             ->with('image')
             ->orderBy('id')
             ->get()
-            ->filter(fn (Group $g) => ! $g->is($except) && GroupTalkAccess::canView($g, $member))
+            ->filter(fn (Group $g) => ! $g->is($except) && PostAccess::canViewBoard($g, $member))
             ->values();
     }
 

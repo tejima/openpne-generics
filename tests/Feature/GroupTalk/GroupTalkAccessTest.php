@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\GroupTalk;
 
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTopic\TopicPostAuthority;
 use App\Features\GroupTopic\TopicReadAccess;
+use App\Features\Post\PostAccess;
 use App\Models\GroupMessage;
 use App\Models\Member;
 use Illuminate\Support\Facades\DB;
@@ -77,7 +77,7 @@ class GroupTalkAccessTest extends TalkTestCase
         $this->actingAs($member)
             ->postJson("/groups/{$group->getKey()}/talk", ['body' => 'still talking'])
             ->assertNotFound();
-        $this->assertFalse(GroupTalkAccess::canPost($group, $member));
+        $this->assertFalse(PostAccess::canPost($group, $member));
     }
 
     /** The community timeline this replaces hid a row whose author had left the group. */

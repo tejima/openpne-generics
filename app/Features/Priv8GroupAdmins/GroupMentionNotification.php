@@ -3,8 +3,8 @@
 namespace App\Features\Priv8GroupAdmins;
 
 use App\Features\Block\BlockLookup;
-use App\Features\GroupTalk\GroupTalkAccess;
 use App\Features\GroupTalk\TalkReadCursor;
+use App\Features\Post\PostAccess;
 use App\Models\Member;
 use App\Notifications\GroupTalk\GroupTalkMentionedNotification;
 use Carbon\CarbonImmutable;
@@ -23,7 +23,7 @@ class GroupMentionNotification extends GroupTalkMentionedNotification
             && $group !== null
             && ! $notifiable->is($this->author)
             && ! $notifiable->is_login_rejected
-            && GroupTalkAccess::canView($group, $notifiable)
+            && PostAccess::canViewBoard($group, $notifiable)
             && ! BlockLookup::hasAnyBlockBetween($notifiable, $this->author)
             && ($channel !== 'database' || TalkReadCursor::isBehind(
                 (int) $this->message->group_id,

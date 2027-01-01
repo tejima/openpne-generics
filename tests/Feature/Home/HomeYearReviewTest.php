@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Home;
 
-use App\Features\GroupTalk\Actions\AddMessageReaction;
-use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTopic\TopicReadAccess;
 use App\Features\Home\Queries\YearReview;
 use App\Features\Member\Actions\RejectMemberLogin;
 use App\Features\Member\Actions\WithdrawMember;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Timeline\Actions\CreateTimelinePost;
 use App\Features\Timeline\Data\TimelinePostFormData;
 use App\LinkCard\LinkCardSerializer;
@@ -347,7 +347,7 @@ class HomeYearReviewTest extends TestCase
         $say('2026-08-28 10:05:00', $sad);
         $said = $say('2026-08-28 10:06:00');
         foreach (Member::factory()->count(2)->create() as $member) {
-            app(AddMessageReaction::class)($member, $glad, '❤️');
+            app(AddReaction::class)($member, $glad, '❤️');
         }
 
         $this->assertSame(["8 talk {$glad->getKey()}"], $this->told());
@@ -419,7 +419,7 @@ class HomeYearReviewTest extends TestCase
         $topic->forceFill(['talk_from_id' => $message->getKey(), 'talk_to_id' => $message->getKey()])->save();
         $this->assertSame([], $this->told());
 
-        app(DeleteGroupMessage::class)->purge($message);
+        app(DeletePost::class)->purge($message);
         $this->assertNull($topic->refresh()->talk_from_id);
         $this->assertSame([], $this->told());
     }

@@ -3,7 +3,7 @@
 namespace Tests\Feature\Priv8;
 
 use App\Features\Group\GroupRole;
-use App\Features\GroupEvent\Actions\CreateEventComment;
+use App\Features\Post\Actions\CreateComment;
 use App\Features\Priv8Lunch\Lunch;
 use App\Features\Priv8Lunch\LunchAccess;
 use App\Features\Priv8Lunch\LunchDay;
@@ -65,7 +65,7 @@ class LunchTest extends TestCase
 
     private function say(Member $member, string $words): void
     {
-        app(CreateEventComment::class)($member, GroupEvent::query()->sole(), $words);
+        app(CreateComment::class)($member, GroupEvent::query()->sole(), $words);
     }
 
     public function test_the_whole_day(): void

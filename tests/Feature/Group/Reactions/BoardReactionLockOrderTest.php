@@ -3,10 +3,7 @@
 namespace Tests\Feature\Group\Reactions;
 
 use App\Features\Group\Actions\DeleteGroup;
-use App\Features\Group\BoardReactionSurface;
-use App\Features\GroupEvent\Actions\DeleteEvent;
-use App\Features\GroupTopic\Actions\DeleteTopic;
-use App\Features\GroupTopic\Actions\DeleteTopicComment;
+use App\Features\Post\Actions\DeletePost;
 use App\Features\Reactions\Actions\AddReaction;
 use App\Features\Reactions\Exceptions\ReactionRefused;
 use App\Features\Reactions\ReactionVocabulary;
@@ -63,7 +60,7 @@ class BoardReactionLockOrderTest extends TestCase
             $outcome = $this->raceReaction($reactor, $comment);
         });
 
-        (new DeleteTopic)->purge($comment->topic);
+        (new DeletePost)->purge($comment->topic);
 
         $this->assertWaitedOn('group_topics', $outcome);
         $this->assertSame('refused', $this->raceReaction($reactor, $comment));
@@ -80,7 +77,7 @@ class BoardReactionLockOrderTest extends TestCase
             $outcome = $this->raceReaction($reactor, $topic);
         });
 
-        (new DeleteTopic)->purge($topic);
+        (new DeletePost)->purge($topic);
 
         $this->assertWaitedOn('group_topics', $outcome);
         $this->assertSame('refused', $this->raceReaction($reactor, $topic));
@@ -97,7 +94,7 @@ class BoardReactionLockOrderTest extends TestCase
             $outcome = $this->raceReaction($reactor, $event);
         });
 
-        (new DeleteEvent)->purge($event);
+        (new DeletePost)->purge($event);
 
         $this->assertWaitedOn('group_events', $outcome);
         $this->assertSame('refused', $this->raceReaction($reactor, $event));
@@ -114,7 +111,7 @@ class BoardReactionLockOrderTest extends TestCase
             $outcome = $this->raceReaction($reactor, $comment);
         });
 
-        (new DeleteEvent)->purge($comment->event);
+        (new DeletePost)->purge($comment->event);
 
         $this->assertWaitedOn('group_events', $outcome);
         $this->assertSame('refused', $this->raceReaction($reactor, $comment));
@@ -131,7 +128,7 @@ class BoardReactionLockOrderTest extends TestCase
             $outcome = $this->raceReaction($reactor, $comment);
         });
 
-        (new DeleteTopicComment)->purge($comment);
+        (new DeletePost)->purge($comment);
 
         $this->assertWaitedOn('group_topics', $outcome);
         $this->assertSame('refused', $this->raceReaction($reactor, $comment));
@@ -188,7 +185,7 @@ class BoardReactionLockOrderTest extends TestCase
     {
         return $this->onSecondConnection(function () use ($reactor, $comment): string {
             try {
-                app(AddReaction::class)($reactor, $comment, ReactionVocabulary::all()[0], new BoardReactionSurface);
+                app(AddReaction::class)($reactor, $comment, ReactionVocabulary::all()[0]);
 
                 return 'written';
             } catch (QueryException $e) {

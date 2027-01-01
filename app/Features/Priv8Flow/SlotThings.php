@@ -3,7 +3,7 @@
 namespace App\Features\Priv8Flow;
 
 use App\Database\StoredTime;
-use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\Post\PostAccess;
 use App\Features\Priv8Kit\KitSources;
 use App\LinkCard\InternalCardTarget;
 use App\Models\Group;
@@ -81,7 +81,7 @@ final class SlotThings
         foreach (KitSources::enabled() as $kind => $source) {
             $cards[$kind] = isset($wanted[$kind]) ? $source->cards($viewer, array_values($wanted[$kind])) : [];
         }
-        $canPost = GroupTalkAccess::canPost($group, $viewer);
+        $canPost = PostAccess::canPost($group, $viewer);
 
         return array_map(function (array $o) use ($rows, $talk, $cards, $canPost, $canManage, $viewer, $now, $recent): array {
             $key = self::key($o['slotId'], $o['scheduledAt']);
@@ -123,7 +123,7 @@ final class SlotThings
         if ($card === null) {
             return '見つかりませんでした';
         }
-        $writeUp = $card->kind === 'stock' && GroupTalkAccess::canPost($group, $member) && CarbonImmutable::parse($occurrence['endsAt'])->lessThanOrEqualTo($now);
+        $writeUp = $card->kind === 'stock' && PostAccess::canPost($group, $member) && CarbonImmutable::parse($occurrence['endsAt'])->lessThanOrEqualTo($now);
         if (! $canManage && ! $writeUp) {
             return '足せるのは、グループの管理者だけです';
         }

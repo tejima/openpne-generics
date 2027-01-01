@@ -2,7 +2,7 @@
 
 namespace App\Features\Priv8Flow;
 
-use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\Post\PostAccess;
 use App\Features\Priv8Audit\Audit;
 use App\Models\Group;
 use App\Models\Member;
@@ -161,7 +161,7 @@ class FlowShiftController
         abort_unless(Feature::GroupTalk->enabled() && FlowShifts::enabled(), 404);
         $member = $request->user();
         abort_unless($member instanceof Member, 403);
-        abort_unless(GroupTalkAccess::canView($group, $member), 404);
+        abort_unless(PostAccess::canViewBoard($group, $member), 404);
 
         return $member;
     }

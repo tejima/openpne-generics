@@ -2,7 +2,7 @@
 
 namespace App\Features\Priv8Kit;
 
-use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\Post\PostAccess;
 use App\Models\Group;
 use App\Models\Member;
 use App\Support\Feature;
@@ -16,7 +16,7 @@ final class KitMomentsController
     public function __invoke(Request $request, Group $group): JsonResponse
     {
         $member = $request->user();
-        abort_unless($member instanceof Member && Feature::GroupTalk->enabled() && KitMoments::enabled() && GroupTalkAccess::canView($group, $member), 404);
+        abort_unless($member instanceof Member && Feature::GroupTalk->enabled() && KitMoments::enabled() && PostAccess::canViewBoard($group, $member), 404);
 
         return response()->json(['moments' => KitMoments::of($group, $member, CarbonImmutable::now())]);
     }

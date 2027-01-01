@@ -30,6 +30,11 @@ They take about half a minute, so run them before handing over any change:
 docker compose exec app vendor/bin/phpunit tests/Unit tests/Feature/Architecture tests/Feature/I18nCoverageTest.php tests/Feature/Mcp/AiReachTest.php
 ```
 
+A pull request runs the PHP tests on MySQL alone. SQLite, MariaDB, PHP 8.6, ARM64, imgproxy and the update from an
+earlier release run once a day on `main`, before a release, and on a pull request that changes what only they test (`full_re` in
+`.github/workflows/ci.yml`); to run them on a branch, start the CI workflow on it by hand. `php artisan test --parallel`
+runs the tests on SQLite.
+
 `ReleasedNamesTest` fails when something the last release had is gone: a page's address, an AI tool or one of its
 arguments, an id or class of Classic, a command or option, a setting read from `.env`. Members' links, sites' CSS and
 other programs may hold those names. The message says how to remove one on purpose.
@@ -60,6 +65,10 @@ npm run build                     # again after each change to resources/js, css
 npm run e2e
 ```
 
+`OPENPNE_E2E_IMAGE` names an image built from `docker/image/Dockerfile`: its web server then answers in place of `php -S`, in
+[worker mode](internals/worker-mode.md), with the code of the checkout. It needs Docker beside PHP and Node.
+`tests/image/start.sh <image>` tries such an image itself: a first start, one cut off, a backup, an update that fails, MySQL.
+
 A failed test leaves a screenshot and a trace in `tests/e2e/.results/8123`, and the site's own log is
 under `tests/e2e/.site/8123/storage/logs`. A new main screen goes in the list in `layout.spec.ts`.
 
@@ -78,6 +87,7 @@ stands in the check with its reason. A rule only a reader can keep is the last r
 | Rows in order of a time, or of a place someone gave them, have a second key | `TimeOrderTiebreakTest` |
 | A notice of something deleted meanwhile is dropped, not left as a failed job | `GatedByFeature`; `FeatureNotificationCoverageTest` |
 | A new way to write is given a limit, or is said to need none | `WriteThrottleRoutesTest` |
+| A new form that makes a post writes it once when it is sent again, or is said to need no such care | `FormSentAgainTest` |
 | A posted picture on Classic has a text | `ClassicPictureAltTest` |
 | A unique row is written in one statement, not with `updateOrInsert()` | `UpdateOrInsertTest` |
 | No redirect to an unchecked `Referer` | `RefererRedirectTest` |
@@ -86,6 +96,7 @@ stands in the check with its reason. A rule only a reader can keep is the last r
 | A test of events neither waits nor reads the machine's clock | `WaitlessTestsTest` |
 | On a phone nothing scrolls at the top edge of the screen under a header that stays, where iOS blurs it in an installed app | `scrollersAtTheTop()` in `tests/e2e/layout.ts`; `app-on-iphone.spec.ts` |
 | What a member can do on a screen is decided for an AI client too | `AiReachTest` ([mcp.md](internals/mcp.md#when-a-feature-is-added)) |
+| Nothing of one request is still there for the next | `StaticPropertiesTest` ([worker-mode.md](internals/worker-mode.md)) |
 
 The other tests in `tests/Feature/Architecture` hold a rule each, and say why at the top.
 

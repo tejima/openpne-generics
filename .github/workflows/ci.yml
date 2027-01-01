@@ -4,6 +4,10 @@ on:
   pull_request:
   push:
     branches: [main, 'day[0-9]+']
+  # Every lane, once a day on main. Started by hand on a branch, every lane runs there.
+  schedule:
+    - cron: '23 19 * * *'
+  workflow_dispatch:
   workflow_call:
     inputs:
       ref:
@@ -15,9 +19,10 @@ permissions:
   contents: read
 
 # A called run has the caller's ref (main), so it takes a group of its own: sharing main's would
-# let a merge to main and a release in progress cancel one another.
+# let a merge to main and a release in progress cancel one another. So do the daily run and one started
+# by hand: a merge would otherwise take the place of a daily run that waits.
 concurrency:
-  group: ci-${{ inputs.ref || github.ref }}
+  group: ci-${{ inputs.ref || (contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && format('full-{0}', github.ref)) || github.ref }}
   cancel-in-progress: ${{ inputs.ref == '' && github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -27,9 +32,13 @@ jobs:
   # would instead never report the status, so a required check would wait forever on a docs-only PR.
   # A file is "docs" iff it is a *.md (any depth), under docs/, or LICENSE; anything else is code,
   # as are docs/installing-on-a-shared-host.md, whose commands the release-archive job runs,
-  # docs/mcp-tools.md, which a test compares with what the MCP tools generate,
-  # docs/upgrading-from-openpne3.md, whose commands a test runs in the MySQL lane, and
+  # docs/mcp-tools.md, which a test compares with what the MCP tools generate, and
   # docs/updating-with-an-agent.md, whose commands the modified-site job runs.
+  #
+  # A change to code runs the lanes with `code`: MySQL, lint, frontend, browser and the released
+  # migrations. The others, with `full`, find little that MySQL does not, so they run once a day on main,
+  # for a release, by hand, on a pull request to a release branch, and on a change to what only they test:
+  # `full_re` below.
   # On an unknown base (first push / force-push) or no diff, fall back to running the full CI.
   #
   # NOTE: the required-checks set must include this "Detect changed paths" job, not just the lanes:
@@ -41,6 +50,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       code: ${{ steps.detect.outputs.code }}
+      full: ${{ steps.detect.outputs.full }}
       imgproxy: ${{ steps.imgproxy.outputs.image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,53 +62,61 @@ jobs:
         env:
           CALLED_FOR: ${{ inputs.ref }}
           EVENT: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.base_ref }}
           BEFORE_SHA: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          if [ -n "$CALLED_FOR" ]; then
-            echo "called for $CALLED_FOR; running full CI"
-            echo "code=true" >> "$GITHUB_OUTPUT"
+          decide() {
+            echo "$3"
+            printf 'code=%s\nfull=%s\n' "$1" "$2" >> "$GITHUB_OUTPUT"
             exit 0
-          fi
+          }
           docs_re='(^|/)[^/]+\.md$|^docs/|^LICENSE$'
+          read_by_tests_re='^docs/mcp-tools\.md$'
+          # The workflows and their scripts; imgproxy; what the archive holds; the sample of a modified site;
+          # and the two guides whose commands these lanes run.
+          full_re='^\.github/(workflows|scripts)/'
+          full_re+='|^docker/image/Dockerfile$|^app/Files/Imgproxy/|^tests/Feature/File/Imgproxy'
+          full_re+='|^\.gitattributes$|^tests/release-archive-probe\.php$|^tests/modified-site/'
+          full_re+='|^docs/(installing-on-a-shared-host|updating-with-an-agent)\.md$'
 
-          if [ "$EVENT" = "pull_request" ]; then
-            base="${BASE_SHA:-}"
-          else
-            base="${BEFORE_SHA:-}"
-          fi
+          [ -z "$CALLED_FOR" ] || decide true true "called for $CALLED_FOR; running full CI"
+          [[ "${BASE_REF:-}" != release/* ]] || decide true true "onto $BASE_REF; running full CI"
+          case "$EVENT" in
+            # github.sha merges the pull request into its base as that is now; the event's base may be older, and what
+            # the base took in since would count as the pull request's.
+            pull_request) base="$(git rev-parse --verify --quiet "$HEAD_SHA^1" || true)" ;;
+            push) base="${BEFORE_SHA:-}" ;;
+            *) decide true true "$EVENT; running full CI" ;;
+          esac
 
           # Never skip on uncertainty: unknown/absent base => run the full CI.
           if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
-            echo "base commit unavailable; running full CI"
-            echo "code=true" >> "$GITHUB_OUTPUT"
-            exit 0
+            decide true true "base commit unavailable; running full CI"
           fi
 
-          files="$(git diff --name-only "$base" "$HEAD_SHA")"
+          # --no-renames names the path a file left as well, and quotePath keeps a Japanese name unquoted.
+          files="$(git -c core.quotePath=false diff --no-renames --name-only "$base" "$HEAD_SHA")"
           echo "changed files:"
           printf '%s\n' "$files"
 
-          if [ -z "$files" ]; then
-            echo "no changed files; running full CI"
-            echo "code=true" >> "$GITHUB_OUTPUT"
-          elif printf '%s\n' "$files" | grep -qvE "$docs_re" || printf '%s\n' "$files" | grep -qxF -e docs/installing-on-a-shared-host.md -e docs/mcp-tools.md -e docs/upgrading-from-openpne3.md -e docs/updating-with-an-agent.md; then
-            echo "non-docs change detected; running code lanes"
-            echo "code=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "docs-only change; skipping code lanes"
-            echo "code=false" >> "$GITHUB_OUTPUT"
+          [ -n "$files" ] || decide true true "no changed files; running full CI"
+          if grep -qE "$full_re" <<< "$files"; then
+            decide true true "a change to what only the daily lanes test; running full CI"
           fi
+          if grep -qvE "$docs_re" <<< "$files" || grep -qE "$read_by_tests_re" <<< "$files"; then
+            decide true false "non-docs change detected; running code lanes"
+          fi
+          decide false false "docs-only change; skipping code lanes"
 
-      # Dependabot bumps the image in docker-compose.yml and not one named here, so the lane that tests
+      # Dependabot bumps the one in docker/image/Dockerfile and not one named here, so the lane that tests
       # it reads it from there.
-      - name: Find the imgproxy docker-compose.yml ships
+      - name: Find the imgproxy the container has
         id: imgproxy
         run: |
-          image=$(sed -nE 's/^ +image: (ghcr\.io\/imgproxy\/imgproxy:[^ ]+)$/\1/p' docker-compose.yml)
-          [ -n "$image" ] || { echo "::error::docker-compose.yml names no ghcr.io/imgproxy/imgproxy image"; exit 1; }
+          image=$(sed -nE 's/^FROM ([^ ]+) AS imgproxy$/\1/p' docker/image/Dockerfile)
+          [ -n "$image" ] || { echo "::error::docker/image/Dockerfile has no imgproxy stage"; exit 1; }
           echo "image=$image" | tee -a "$GITHUB_OUTPUT"
 
   # The sqlite lane and the mysql and mariadb aggregators (below) are standalone jobs, not
@@ -109,7 +127,7 @@ jobs:
   test-sqlite:
     name: Test (PHP 8.5, sqlite)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     env:
       DB_CONNECTION: sqlite
@@ -136,7 +154,7 @@ jobs:
   test-sqlite-php86:
     name: Test (PHP 8.6, sqlite)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     env:
       DB_CONNECTION: sqlite
@@ -166,7 +184,7 @@ jobs:
   test-sqlite-floor:
     name: Test (PHP 8.5, sqlite 3.26)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -238,7 +256,7 @@ jobs:
   test-imgproxy:
     name: Test (PHP 8.5, imgproxy)
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     services:
       imgproxy:
@@ -294,7 +312,7 @@ jobs:
   # The mysql suite is the CI long-pole, so its work fans out across a matrix of internal shard jobs
   # and a fixed-name aggregator reports the single required status. paratest's --functional splits
   # work at the method level, making --shard=i/N a disjoint, complete partition; round-robin spreads
-  # the heavy Upgrade methods evenly across shards. The shard matrix is deliberately NOT a required
+  # the heavy methods evenly across shards. The shard matrix is deliberately NOT a required
   # check (see the per-combination trap above) — the aggregator below carries the required name.
   mysql-shard:
     name: mysql shard ${{ matrix.shard }}
@@ -304,13 +322,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     env:
       # Pinned by digest, which Dependabot does not read here: bump the tag and digest together from
       # `docker buildx imagetools inspect mysql:8.4` (the trailing comment is the version it resolves to),
-      # here, in release-compat.yml, in release.yml's archive job and in the release-archive job below.
-      # release.yml's other-databases job and mariadb-shard below repeat this job's steps: a change to
-      # them goes there too.
+      # here, in release-compat.yml, in release.yml's archive job and in the test-arm64 and release-archive
+      # jobs below. release.yml's other-databases job, test-arm64 and mariadb-shard below repeat this job's
+      # steps: a change to them goes there too.
       MYSQL_IMAGE: mysql:8.4@sha256:6ea90827b1100f8f2ae306a539f86d2c264a26ed435a2a9f75551dd5c3aeb242 # 8.4.11
       DB_CONNECTION: mysql
       DB_HOST: 127.0.0.1
@@ -405,11 +423,96 @@ jobs:
           [ "$SHARDS" = success ] || { echo "::error::mysql shard(s) did not succeed ($SHARDS)"; exit 1; }
           echo "all mysql shards passed"
 
+  # The whole suite on ARM64, on SQLite, and on MySQL in four parts with mysql-shard's steps. Not a required check. GitHub
+  # gives this runner to public repositories alone, so a private copy of this one cannot run it.
+  test-arm64:
+    name: Test (ARM64, ${{ matrix.db }}${{ matrix.shard && format(' {0}', matrix.shard) }})
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { db: sqlite }
+          - { db: mysql, shard: 1/4 }
+          - { db: mysql, shard: 2/4 }
+          - { db: mysql, shard: 3/4 }
+          - { db: mysql, shard: 4/4 }
+    env:
+      MYSQL_IMAGE: mysql:8.4@sha256:6ea90827b1100f8f2ae306a539f86d2c264a26ed435a2a9f75551dd5c3aeb242 # 8.4.11
+      DB_CONNECTION: ${{ matrix.db }}
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_DATABASE: ${{ matrix.db == 'mysql' && 'openpne_test' || ':memory:' }}
+      DB_USERNAME: root
+      DB_PASSWORD: secret
+      PAO_DISABLE: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Pull the MySQL image
+        if: matrix.db == 'mysql'
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if docker pull "$MYSQL_IMAGE"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              echo "pull attempt $attempt failed; retrying in $((attempt * 15))s"
+              sleep $((attempt * 15))
+            fi
+          done
+          echo "::error::could not pull $MYSQL_IMAGE after 5 attempts"
+          exit 1
+      - name: Start MySQL
+        if: matrix.db == 'mysql'
+        run: >-
+          docker run -d --name mysql -p 3306:3306 --tmpfs /var/lib/mysql:rw
+          -e MYSQL_ROOT_PASSWORD=secret -e MYSQL_DATABASE=openpne_test
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -psecret"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+          "$MYSQL_IMAGE"
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          coverage: none
+      - uses: ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda # 4.0.0
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          touch database/database.sqlite
+      - name: Wait for MySQL
+        if: matrix.db == 'mysql'
+        run: |
+          for _ in $(seq 1 40); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' mysql)
+            if [ "$status" = healthy ]; then
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' mysql)" != true ]; then
+              echo "::error::MySQL exited during startup"
+              docker logs mysql
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "::error::MySQL did not become healthy within 200s (last status: $status)"
+          docker logs mysql
+          exit 1
+      - run: php artisan migrate --force
+      - run: >-
+          php artisan test --parallel --fail-on-empty-test-suite
+          ${{ matrix.shard && format('--functional --shard-test-distribution=round-robin --shard={0}', matrix.shard) }}
+
   # mysql-shard's steps on MariaDB 10.11, the oldest docs/installing.md supports.
   mariadb-shard:
     name: mariadb shard ${{ matrix.shard }}
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -510,13 +613,13 @@ jobs:
       - name: Aggregate mariadb shard results
         env:
           CHANGES: ${{ needs.changes.result }}
-          CODE: ${{ needs.changes.outputs.code }}
+          FULL: ${{ needs.changes.outputs.full }}
           SHARDS: ${{ needs.mariadb-shard.result }}
         run: |
           set -euo pipefail
-          case "$CODE" in true | false) ;; *) echo "::error::invalid changes.code output '$CODE'"; exit 1 ;; esac
+          case "$FULL" in true | false) ;; *) echo "::error::invalid changes.full output '$FULL'"; exit 1 ;; esac
           [ "$CHANGES" = success ] || { echo "::error::changes detector did not succeed ($CHANGES)"; exit 1; }
-          if [ "$CODE" != true ]; then echo "docs-only change; mariadb shards skipped; reporting success"; exit 0; fi
+          if [ "$FULL" != true ]; then echo "mariadb shards run once a day; skipped here; reporting success"; exit 0; fi
           [ "$SHARDS" = success ] || { echo "::error::mariadb shard(s) did not succeed ($SHARDS)"; exit 1; }
           echo "all mariadb shards passed"
 
@@ -530,6 +633,7 @@ jobs:
     uses: ./.github/workflows/release-compat.yml
     with:
       onto: ${{ github.base_ref }}
+      rehearse: ${{ needs.changes.outputs.full == 'true' }}
 
   # .github/scripts/release-archive.sh on PHP 8.5's latest patch, its install checked against 8.5.0 (the
   # oldest a site may run) by the lock's platform-overrides, then the archive installed on 8.6 too. The
@@ -538,7 +642,7 @@ jobs:
   release-archive:
     name: Release archive (build + install)
     needs: changes
-    if: needs.changes.outputs.code == 'true' && inputs.ref == ''
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -547,6 +651,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           fetch-depth: 0
           fetch-tags: true
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
@@ -632,12 +737,13 @@ jobs:
     # Starts from an OpenPNE release, and this repository has none of its own yet.
     name: Update of a modified site
     needs: changes
-    if: github.repository == 'openpne/openpne' && needs.changes.outputs.code == 'true' && inputs.ref == ''
+    if: github.repository == 'openpne/openpne' && needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           fetch-depth: 0
           fetch-tags: true
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
@@ -661,7 +767,7 @@ jobs:
     name: Release and audit scripts
     needs: changes
     # A release runs main's scripts, which main's own run has tested.
-    if: needs.changes.outputs.code == 'true' && inputs.ref == ''
+    if: needs.changes.outputs.full == 'true' && inputs.ref == ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -687,12 +793,18 @@ jobs:
   # The main screens in a real browser (docs/developing.md, "Browser tests"). Not a required check until
   # it has proven itself steady, though a release waits on it as on every lane: the browser comes from
   # Playwright's own servers and its system libraries from Ubuntu's, so an outage at either turns it red.
+  # In four parts, as whole it was the longest job of a pull request; required, it would need an aggregator as
+  # the mysql shards do.
   browser:
-    name: Browser (Chromium)
+    name: Browser (Chromium) ${{ matrix.shard }}
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -709,12 +821,12 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps --only-shell chromium
-      - run: npm run e2e
+      - run: npm run e2e -- --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: Keep the screenshots and traces of a failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: browser-test-results
+          name: browser-test-results-${{ matrix.shard }}
           path: tests/e2e/.results
           include-hidden-files: true
           if-no-files-found: ignore

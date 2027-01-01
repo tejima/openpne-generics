@@ -105,12 +105,13 @@ An answer can be lost after the message was written, and the page then cannot te
 the text, and the reader presses send again. So the page sends a `send_key` it made, and keeps the key for
 as long as the same thing is tried again: the same text, reply and pictures, with the field not written in
 since, or the same sticker with its panel still open. Without that second half, words the member says
-again later would be taken for the lost ones and never written. `group_message_sends` holds it, unique
+again later would be taken for the lost ones and never written. Text brought back by a reload has its key again, which the
+tab's `sessionStorage` holds with a fingerprint of the content. `group_message_sends` holds it, unique
 for each member and written in the message's own transaction. The same key again answers with the message
 already written, or 204 when it was deleted meanwhile or its group is closed to the author by now. Of two at
 once, the second waits on the unique index for the first. The rows are pruned after a week.
 
-The Classic form sends no key. The MCP tools have a guard of their own ([mcp.md](mcp.md#written-once)).
+The Classic form goes the way of every other form ([feature-modules.md](feature-modules.md#sent-once)). The MCP tools have a guard of their own ([mcp.md](mcp.md#written-once)).
 
 ## Keeping what was said
 
@@ -136,7 +137,7 @@ A reader puts a message aside from its sheet or its bar, and finds it again unde
 ([`SavedMessages`](../../app/Features/GroupTalk/SavedMessages.php)). It is the reader's own: nobody is notified and no
 answer to anyone else tells of it. Whoever may read a talk may put its messages aside, a member of the group or not.
 
-- The list asks for read access again (`GroupTalkAccess::whereViewable`), so what a group closed to the reader said goes out of
+- The list asks for read access again (`PostScope::boards`), so what a group closed to the reader said goes out of
   the list, and comes back with the access.
 - `saved` goes with each message, read once for a page. Putting one aside bumps no version, being nobody else's
   news, so another tab of the same reader learns of it when it loads.
@@ -434,8 +435,8 @@ wrote. An empty body carries no mentions, so a forged `mentions` payload on it n
 
 ### Who may see one
 
-[`FilePolicy`](../../app/Policies/FilePolicy.php)'s `groupMessage` arm makes an attachment viewable
-exactly when its group is ([`GroupTalkAccess::canView`](../../app/Features/GroupTalk/GroupTalkAccess.php)),
+[`FilePolicy`](../../app/Policies/FilePolicy.php) makes an attachment viewable
+exactly when its group is ([`PostAccess::canView`](../../app/Features/Post/PostAccess.php)),
 and the file's owning unit is `groupTalk`, so switching talk off takes the bytes with the screen. Like
 the conversation, it applies no per-row filter.
 
@@ -444,7 +445,7 @@ the conversation, it applies no per-row filter.
 The author may change the words of a message at any time, on the timeline's terms
 ([timeline.md](timeline.md#editing)): the author alone, a mark and no earlier words, no notification,
 attachments and the reply reference untouched. What is talk's own
-([`UpdateGroupMessage`](../../app/Features/GroupTalk/Actions/UpdateGroupMessage.php)):
+([`EditWords`](../../app/Features/Post/Actions/EditWords.php)):
 
 - **The author must still be a member**, as for posting. One who left may still delete what they wrote.
 - **The words may be emptied only beside an attachment**, as [when posting](#a-picture-is-a-message).
@@ -462,7 +463,7 @@ attachments and the reply reference untouched. What is talk's own
 ## Deleting a message or a group
 
 Neither a cascade nor the polymorphic `reactable_id` takes File bytes or reactions with a message, so
-[`DeleteGroupMessage::purge()`](../../app/Features/GroupTalk/Actions/DeleteGroupMessage.php) and
+[`DeletePost::purge()`](../../app/Features/Post/Actions/DeletePost.php) and
 [`DeleteGroup::purge()`](../../app/Features/Group/Actions/DeleteGroup.php) collect both. The reaction
 sweep and the row deletes are one transaction under the [lock](#one-lock-order), so a reaction arriving
 mid-purge cannot outlive its message; the bytes go after the commit. Deleting a message never touches
@@ -501,10 +502,8 @@ client would re-read; none of them bumps.
 
 ### One lock order
 
-Talk's [`ReactionSurface`](reactions.md#one-write-path-one-lock-per-surface) is
-[`TalkReactionSurface`](../../app/Features/GroupTalk/TalkReactionSurface.php), which holds
-[`TalkWriteLock`](../../app/Features/GroupTalk/TalkWriteLock.php): the group row exclusively, then the
-message re-read under it. The add, the remove, a message's purge and the group teardown all take the
+A [reaction's locks](reactions.md#one-write-path-one-lock-per-surface) in talk are the group row
+exclusively, then the message re-read under it ([`PostLock`](../../app/Features/Post/PostLock.php)). The add, the remove, a message's purge and the group teardown all take the
 group row first, which keeps them from deadlocking and makes the version's increment the group's
 serialization point. A single-connection test cannot show the order;
 [`TalkReactionLockOrderTest`](../../tests/Feature/GroupTalk/TalkReactionLockOrderTest.php) shows it on
@@ -531,7 +530,7 @@ bar's top at every width, accepted over giving the first row a different geometr
 
 ## Access
 
-[`GroupTalkAccess`](../../app/Features/GroupTalk/GroupTalkAccess.php):
+[`PostAccess`](../../app/Features/Post/PostAccess.php) for reading, [`GroupTalkPermissions`](../../app/Features/GroupTalk/GroupTalkPermissions.php) for the rest:
 
 - **Read = the group's `topic_read_access`**, the column the board and events read, so a group answers
   "who may read this" the same way everywhere.

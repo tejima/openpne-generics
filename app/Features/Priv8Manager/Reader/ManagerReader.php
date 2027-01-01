@@ -3,7 +3,6 @@
 namespace App\Features\Priv8Manager\Reader;
 
 use App\Features\Group\GroupRole;
-use App\Features\GroupTalk\Actions\AddMessageReaction;
 use App\Features\GroupTalk\Actions\CreateGroupMessage;
 use App\Features\Priv8GroupIcon\GroupIcon;
 use App\Features\Priv8Look\Look;
@@ -22,6 +21,7 @@ use App\Features\Priv8Manager\Site\PictureReader;
 use App\Features\Priv8Manager\Welcome\WelcomeTour;
 use App\Features\Priv8SecretRoom\SecretRooms;
 use App\Features\Priv8Site\SiteApps;
+use App\Features\Reactions\Actions\AddReaction;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
@@ -57,7 +57,7 @@ class ManagerReader
     /** 係が止まっている間の頼みを、取っておく時間 */
     private const KEEP_HOURS = 24;
 
-    public function __construct(private readonly CreateGroupMessage $post, private readonly AddMessageReaction $react) {}
+    public function __construct(private readonly CreateGroupMessage $post, private readonly AddReaction $react) {}
 
     public static function alive(): bool
     {

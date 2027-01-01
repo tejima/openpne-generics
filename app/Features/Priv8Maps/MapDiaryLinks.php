@@ -2,7 +2,7 @@
 
 namespace App\Features\Priv8Maps;
 
-use App\Features\Diary\DiaryAccess;
+use App\Features\Post\PostAccess;
 use App\Features\Priv8MemberNames\MemberNames;
 use App\Models\Diary;
 use App\Models\DiaryImage;
@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  *
  * 日記の本文にマップの場所のリンク（自分のサイトの /map/{id}?f=… ・?pin=group:3）があれば、その場所の「ここでの日記」にする。
  * 結び付けるのは本文のリンクだけ。写真の位置情報（EXIF）は位置を漏らしやすいので使わない。
- * 見せるときは日記の公開範囲（DiaryAccess）とマップの見える範囲を守る。
+ * 見せるときは日記の公開範囲（PostAccess）とマップの見える範囲を守る。
  */
 final class MapDiaryLinks
 {
@@ -135,7 +135,7 @@ final class MapDiaryLinks
             ->with(['member.avatar.file', 'pictures.file'])->get()->keyBy('id');
         foreach ($links as $link) {
             $diary = $diaries->get($link->diary_id);
-            if ($diary !== null && $diary->member !== null && DiaryAccess::canView($viewer, $diary)) {
+            if ($diary !== null && $diary->member !== null && PostAccess::canView($viewer, $diary)) {
                 yield [$link, $diary];
             }
         }

@@ -2,7 +2,7 @@
 
 namespace App\Features\Priv8Flow;
 
-use App\Features\GroupTalk\GroupTalkAccess;
+use App\Features\Post\PostAccess;
 use App\Features\Priv8Notify\Priv8Notice;
 use App\Models\Group;
 use App\Models\Member;
@@ -24,7 +24,7 @@ class FlowShiftNotice extends Priv8Notice
     {
         $group = Group::query()->find($this->groupId);
 
-        return FlowShifts::enabled() && $group !== null && ! $notifiable->is_login_rejected && GroupTalkAccess::canView($group, $notifiable);
+        return FlowShifts::enabled() && $group !== null && ! $notifiable->is_login_rejected && PostAccess::canViewBoard($group, $notifiable);
     }
 
     /** @return array<string, mixed> */

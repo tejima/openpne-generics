@@ -24,19 +24,23 @@ class SiteAppPrivacyTest extends TestCase
         '~[\'"](?:member_profiles|profiles|member_preferences)\b~' => 'ShowProfile・VisibleBirthday・VisibleAge',
         '~\bMemberProfile::|memberProfiles\b|->preference\(|\bMemberPreference::~' => 'ShowProfile・VisibleBirthday・VisibleAge',
         '~[\'"](?:friendships|group_members|member_blocks)\b|\bGroupMember::|->friendships\b~' => 'KitAudience・ListFriends・GroupMembership',
-        '~[\'"](?:diaries|timeline_posts|group_messages|group_topics|group_events|direct_messages)\b~' => 'DiaryVisibilityScope などの、見る人を渡す口',
+        '~[\'"](?:diaries|timeline_posts|group_messages|group_topics|group_events|direct_messages)\b~' => 'PostScope などの、見る人を渡す口',
         '~\bDirectMessage(?:Recipient|File)?::~' => '使わない（ダイレクトメッセージはアプリから読まない）',
         '~withoutGlobalScopes?\b|PrivateChannels::revealing~' => '使わない（隠してあるグループが見えてしまう）',
         '~->(?:email|profile_visibility|last_login_at)\b~' => '使わない（本人の設定に関わらず、ほかの人に見せない）',
     ];
 
+    private const AUTHOR_GATE = '~PostAccess::(?:canView|canAnswer)\(|PostScope::(?:readable|open|friends|by)\(~';
+
+    private const GROUP_GATE = '~PostAccess::(?:canView|canViewBoard|canPost|canAnswer)\(|PostScope::(?:readable|boards)\(~';
+
     /** 引いてよいが、同じファイルで「見てよいか」を聞いていること */
     private const ASK_FIRST = [
-        '~\bDiary::~' => '~DiaryAccess::|DiaryVisibilityScope::~',
-        '~\bTimelinePost::~' => '~TimelineAccess::|TimelineVisibilityScope::~',
-        '~\bGroupMessage::~' => '~GroupTalkAccess::~',
-        '~\bGroupTopic::~' => '~GroupTopicAccess::~',
-        '~\bGroupEvent::~' => '~GroupEventAccess::~',
+        '~\bDiary::~' => self::AUTHOR_GATE,
+        '~\bTimelinePost::~' => self::AUTHOR_GATE,
+        '~\bGroupMessage::~' => self::GROUP_GATE,
+        '~\bGroupTopic::~' => self::GROUP_GATE,
+        '~\bGroupEvent::~' => self::GROUP_GATE,
     ];
 
     public function test_足したアプリは_公開設定を見る口からデータを引く(): void
@@ -79,7 +83,8 @@ class SiteAppPrivacyTest extends TestCase
             '別名を付けて直に' => ["DB::table('member_profiles as p')->get();", true],
             'つながりの表を直に' => ["DB::table('friendships')->count();", true],
             '日記を、聞かずに' => ['$n = Diary::query()->count();', true],
-            '日記を、聞いてから' => ['$d = Diary::find(1); abort_unless(DiaryAccess::canView($me, $d), 404);', false],
+            '日記を、聞いてから' => ['$d = Diary::find(1); abort_unless(PostAccess::canView($me, $d), 404);', false],
+            '日記を、グループの口で聞いて' => ['$d = Diary::find(1); abort_unless(PostAccess::canViewBoard($g, $me), 404);', true],
             'メールアドレス' => ['return $member->email;', true],
             '隠したグループ' => ['Group::withoutGlobalScopes()->get();', true],
             '説明の中の言葉' => ["// 'friendships' は触らない\n\$a = 1;", false],

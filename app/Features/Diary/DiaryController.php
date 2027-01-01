@@ -3,9 +3,7 @@
 namespace App\Features\Diary;
 
 use App\Features\Diary\Actions\CreateDiary;
-use App\Features\Diary\Actions\DeleteDiary;
 use App\Features\Diary\Actions\UpdateDiary;
-use App\Features\Diary\Exceptions\DiaryActionException;
 use App\Features\Diary\Queries\AdjacentDiaries;
 use App\Features\Diary\Queries\HasWebPublicDiary;
 use App\Features\Diary\Queries\ListDiaries;
@@ -18,6 +16,10 @@ use App\Features\Diary\Serializers\DiarySerializer;
 use App\Features\Member\Serializers\MemberRefSerializer;
 use App\Features\Notifications\ConsumeNotificationRows;
 use App\Features\Notifications\NotificationTarget;
+use App\Features\Post\Actions\DeletePost;
+use App\Features\Post\CommentThread;
+use App\Features\Post\Exceptions\PostActionException;
+use App\Features\Post\PostAccess;
 use App\Features\Reactions\Queries\FriendReactors;
 use App\Features\Reactions\Queries\ReactionAggregates;
 use App\Features\Reactions\ReactionVocabulary;
@@ -33,6 +35,7 @@ use App\Models\DiaryComment;
 use App\Models\Member;
 use App\Support\GuestLoginRedirect;
 use App\Support\LocalizedDate;
+use App\Support\SentOnce;
 use App\Support\Stream\StreamCursor;
 use App\Support\Stream\StreamPage;
 use App\Support\Stream\StreamProps;
@@ -281,11 +284,9 @@ class DiaryController extends Controller
 
         return $this->respondWith($request, 'diary', [
             SurfaceResolver::CLASSIC => function () use ($request, $found, $viewer, $older, $newer, $linkCards, $reactions, $friendReactors) {
-                $thread = DiaryCommentThread::paginate(
-                    $found, $request->query('size'), $request->query('order'), $request->query('page'),
+                $thread = CommentThread::paginate(
+                    $found, $request->query('order'), $request->query('page'), $request->query('size'),
                 );
-                // Share the already-loaded diary so offersDeleteTo() needs no per-comment query.
-                $thread->comments->each->setRelation('diary', $found);
                 // The comments too: a comment is a body of its own, and this is the page it is read on.
                 $linkCards->ensureAll($thread->comments);
 
@@ -304,10 +305,9 @@ class DiaryController extends Controller
                 ]);
             },
             SurfaceResolver::MODERN => function () use ($request, $found, $viewer, $older, $newer, $linkCards, $reactions) {
-                $thread = DiaryCommentThread::paginate(
-                    $found, $request->query('size'), $request->query('order'), $request->query('page'),
+                $thread = CommentThread::paginate(
+                    $found, $request->query('order'), $request->query('page'), $request->query('size'),
                 );
-                $thread->comments->each->setRelation('diary', $found);
                 $linkCards->ensureAll($thread->comments);
 
                 return Inertia::render('diary/show', [
@@ -319,7 +319,7 @@ class DiaryController extends Controller
                     'reactionVocabulary' => ReactionVocabulary::offered(),
                     'renderGeneration' => StreamProps::generation(),
                     // Asked for a guest whoever is reading: the tag it fills leaves the site with the link.
-                    'linkTitle' => DiaryAccess::canView(null, $found) ? DiaryTitle::label($found) : null,
+                    'linkTitle' => PostAccess::canView(null, $found) ? DiaryTitle::label($found) : null,
                 ]);
             },
         ]);
@@ -342,9 +342,9 @@ class DiaryController extends Controller
         ]);
     }
 
-    public function store(StoreDiaryRequest $request, CreateDiary $action): RedirectResponse
+    public function store(StoreDiaryRequest $request, CreateDiary $action, SentOnce $once): RedirectResponse
     {
-        $diary = $action($this->viewer(), $request->toData(), $request->file('images', []), $request->pollDraft());
+        $diary = $once->write($request, Diary::class, fn (): Diary => $action($this->viewer(), $request->toData(), $request->file('images', []), $request->pollDraft()));
 
         return redirect()
             ->route('diary.show', $diary)
@@ -387,7 +387,7 @@ class DiaryController extends Controller
                 ImageEdit::fromRequest($request),
                 $request->pollDraft(),
             );
-        } catch (DiaryActionException) {
+        } catch (PostActionException) {
             abort(404);
         }
 
@@ -398,7 +398,7 @@ class DiaryController extends Controller
 
     public function showDelete(Request $request, Diary $diary): View|RedirectResponse
     {
-        abort_unless(DiaryAccess::canDelete($this->viewer(), $diary), 404);
+        abort_unless(PostAccess::canDelete($this->viewer(), $diary), 404);
 
         // Modern confirms delete inline (Radix AlertDialog) — send a Modern viewer back to the diary.
         if (SurfaceResolver::resolve($request, 'diary') === SurfaceResolver::MODERN) {
@@ -408,11 +408,11 @@ class DiaryController extends Controller
         return $this->classicPage('diary.delete', ['diary' => $diary]);
     }
 
-    public function delete(Request $request, Diary $diary, DeleteDiary $action): RedirectResponse
+    public function delete(Request $request, Diary $diary, DeletePost $action): RedirectResponse
     {
         try {
             $action($this->viewer(), $diary);
-        } catch (DiaryActionException) {
+        } catch (PostActionException) {
             abort(404);
         }
 

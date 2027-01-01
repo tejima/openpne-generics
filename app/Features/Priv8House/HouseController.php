@@ -2,8 +2,8 @@
 
 namespace App\Features\Priv8House;
 
-use App\Features\GroupTalk\Actions\DeleteGroupMessage;
 use App\Features\GroupTalk\TalkBody;
+use App\Features\Post\Actions\DeletePost;
 use App\Features\Priv8SiteAdminMembers\SiteAdmin;
 use App\Http\Controllers\Controller;
 use App\Models\GroupMessage;
@@ -153,7 +153,7 @@ class HouseController extends Controller
     }
 
     /** 自分が呼んだ AI が居間に書いたことを消す */
-    public function unsay(Request $request, DeleteGroupMessage $delete, int $message): Response
+    public function unsay(Request $request, DeletePost $delete, int $message): Response
     {
         $said = GroupMessage::query()->where('group_id', House::groupId() ?? 0)->findOrFail($message);
         $this->keeper($request, (int) $said->member_id);
