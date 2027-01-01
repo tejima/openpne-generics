@@ -4,6 +4,7 @@ namespace App\Site\Seats;
 
 use App\Features\Group\GroupMembership;
 use App\Features\Priv8Kit\KitAudience;
+use App\Features\Priv8Site\SiteValues;
 use App\Models\Group;
 use App\Models\Member;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,6 +22,12 @@ final class SeatAccess
     public static function visible(Member $viewer): Builder
     {
         return SeatRoom::query()->whereIn('group_id', array_column(KitAudience::groupsOf($viewer), 'id'));
+    }
+
+    /** ナビとトップに入口を出すか。使い始めていない SNS では、表を見に行かない（どの画面でも聞かれるため） */
+    public static function showEntry(Member $member): bool
+    {
+        return app(SiteValues::class)->get(Seats::VALUE) === true && self::visible($member)->exists();
     }
 
     public static function canView(Member $viewer, SeatRoom $room): bool

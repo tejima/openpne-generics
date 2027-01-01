@@ -7,6 +7,7 @@ use App\Features\Priv8AiManager\GroupOperator;
 use App\Features\Priv8AiManager\OperationContext;
 use App\Features\Priv8Kit\KitAudience;
 use App\Features\Priv8Manager\ManagerRefused;
+use App\Features\Priv8Site\SiteValues;
 use App\Models\Group;
 use App\Models\Member;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +21,9 @@ use Illuminate\Support\Str;
 final class Seats
 {
     public const MAX = 300;
+
+    /** 使い始めた印（SiteValues） */
+    public const VALUE = 'site-seats';
 
     /**
      * 教室を用意する（管理人が、オーナーの OK をもらってから）。同じ名前のグループがあればそこに、無ければ全員が入るグループを作る
@@ -37,6 +41,8 @@ final class Seats
         if (! SeatAccess::canOpen($owner, $group)) {
             throw new ManagerRefused("「{$group->name}」に座席表を置けるのは、そのグループの管理者だけです。");
         }
+
+        app(SiteValues::class)->set(self::VALUE, true);
 
         return SeatRoom::query()->firstOrCreate(['group_id' => $group->getKey(), 'title' => $title], ['owner_id' => $owner->getKey()]);
     }

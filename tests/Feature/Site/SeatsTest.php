@@ -132,6 +132,7 @@ class SeatsTest extends TestCase
         $this->assertSame([], app(SeatKitSource::class)->cards($outsider, [$this->room->id]));
         $this->assertSame([], app(SeatKitSource::class)->ofGroup($outsider, Group::query()->findOrFail($this->room->group_id)));
         $this->actingAs($outsider)->get('/seats')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('rooms', [])->where('siteAppsInUse', []));
+        $this->actingAs($this->owner)->get("/seats/{$this->room->id}")->assertInertia(fn (AssertableInertia $page) => $page->where('siteAppsInUse', ['site-seats']));
     }
 
     public function test_a_blocked_or_departed_classmate_looks_like_an_empty_seat(): void
