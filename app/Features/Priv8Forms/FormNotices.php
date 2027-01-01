@@ -79,6 +79,7 @@ class FormNotices
                 ->whereColumn('priv8_form_responses.form_id', 'priv8_forms.id')
                 ->where(fn ($q) => $q->whereNull('priv8_forms.responses_notified_at')->orWhereColumn('priv8_form_responses.created_at', '>', 'priv8_forms.responses_notified_at'))
                 // 作った人が自分で答えた分は数えない
+                ->whereNull('priv8_form_responses.proxy_name')
                 ->where(fn ($q) => $q->whereNull('priv8_form_responses.member_id')->orWhereColumn('priv8_form_responses.member_id', '!=', 'priv8_forms.owner_id')))
             ->get();
 
@@ -87,6 +88,7 @@ class FormNotices
             $count = FormResponse::query()->where('form_id', $form->id)
                 ->when($form->responses_notified_at !== null, fn ($q) => $q->where('created_at', '>', $form->responses_notified_at))
                 ->where('created_at', '<=', $now)
+                ->whereNull('proxy_name')
                 ->where(fn ($q) => $q->whereNull('member_id')->orWhere('member_id', '!=', $form->owner_id))
                 ->count();
             $form->forceFill(['responses_notified_at' => $now])->saveQuietly();

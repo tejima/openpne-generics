@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from "@inertiajs/react";
-import { BarChart3, CheckCircle2, Eye, Pencil } from "lucide-react";
+import { BarChart3, CheckCircle2, Eye, Pencil, Phone } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Avatar } from "@/components/avatar";
 import { FormCard, FormsShell } from "@/components/priv8-forms-shell";
@@ -8,6 +8,8 @@ import { Timestamp } from "@/components/timestamp";
 import { Heading } from "@/components/ui/heading";
 import { UserText } from "@/components/user-text";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { AnswerField, toPayload } from "./answer-field";
 import { StatusBadge } from "./status-badge";
@@ -27,6 +29,7 @@ export default function FormShow() {
         canSeeSummary,
         sent,
         thanks,
+        someone,
         errors,
     } = usePage<FormShowProps>().props;
     const [answers, setAnswers] = useState<Record<string, AnswerValue>>(() => ({
@@ -36,6 +39,9 @@ export default function FormShow() {
         ...(myResponse?.other ?? {}),
     }));
     const [editing, setEditing] = useState(myResponse === null);
+    // 電話などで聞いた人の分を、作った人が代わりに入れる画面（someone に、もう入れた人の名前）
+    const filling = someone !== undefined;
+    const [who, setWho] = useState("");
     const [missing, setMissing] = useState<string[]>([]);
     const [sending, setSending] = useState(false);
     const [summary, setSummary] = useState(false);
@@ -55,6 +61,18 @@ export default function FormShow() {
                 Object.entries(other).filter(([, v]) => v.trim() !== ""),
             ),
         };
+        if (filling) {
+            router.post(
+                `/forms/${form.id}/someone`,
+                { ...payload, name: who },
+                {
+                    preserveState: "errors",
+                    onStart: () => setSending(true),
+                    onFinish: () => setSending(false),
+                },
+            );
+            return;
+        }
         const empty = missingRequired(form.questions, payload);
         setMissing(empty);
         if (empty.length > 0) {
@@ -80,11 +98,28 @@ export default function FormShow() {
             {isOwner && (
                 <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-accent px-4 py-2 text-sm">
                     <Eye className="size-4 shrink-0" aria-hidden />
-                    <span className="flex-1">
+                    <span className="min-w-60 flex-1">
                         {form.status === "draft"
                             ? "プレビュー（まだ受け付けを始めていません）"
-                            : "あなたが作ったアンケートです"}
+                            : filling
+                              ? "電話などで聞いた人の分を入れています"
+                              : "あなたが作ったアンケートです"}
                     </span>
+                    {form.status === "open" && !form.anonymous && (
+                        <Link
+                            href={
+                                filling
+                                    ? `/forms/${form.id}`
+                                    : `/forms/${form.id}/someone`
+                            }
+                            className="inline-flex items-center gap-1 rounded-full bg-card px-3 py-1 hover:bg-background"
+                        >
+                            <Phone className="size-3.5" aria-hidden />
+                            {filling
+                                ? "自分の回答に戻る"
+                                : "電話で聞いた人の分を入れる"}
+                        </Link>
+                    )}
                     <Link
                         href={`/forms/${form.id}/edit`}
                         className="inline-flex items-center gap-1 rounded-full bg-card px-3 py-1 hover:bg-background"
@@ -140,7 +175,9 @@ export default function FormShow() {
                         {form.responseLimit !== null && (
                             <span>
                                 先着 {form.responseLimit}人（
-                                {full ? "定員に達しました" : `あと ${form.placesLeft}人`}
+                                {full
+                                    ? "定員に達しました"
+                                    : `あと ${form.placesLeft}人`}
                                 ）
                             </span>
                         )}
@@ -239,6 +276,39 @@ export default function FormShow() {
                         className="flex flex-col gap-4"
                         noValidate
                     >
+                        {someone && (
+                            <FormCard>
+                                {sent && (
+                                    <p
+                                        role="status"
+                                        className="mb-4 flex items-center gap-2 text-sm"
+                                    >
+                                        <CheckCircle2
+                                            className="size-5 text-primary"
+                                            aria-hidden
+                                        />
+                                        入れました。続けて、次の人の分も入れられます
+                                    </p>
+                                )}
+                                <Field
+                                    label="だれの分ですか"
+                                    required
+                                    error={serverErrors.name}
+                                    help="結果に「幹事が記入」と付きます。同じ名前でもう一度入れると、書き直せます。本人があとから答えたら、結果の「個別」から、こちらを消してください。"
+                                >
+                                    <Input
+                                        value={who}
+                                        maxLength={50}
+                                        onChange={(e) => setWho(e.target.value)}
+                                    />
+                                </Field>
+                                {someone.length > 0 && (
+                                    <p className="mt-3 text-sm text-muted-foreground">
+                                        入れた人: {someone.join("、")}
+                                    </p>
+                                )}
+                            </FormCard>
+                        )}
                         {form.questions.map((q) => (
                             <QuestionCard
                                 key={q.id}
@@ -281,7 +351,11 @@ export default function FormShow() {
                                 loading={sending}
                                 disabled={!canAnswer}
                             >
-                                {myResponse ? "回答を更新" : "送信"}
+                                {filling
+                                    ? "この人の分を入れる"
+                                    : myResponse
+                                      ? "回答を更新"
+                                      : "送信"}
                             </Button>
                             {myResponse && (
                                 <Button

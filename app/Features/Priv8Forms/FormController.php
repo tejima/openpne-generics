@@ -5,6 +5,7 @@ namespace App\Features\Priv8Forms;
 use App\Features\Priv8Forms\Actions\CreateForm;
 use App\Features\Priv8Forms\Actions\SaveForm;
 use App\Features\Priv8Forms\Actions\SetFormStatus;
+use App\Features\Priv8Forms\Actions\SubmitForSomeone;
 use App\Features\Priv8Forms\Actions\SubmitResponse;
 use App\Features\Priv8MemberNames\MemberNames;
 use App\Http\Controllers\Controller;
@@ -107,6 +108,38 @@ class FormController extends Controller
         $submit($form, $member, $clean);
 
         return redirect("/forms/{$form->id}?sent=1");
+    }
+
+    /** 電話などで聞いた人の分を入れる画面。作った人だけ。匿名のアンケートでは、名前を残せないので使えない */
+    public function someone(Request $request, Form $form): InertiaResponse
+    {
+        $this->canFillIn($request, $form);
+
+        return Inertia::render('forms/show', [
+            'form' => $this->publicForm($form),
+            'myResponse' => null,
+            'canAnswer' => ! $form->isFull(),
+            'isOwner' => true,
+            'isAudience' => true,
+            'canSeeSummary' => false,
+            'sent' => $request->boolean('sent'),
+            'thanks' => null,
+            'someone' => FormResponse::query()->where('form_id', $form->id)->whereNotNull('proxy_name')->orderBy('id')->pluck('proxy_name')->all(),
+        ]);
+    }
+
+    public function respondForSomeone(Request $request, Form $form, SubmitForSomeone $submit): RedirectResponse
+    {
+        $this->canFillIn($request, $form);
+        $name = $request->validate(['name' => ['required', 'string', 'max:50']], [], ['name' => '名前'])['name'];
+        $submit($form, $name, FormAnswers::validate($form->questionList(), $request->input('answers'), $request->input('other')));
+
+        return redirect("/forms/{$form->id}/someone?sent=1");
+    }
+
+    private function canFillIn(Request $request, Form $form): void
+    {
+        abort_unless(FormAccess::isOwner($this->member($request), $form) && ! $form->anonymous && $form->isOpen(), 404);
     }
 
     public function edit(Request $request, Form $form): InertiaResponse

@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $form_id
  * @property int|null $member_id
+ * @property string|null $proxy_name 作った人が代わりに入れたときの、その人の名前
  * @property array{answers?: array<string, mixed>, other?: array<string, string>} $answers
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at

@@ -171,7 +171,11 @@ export function ResultsView({
                                 </>
                             ) : (
                                 <span className="text-muted-foreground">
-                                    {anonymous ? "匿名" : "退会したメンバー"}
+                                    {one.proxyName
+                                        ? `${one.proxyName}（幹事が記入）`
+                                        : anonymous
+                                          ? "匿名"
+                                          : "退会したメンバー"}
                                 </span>
                             )}
                             {one.submittedAt && (

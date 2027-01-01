@@ -101,6 +101,8 @@ Route::middleware(['auth', 'auth.session', EnsureFormsEnabled::class])
         Route::post('/create', 'store')->name('priv8.forms.store');
         Route::get('/{form}', 'show')->whereNumber('form')->name('priv8.forms.show');
         Route::post('/{form}/respond', 'respond')->whereNumber('form')->name('priv8.forms.respond');
+        Route::get('/{form}/someone', 'someone')->whereNumber('form')->name('priv8.forms.someone');
+        Route::post('/{form}/someone', 'respondForSomeone')->whereNumber('form')->name('priv8.forms.someone.store');
         Route::get('/{form}/edit', 'edit')->whereNumber('form')->name('priv8.forms.edit');
         Route::post('/{form}/save', 'save')->whereNumber('form')->name('priv8.forms.save');
         Route::post('/{form}/status', 'status')->whereNumber('form')->name('priv8.forms.status');

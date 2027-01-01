@@ -74,6 +74,7 @@ class FormSummary
             'id' => $r->id,
             'number' => $i + 1,
             'member' => ! $form->anonymous && $r->member ? MemberNames::ref($r->member) : null,
+            'proxyName' => $r->proxy_name,
             'submittedAt' => $r->updated_at?->toIso8601String(),
             'answers' => (object) $r->values(),
             'other' => (object) $r->others(),
@@ -100,7 +101,7 @@ class FormSummary
         foreach ($responses as $r) {
             $line = [$r->updated_at?->timezone(config('app.timezone'))->format('Y-m-d H:i:s') ?? ''];
             if (! $form->anonymous) {
-                $line[] = self::cell($r->member?->name ?? '（退会したメンバー）');
+                $line[] = self::cell($r->member->name ?? ($r->proxy_name === null ? '（退会したメンバー）' : $r->proxy_name.'（幹事が記入）'));
             }
             foreach ($questions as $q) {
                 $parts = array_map('strval', (array) ($r->values()[$q['id']] ?? []));

@@ -94,6 +94,8 @@ export interface FormShowProps extends PageProps {
     sent: boolean;
     /** 送ったあとに出す文（答えた人にだけ届く） */
     thanks: string | null;
+    /** 電話などで聞いた人の分を入れる画面だけ。もう入れた人の名前 */
+    someone?: string[];
 }
 
 export interface FormEditProps extends PageProps {
@@ -123,6 +125,8 @@ export interface IndividualResponse {
     id: number;
     number: number;
     member: MemberRef | null;
+    /** 作った人が代わりに入れたときの、その人の名前 */
+    proxyName: string | null;
     submittedAt: string | null;
     answers: Record<string, AnswerValue>;
     other: Record<string, string>;
